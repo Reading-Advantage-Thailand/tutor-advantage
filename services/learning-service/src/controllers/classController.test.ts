@@ -28,6 +28,7 @@ vi.mock("../services/LineNotificationService", () => ({ LineNotificationService:
 
 import {
   createClass,
+  findClassBook,
   isDatedSchedule,
   parseMeetingUrl,
   rescheduleClass,
@@ -316,6 +317,18 @@ describe("shared class validation keeps existing behaviour", () => {
     };
   }
 
+  it("enforces the Storytime sales flag when a tutor or admin supplies a book ID or code", async () => {
+    const book = { bookId, bookCode: "Storytime Level 2 Unit 1" };
+    prisma.book.findFirst.mockResolvedValue(book);
+    try {
+      vi.stubEnv("STORYTIME_CATALOG_ENABLED", "false");
+      expect(await findClassBook(bookId)).toEqual({ book: null, error: "UNAVAILABLE" });
+      vi.stubEnv("STORYTIME_CATALOG_ENABLED", "true");
+      expect(await findClassBook(book.bookCode)).toEqual({ book, error: null });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("createClass still answers NOT_FOUND / BOOK_UNAVAILABLE for books", async () => {
     prisma.book.findFirst.mockResolvedValueOnce(null);
     const missing = response();

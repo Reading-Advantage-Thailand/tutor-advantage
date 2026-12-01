@@ -842,7 +842,11 @@ export async function activatePaidEnrollment(
           });
         }
         await tx.enrollmentPackage.updateMany({
-          where: { enrollmentId: enrollment.enrollmentId, status: "PENDING_PAYMENT" },
+          where: {
+            enrollmentId: enrollment.enrollmentId,
+            classBookCycle: { classId: enrollment.classId, sequence: 1 },
+            status: { in: ["PENDING_PAYMENT", "CANCELLED"] },
+          },
           data: { status: "ACTIVE", paymentTransactionId: providerRef },
         });
       }

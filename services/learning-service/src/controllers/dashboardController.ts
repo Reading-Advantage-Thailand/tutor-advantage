@@ -1,4 +1,4 @@
-import { logger } from "@tutor-advantage/shared-config";
+import { logger, isStorytimeBook, storytimeSaleClosed } from "@tutor-advantage/shared-config";
 import { Response } from "express";
 import { prisma } from "@tutor-advantage/database";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -357,12 +357,13 @@ export async function getDashboardSummary(
           progress: actualProgress,
           isLive: !!session,
           bookName: e.class.book?.title,
-          seriesCefr: e.class.book?.series?.cefrLevel || "A1",
+          bookCode: e.class.book?.bookCode,
+          seriesCefr: (isStorytimeBook(e.class.book?.bookCode) ? "" : e.class.book?.series?.cefrLevel || "A1"),
         };
       });
       const activeEnrollmentClassIds = new Set(enrollments.map((e) => e.class.classId));
 
-      const pendingPackageSummaries = pendingPackages.map((pkg) => {
+      const pendingPackageSummaries = pendingPackages.filter((pkg) => !storytimeSaleClosed(pkg.classBookCycle.book?.bookCode)).map((pkg) => {
         const cycle = pkg.classBookCycle;
         const cls = cycle.class;
         const tutorName = tutorMap.get(cls.tutorUserId) || "Tutor";
@@ -381,7 +382,8 @@ export async function getDashboardSummary(
           progress: 0,
           isLive: false,
           bookName: cycle.book?.title,
-          seriesCefr: cycle.book?.series?.cefrLevel || "A1",
+          bookCode: cycle.book?.bookCode,
+          seriesCefr: (isStorytimeBook(cycle.book?.bookCode) ? "" : cycle.book?.series?.cefrLevel || "A1"),
           price: Number(cycle.packagePriceMinor) / 100,
         };
       });
@@ -490,11 +492,11 @@ export async function getStudentProgress(
     const enrolledClasses = allEnrollments.map((e: any) => ({
       classId: e.class.classId,
       name: e.class.title || e.class.book?.title || "Untitled Class",
-      cefr: e.class.book?.series?.cefrLevel || "A1",
+      cefr: (isStorytimeBook(e.class.book?.bookCode) ? "" : e.class.book?.series?.cefrLevel || "A1"),
       bookTitle: e.class.book?.title || null,
       seriesColor: (() => {
         const c: Record<string, string> = { A1: "#06c755", A2: "#10b981", B1: "#3b82f6", B2: "#8b5cf6", C1: "#f59e0b", C2: "#ef4444" };
-        return c[e.class.book?.series?.cefrLevel || "A1"] ?? "#06c755";
+        return c[(isStorytimeBook(e.class.book?.bookCode) ? "" : e.class.book?.series?.cefrLevel || "A1")] ?? "#06c755";
       })(),
     }));
 
@@ -701,7 +703,8 @@ export async function getStudentProgress(
       return {
         id: cycle.classBookCycleId || `base-${cycle.bookId}`,
         title: cycle.book?.title || "Untitled Book",
-        cefr: cycle.book?.series?.cefrLevel || "A1",
+        bookCode: cycle.book?.bookCode,
+        cefr: (isStorytimeBook(cycle.book?.bookCode) ? "" : cycle.book?.series?.cefrLevel || "A1"),
         sequence: cycle.sequence,
         status: String(cycle.status || "OPEN").toLowerCase(),
         hasAccess: canAccessCycle(cycle),
@@ -722,7 +725,7 @@ export async function getStudentProgress(
       B1: "#3b82f6", B2: "#8b5cf6",
       C1: "#f59e0b", C2: "#ef4444",
     };
-    const cefr = book.series?.cefrLevel || "A1";
+    const cefr = (isStorytimeBook(book.bookCode) ? "" : book.series?.cefrLevel || "A1");
     const seriesColor = cefrColors[cefr] ?? "#06c755";
 
     // Next milestone: every 5 articles, or the final article

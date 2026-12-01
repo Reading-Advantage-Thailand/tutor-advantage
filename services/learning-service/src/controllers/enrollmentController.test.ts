@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { STORYTIME_BOOK_CODE } from "@tutor-advantage/shared-config";
 import { directEnroll } from "./enrollmentController";
 
 const prisma = vi.hoisted(() => ({
@@ -92,6 +93,18 @@ describe("direct enrollment safety", () => {
     prisma.referral.findUnique.mockResolvedValue(null);
   });
 
+  it("refuses a new Storytime seat when catalog sales are off", async () => {
+    vi.stubEnv("STORYTIME_CATALOG_ENABLED", "false");
+    try {
+      prisma.class.findUnique.mockResolvedValueOnce({ bookId: "pre-existing-catalog-id", book: { bookCode: STORYTIME_BOOK_CODE }, classId: "class-1" });
+      const res = response();
+      await directEnroll(request("student-1", "STUDENT") as never, res as never);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(prisma.enrollment.create).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("rejects non-student accounts before reserving a seat", async () => {
     const res = response();
 

@@ -400,7 +400,11 @@ describe("discountCodeController.redeemDiscountCode", () => {
       data: { status: "ACTIVE", paymentTransactionId: providerRef },
     });
     expect(prisma.enrollmentPackage.updateMany).toHaveBeenCalledWith({
-      where: { enrollmentId: ENROLLMENT_ID, status: "PENDING_PAYMENT" },
+      where: {
+        enrollmentId: ENROLLMENT_ID,
+        classBookCycle: { classId: CLASS_ID, sequence: 1 },
+        status: { in: ["PENDING_PAYMENT", "CANCELLED"] },
+      },
       data: { status: "ACTIVE", paymentTransactionId: providerRef },
     });
     expect(prisma.paymentReceipt.upsert).toHaveBeenCalledWith(
@@ -544,6 +548,24 @@ describe("discountCodeController.redeemDiscountCode", () => {
       expect(prisma.paymentIntent.create).not.toHaveBeenCalled();
     },
   );
+
+  it("blocks discount redemption for a closed Storytime unit on a paid class", async () => {
+    vi.stubEnv("STORYTIME_CATALOG_ENABLED", "false");
+    try {
+      prisma.enrollment.findUnique.mockResolvedValue(enrollmentRow({ status: "ACTIVE" }));
+      prisma.enrollmentPackage.findUnique.mockResolvedValue({
+        enrollmentPackageId: PACKAGE_ID, enrollmentId: ENROLLMENT_ID, studentUserId: STUDENT_ID,
+        classBookCycleId: CYCLE_ID, status: "PENDING_PAYMENT",
+        classBookCycle: { bookId: "pre-existing-catalog-id", book: { bookCode: "Storytime Level 2 Unit 1" }, packagePriceMinor: 300000n },
+      });
+      const res = await redeem({ enrollmentPackageId: PACKAGE_ID });
+      expect(res.statusCode).toBe(403);
+      expect(errorCode(res)).toBe("BOOK_UNAVAILABLE");
+      expectNoRedemptionWrites();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it("activates a book-cycle package at the cycle price", async () => {
     prisma.enrollment.findUnique.mockResolvedValue(enrollmentRow({ status: "ACTIVE" }));

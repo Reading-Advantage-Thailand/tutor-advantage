@@ -1,4 +1,4 @@
-import { logger } from "@tutor-advantage/shared-config";
+import { logger, STORYTIME_BOOK_CODE, isStorytimeBook, storytimeSaleClosed, storytimeSalesEnabled } from "@tutor-advantage/shared-config";
 import { Response } from "express";
 import { randomUUID } from "crypto";
 // Prisma Client is generated from packages/database/prisma/schema.prisma.
@@ -26,10 +26,21 @@ const AVAILABLE_BOOK_CODES = new Set(["Reading 3.1", "Origins 3.1"]);
 // Existing classes/cycles are left intact; this only affects new selection/opening flows.
 const DISABLED_PRIMARY_BOOK_CODES = new Set(["Primary Adventures 1.0"]);
 
+const readingSelection = { bookCode: { in: Array.from(AVAILABLE_BOOK_CODES) } };
+const primarySelection = { bookCode: { startsWith: "Primary ", notIn: Array.from(DISABLED_PRIMARY_BOOK_CODES) } };
+const storytimeSelection = { bookCode: STORYTIME_BOOK_CODE };
+
+function programBookSelection(bookCode: string) {
+  if (isStorytimeBook(bookCode)) return storytimeSelection;
+  if (bookCode.startsWith("Primary ")) return primarySelection;
+  return readingSelection;
+}
+
 function isBookAvailable(book?: { bookCode?: string | null } | null) {
   return Boolean(
     book?.bookCode &&
       (AVAILABLE_BOOK_CODES.has(book.bookCode) ||
+        (isStorytimeBook(book.bookCode) && storytimeSalesEnabled()) ||
         (book.bookCode.startsWith("Primary ") && !DISABLED_PRIMARY_BOOK_CODES.has(book.bookCode))),
   );
 }
@@ -38,7 +49,7 @@ export function unavailableBookResponse(req: AuthenticatedRequest) {
   return {
     error: {
       code: "BOOK_UNAVAILABLE",
-      message: "This course level is temporarily unavailable. Only Reading 3.1 is open right now.",
+      message: "This course level is temporarily unavailable. Please choose an available book.",
       requestId: req.id,
     },
   };
@@ -897,7 +908,7 @@ export async function getClassById(req: AuthenticatedRequest, res: Response) {
 
     if (cls.tutorUserId !== userId && !isActiveEnrollment && role !== "ADMIN") {
       // If student is not enrolled, they can still view if the class is OPEN (for preview)
-      if (cls.status !== "OPEN") {
+      if (cls.status !== "OPEN" || storytimeSaleClosed(cls.book?.bookCode)) {
         return res.status(403).json({
           error: {
             code: "FORBIDDEN",
@@ -947,7 +958,7 @@ export async function getClassById(req: AuthenticatedRequest, res: Response) {
       bookCycles[bookCycles.length - 1] ||
       null;
     const series = cls.book?.series;
-    const cefr = series?.cefrLevel || "A1";
+    const cefr = isStorytimeBook(cls.book?.bookCode) ? "" : series?.cefrLevel || "A1";
     const totalHours = cls.book?.classHours || 0;
     const bookArticleCount = cls.isDemo ? 1 : (cls.book?.articleCount || cls.book?.articles?.length || 0);
     const status = mapClassStatus(cls.status, activeOrPendingStudents, cls.capacity);
@@ -958,7 +969,8 @@ export async function getClassById(req: AuthenticatedRequest, res: Response) {
       name: cls.title || cls.book?.title || "Untitled Class",
       book: cls.book?.title || "Unknown Book",
       bookCode: cls.book?.bookCode || null,
-      seriesName: "Reading",
+      saleAvailable: !storytimeSaleClosed(cls.book?.bookCode),
+      seriesName: isStorytimeBook(cls.book?.bookCode) ? "Storytime Advantage" : "Reading",
       seriesTagline: series?.tagline || null,
       status,
       students: activeOrPendingStudents,
@@ -997,6 +1009,7 @@ export async function getClassById(req: AuthenticatedRequest, res: Response) {
           status: cycle.status.toLowerCase(),
           title: cycle.book?.title || "Unknown Book",
           bookCode: cycle.book?.bookCode || null,
+          saleAvailable: !storytimeSaleClosed(cycle.book?.bookCode),
           cefr: cycle.book?.series?.cefrLevel || null,
           level: cycle.book?.levelNumber || null,
           packagePriceSatang: Number(cycle.packagePriceMinor),
@@ -1033,7 +1046,10 @@ export async function getClassById(req: AuthenticatedRequest, res: Response) {
           type: article.type,
           genre: article.genre,
         })) || [],
-      highlights: [
+      highlights: isStorytimeBook(cls.book?.bookCode) ? [
+        "8 สัปดาห์ รวมสัปดาห์ทบทวน",
+        "40 แผนการสอน แผนละ 30 นาที รวม 20 ชั่วโมง",
+      ] : [
         `${cls.book?.title || "Reading Advantage"} ระดับ ${cefr} Level ${cls.book?.levelNumber || 1}`,
         bookArticleCount
           ? `ครอบคลุม ${bookArticleCount} บทความในชุด ${series?.name || "Reading Advantage"}`
@@ -1082,11 +1098,12 @@ export async function getAvailableClasses(
 ) {
   try {
     const { q, cefr } = req.query;
-    const where: any = { status: "OPEN" };
+    const where: any = { status: "OPEN", ...(storytimeSalesEnabled() ? {} : { book: { bookCode: { not: STORYTIME_BOOK_CODE } } }) };
 
     if (cefr && cefr !== "ทั้งหมด") {
       const targetCefr = String(cefr).split(" ").pop();
       where.book = {
+        ...where.book,
         series: {
           cefrLevel: { equals: targetCefr, mode: "insensitive" }
         }
@@ -1134,7 +1151,8 @@ export async function getAvailableClasses(
 
     const mappedClasses = classes.map((c) => {
       const tutorName = tutorMap.get(c.tutorUserId) || "Unknown Tutor";
-      const seriesCefr = c.book?.series?.cefrLevel || "A1";
+      const storytime = isStorytimeBook(c.book?.bookCode);
+      const seriesCefr = storytime ? "" : c.book?.series?.cefrLevel || "A1";
       const enrolled = c.enrolledCount || 0;
       return {
         id: c.classId,
@@ -1143,7 +1161,7 @@ export async function getAvailableClasses(
         tutorInitials: getInitials(tutorName),
         book: c.book?.title || "Unknown Book",
         bookCode: c.book?.bookCode || null,
-        seriesName: "Reading",
+        seriesName: storytime ? "Storytime Advantage" : "Reading",
         articleCount: c.book?.articleCount || 0,
         totalHours: c.book?.classHours || 0,
         cefr: seriesCefr,
@@ -1176,13 +1194,9 @@ export async function getBooks(_req: AuthenticatedRequest, res: Response) {
     const books = await prisma.book.findMany({
       where: {
         OR: [
-          { bookCode: { in: Array.from(AVAILABLE_BOOK_CODES) } },
-          {
-            bookCode: {
-              startsWith: "Primary ",
-              notIn: Array.from(DISABLED_PRIMARY_BOOK_CODES),
-            },
-          },
+          ...(storytimeSalesEnabled() ? [storytimeSelection] : []),
+          readingSelection,
+          primarySelection,
         ],
       },
       include: { series: true },
@@ -1843,22 +1857,10 @@ export async function createClassBookCycle(req: AuthenticatedRequest, res: Respo
         throw new Error("BOOK_ALREADY_OPEN");
       }
 
-        // Reading Advantage and Primary Advantage progress independently.  Do
-        // not let a book opened in one programme block book 1 of the other.
-        const isPrimaryBook = book.bookCode.startsWith("Primary ");
-        const orderedBooks = await tx.book.findMany({
-          where: isPrimaryBook
-            ? {
-                bookCode: {
-                  startsWith: "Primary ",
-                  notIn: Array.from(DISABLED_PRIMARY_BOOK_CODES),
-                },
-              }
-            // Only enforce ordering against Reading books that tutors can
-            // currently select.  For example, Reading 3.1 can be the first
-            // available Reading book while earlier levels are not imported.
-            : { bookCode: { in: Array.from(AVAILABLE_BOOK_CODES) } },
-          select: { bookId: true },
+      // Only the books tutors can select within this programme count toward its sequence.
+      const orderedBooks = await tx.book.findMany({
+        where: programBookSelection(book.bookCode),
+        select: { bookId: true },
         orderBy: [
           { series: { raLevelStart: "asc" } },
           { levelNumber: "asc" },
@@ -1866,12 +1868,8 @@ export async function createClassBookCycle(req: AuthenticatedRequest, res: Respo
         ],
       });
       const selectedBookIndex = orderedBooks.findIndex((item) => item.bookId === book.bookId);
-        const openedBookIndexes = cls.bookCycles
-          .filter((cycle: any) => {
-            const openedBook = orderedBooks.find((item) => item.bookId === cycle.bookId);
-            return Boolean(openedBook);
-          })
-          .map((cycle: any) => orderedBooks.findIndex((item) => item.bookId === cycle.bookId))
+      const openedBookIndexes = cls.bookCycles
+        .map(cycle => orderedBooks.findIndex(item => item.bookId === cycle.bookId))
         .filter((index: number) => index >= 0);
       const highestOpenedBookIndex =
         openedBookIndexes.length > 0 ? Math.max(...openedBookIndexes) : -1;
@@ -2025,6 +2023,8 @@ export async function prepareClassBookCycleAccess(req: AuthenticatedRequest, res
         return { enrollment: enrollment!, cycle, access: existing };
       }
 
+      if (storytimeSaleClosed(cycle.book?.bookCode)) throw new Error("BOOK_UNAVAILABLE");
+
       const access = existing
         ? await tx.enrollmentPackage.update({
             where: { enrollmentPackageId: existing.enrollmentPackageId },
@@ -2057,6 +2057,7 @@ export async function prepareClassBookCycleAccess(req: AuthenticatedRequest, res
     });
   } catch (error_err) {
     const error = error_err as Error & { code?: string; details?: string; };
+    if (error.message === "BOOK_UNAVAILABLE") return res.status(403).json(unavailableBookResponse(req));
     if (error.message === "NOT_ENROLLED") {
       return res.status(403).json({
         error: { code: "NOT_ENROLLED", message: "Please enroll in the class first" },

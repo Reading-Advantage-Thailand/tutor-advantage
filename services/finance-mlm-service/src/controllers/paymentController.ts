@@ -4,6 +4,7 @@ import {
   isUnderGuardianAge,
   areDevRoutesEnabled,
   logger,
+  storytimeSaleClosed,
 } from "@tutor-advantage/shared-config";
 import { Request, Response } from "express";
 import { prisma } from "@tutor-advantage/database";
@@ -77,7 +78,7 @@ export async function createPaymentIntent(
 
     const enrollment = await prisma.enrollment.findUnique({
       where: { enrollmentId },
-      include: { class: true },
+      include: { class: { include: { book: { select: { bookCode: true } } } } },
     });
 
     if (!enrollment) {
@@ -103,7 +104,7 @@ export async function createPaymentIntent(
     const enrollmentPackage = enrollmentPackageId
       ? await prisma.enrollmentPackage.findUnique({
           where: { enrollmentPackageId },
-          include: { classBookCycle: true },
+          include: { classBookCycle: { include: { book: { select: { bookCode: true } } } } },
         })
       : null;
 
@@ -129,6 +130,10 @@ export async function createPaymentIntent(
           requestId: req.id,
         },
       });
+    }
+
+    if (storytimeSaleClosed(enrollmentPackage ? enrollmentPackage.classBookCycle.book?.bookCode : enrollment.class.book?.bookCode)) {
+      return res.status(403).json({ error: { code: "BOOK_UNAVAILABLE", message: "This unit is closed for enrollment", requestId: req.id } });
     }
 
     if (!enrollmentPackage && enrollment.status !== "PENDING_PAYMENT") {
@@ -776,7 +781,8 @@ export async function fulfillPaymentIntentTx(
     await tx.enrollmentPackage.updateMany({
       where: {
         enrollmentId: intent.enrollmentId,
-        status: "PENDING_PAYMENT",
+        classBookCycle: { classId: fulfillmentEnrollment?.classId, sequence: 1 },
+        status: { in: ["PENDING_PAYMENT", "CANCELLED"] },
       },
       data: {
         status: "ACTIVE",

@@ -629,9 +629,20 @@ components:
         bookId: { type: string, format: uuid }
         bookCode: { type: string }
         book: { type: string }
-        program: { type: string, enum: [Reading Advantage, Primary Advantage] }
+        program: { type: string, enum: [Reading Advantage, Primary Advantage, Storytime Advantage] }
         cefr: { type: string }
         articleCount: { type: integer, minimum: 0 }
+        storytimeUnit:
+          type: object
+          additionalProperties: false
+          required: [level, unit, firstWeek, lastWeek, dailyPlans, minutesPerPlan]
+          properties:
+            level: { type: integer }
+            unit: { type: integer }
+            firstWeek: { type: integer }
+            lastWeek: { type: integer }
+            dailyPlans: { type: integer }
+            minutesPerPlan: { type: integer }
         lessonTitles: { type: array, items: { type: string } }
         tutor: { type: [string, "null"] }
         packagePriceSatang: { type: integer, minimum: 1 }

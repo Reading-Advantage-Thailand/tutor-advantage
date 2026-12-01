@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 import path from "node:path";
-import { createOpenApiMiddleware, openApiValidationErrorHandler } from "@tutor-advantage/shared-config";
+import { STORYTIME_BOOK_CODE, createOpenApiMiddleware, openApiValidationErrorHandler } from "@tutor-advantage/shared-config";
 
 const db = vi.hoisted(() => ({
   class: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -35,7 +35,7 @@ describe("public sales catalogue", () => {
     db.class.findFirst.mockResolvedValue(record());
     db.user.findMany.mockResolvedValue([{ userId: "tutor1", displayName: "Teacher" }]);
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
   it("serves anonymous HTTP requests with a response matching the public contract", async () => {
     vi.useRealTimers();
     const app = express();
@@ -50,7 +50,8 @@ describe("public sales catalogue", () => {
   });
   it("queries only paid OPEN, non-demo, unexpired classes", async () => {
     const now = new Date("2026-10-22T00:00:00Z");
-    expect(publicClassWhere(now)).toEqual({ status: "OPEN", isDemo: false, packagePriceMinor: { gt: 0 }, AND: [
+    vi.stubEnv("STORYTIME_CATALOG_ENABLED", "false");
+    expect(publicClassWhere(now)).toEqual({ book: { bookCode: { not: STORYTIME_BOOK_CODE } }, status: "OPEN", isDemo: false, packagePriceMinor: { gt: 0 }, AND: [
       { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
       { OR: [{ endsAt: null }, { endsAt: { gte: new Date("2026-10-21T17:00:00Z") } }] },
     ] });
@@ -67,6 +68,16 @@ describe("public sales catalogue", () => {
     expect(db.class.create).not.toHaveBeenCalled();
     expect(db.class.update).not.toHaveBeenCalled();
     expect(db.classBookCycle.create).not.toHaveBeenCalled();
+  });
+  it("lists the Storytime unit only when sales are enabled and projects the actual weekly plan", () => {
+    vi.stubEnv("STORYTIME_CATALOG_ENABLED", "true");
+    expect(publicClassWhere()).not.toHaveProperty("book");
+    const cls = record();
+    Object.assign(cls.book, { bookCode: STORYTIME_BOOK_CODE, articles: [], articleCount: 0, series: { cefrLevel: "" } });
+    const course = projectPublicClass(cls, null);
+    expect(course).toMatchObject({ program: "Storytime Advantage", articleCount: 0, storytimeUnit: { firstWeek: 1, lastWeek: 8, dailyPlans: 40, minutesPerPlan: 30 } });
+    expect(course.lessonTitles).toHaveLength(8);
+    expect(course.lessonTitles[7]).toBe("Unit 1 Review");
   });
   it("uses class price without creating an absent cycle and recognises Primary", () => {
     const cls = record(); cls.bookCycles = []; cls.book.bookCode = "Primary Origins 2";

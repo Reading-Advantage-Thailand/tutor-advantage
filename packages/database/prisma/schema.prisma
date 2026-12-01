@@ -66,6 +66,9 @@ model User {
   sessionAnswers      SessionAnswer[]
   assessmentAttempts AssessmentAttempt[]
   aiVoiceSessions     AiVoiceSession[]
+  storytimeGrants     StorytimeGrant[]
+  storytimeCompletions StorytimeCompletion[]
+  storytimeTeaching   StorytimeTeachingDay[]
   activeAiVoiceSession ActiveAiVoiceSession?
   supportTicketsRequested SupportTicket[]   @relation("SupportTicketRequester")
   supportTicketsAssigned  SupportTicket[]   @relation("SupportTicketAssignee")
@@ -235,6 +238,9 @@ model ClassBookCycle {
   access  EnrollmentPackage[]
   assessmentWindows AssessmentWindow[]
   assessmentAttempts AssessmentAttempt[]
+  storytimeGrants    StorytimeGrant[]
+  storytimeCompletions StorytimeCompletion[]
+  storytimeTeaching  StorytimeTeachingDay[]
   aiVoiceSessions AiVoiceSession[]
 
   @@unique([classId, bookId])
@@ -1067,4 +1073,52 @@ model FraudFlag {
   @@index([targetId, status], map: "fraud_flags_target_id_status_idx")
   @@map("fraud_flags")
   @@schema("finance_mlm")
+}
+
+model StorytimeGrant {
+  codeDigest    String    @id @map("code_digest")
+  grantDigest   String?   @unique @map("grant_digest")
+  userId        String    @map("user_id") @db.Uuid
+  cycleId       String    @map("cycle_id") @db.Uuid
+  role          String
+  week          Int
+  locale        String
+  part          String?
+  day           Int?
+  codeExpiresAt DateTime  @map("code_expires_at") @db.Timestamptz
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz
+  user          User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  cycle         ClassBookCycle @relation(fields: [cycleId], references: [classBookCycleId], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("storytime_grants")
+  @@schema("learning")
+}
+
+model StorytimeCompletion {
+  userId      String   @map("user_id") @db.Uuid
+  cycleId     String   @map("cycle_id") @db.Uuid
+  week        Int
+  part        String
+  completedAt DateTime @default(now()) @map("completed_at") @db.Timestamptz
+  user        User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  cycle       ClassBookCycle @relation(fields: [cycleId], references: [classBookCycleId], onDelete: Cascade)
+
+  @@id([cycleId, userId, week, part])
+  @@map("storytime_completions")
+  @@schema("learning")
+}
+
+model StorytimeTeachingDay {
+  cycleId  String   @map("cycle_id") @db.Uuid
+  week     Int
+  day      Int
+  tutorId  String   @map("tutor_id") @db.Uuid
+  taughtAt DateTime @default(now()) @map("taught_at") @db.Timestamptz
+  tutor    User     @relation(fields: [tutorId], references: [userId], onDelete: Cascade)
+  cycle    ClassBookCycle @relation(fields: [cycleId], references: [classBookCycleId], onDelete: Cascade)
+
+  @@id([cycleId, week, day])
+  @@map("storytime_teaching_days")
+  @@schema("learning")
 }

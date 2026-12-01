@@ -381,6 +381,20 @@ describe("payment intent reconciliation", () => {
     }));
   });
 
+  it("declines new charges when the Storytime sale is closed", async () => {
+    vi.stubEnv("STORYTIME_CATALOG_ENABLED", "false");
+    prisma.enrollment.findUnique.mockResolvedValue({
+      enrollmentId: "enrollment-1", studentUserId: "student-1", status: "PENDING_PAYMENT",
+      class: { bookId: "pre-existing-catalog-id", book: { bookCode: "Storytime Level 2 Unit 1" }, packagePriceMinor: 300000n },
+    });
+    const req = { user: { userId: "student-1" }, headers: {}, body: { enrollmentId: "enrollment-1", amountSatang: 300000 } };
+    const res = response();
+    await createPaymentIntent(req as never, res as never);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({ error: expect.objectContaining({ code: "BOOK_UNAVAILABLE" }) });
+    expect(omiseMock.createOmiseCharge).not.toHaveBeenCalled();
+  });
+
   it("rejects a second payment when the enrollment already has a SUCCESS intent", async () => {
     prisma.enrollment.findUnique.mockResolvedValue({
       enrollmentId: "enrollment-1",

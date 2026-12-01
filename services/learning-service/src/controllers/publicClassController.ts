@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@tutor-advantage/database";
-import { logger } from "@tutor-advantage/shared-config";
+import { logger, STORYTIME_BOOK_CODE, STORYTIME_UNIT, STORYTIME_UNIT_WEEK_TITLES, isStorytimeBook, storytimeSalesEnabled } from "@tutor-advantage/shared-config";
 import { originalPackagePrice } from "../services/classPackagePrice";
 
 // Deliberately separate from getClassById: that handler includes private data
@@ -27,6 +27,7 @@ export function publicClassWhere(now = new Date()): Prisma.ClassWhereInput {
   const bangkokDate = new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const startOfBangkokDay = new Date(bangkokDate + "T00:00:00+07:00");
   return {
+    ...(storytimeSalesEnabled() ? {} : { book: { bookCode: { not: STORYTIME_BOOK_CODE } } }),
     status: "OPEN", isDemo: false, packagePriceMinor: { gt: 0 },
     AND: [
       { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
@@ -38,12 +39,14 @@ export function publicClassWhere(now = new Date()): Prisma.ClassWhereInput {
 export function projectPublicClass(cls: PublicRecord, tutorName: string | null) {
   // New enrollments buy the original class book, not the latest upgrade cycle.
   const price = Number(originalPackagePrice(cls, cls.bookCycles));
+  const storytime = isStorytimeBook(cls.book.bookCode);
   return {
     id: cls.classId, name: cls.title || cls.book.title,
     bookId: cls.bookId, bookCode: cls.book.bookCode, book: cls.book.title,
-    program: cls.book.bookCode.startsWith("Primary ") ? "Primary Advantage" : "Reading Advantage",
+    ...(storytime ? { storytimeUnit: STORYTIME_UNIT } : {}),
+    program: storytime ? "Storytime Advantage" : cls.book.bookCode.startsWith("Primary ") ? "Primary Advantage" : "Reading Advantage",
     cefr: cls.book.series.cefrLevel, articleCount: cls.book.articleCount,
-    lessonTitles: cls.book.articles.map((article) => article.title),
+    lessonTitles: storytime ? [...STORYTIME_UNIT_WEEK_TITLES] : cls.book.articles.map((article) => article.title),
     tutor: tutorName, packagePriceSatang: price, currency: "THB" as const,
     schedule: cls.scheduleDescription,
     startsAt: cls.startsAt?.toISOString() ?? null,

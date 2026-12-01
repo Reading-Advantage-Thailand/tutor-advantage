@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { logger } from "@tutor-advantage/shared-config";
+import { logger, storytimeSaleClosed } from "@tutor-advantage/shared-config";
 import { Response } from "express";
 import { prisma } from "@tutor-advantage/database";
 import type { DiscountCode, Prisma } from "@tutor-advantage/database";
@@ -164,7 +164,7 @@ export async function previewDiscountCode(req: AuthenticatedRequest, res: Respon
 
     const cls = await prisma.class.findUnique({
       where: { classId },
-      select: { classId: true, packagePriceMinor: true },
+      select: { classId: true, book: { select: { bookCode: true } }, packagePriceMinor: true },
     });
     if (!cls) {
       return res.status(404).json(errorBody(req, "CLASS_NOT_FOUND", "Class not found"));
@@ -172,10 +172,11 @@ export async function previewDiscountCode(req: AuthenticatedRequest, res: Respon
 
     // Same price source createPaymentIntent checks the amount against.
     let originalAmountMinor = cls.packagePriceMinor;
+    let bookCode = cls.book?.bookCode;
     if (cycleId.value) {
       const cycle = await prisma.classBookCycle.findUnique({
         where: { classBookCycleId: cycleId.value },
-        select: { classId: true, packagePriceMinor: true },
+        select: { classId: true, book: { select: { bookCode: true } }, packagePriceMinor: true },
       });
       if (!cycle || cycle.classId !== classId) {
         return res
@@ -183,8 +184,10 @@ export async function previewDiscountCode(req: AuthenticatedRequest, res: Respon
           .json(errorBody(req, "INVALID_REQUEST", "cycleId does not belong to this class"));
       }
       originalAmountMinor = cycle.packagePriceMinor;
+      bookCode = cycle.book?.bookCode;
     }
 
+    if (storytimeSaleClosed(bookCode)) throw new DiscountCodeError(403, "BOOK_UNAVAILABLE", "This unit is closed for enrollment");
     const discountCode = await findUsableDiscountCode(prisma, { code, classId, studentUserId: userId });
     return res.status(200).json({
       discount: buildDiscountQuote(discountCode, {
@@ -223,7 +226,7 @@ async function redeemInTransaction(tx: Prisma.TransactionClient, input: RedeemIn
 
   const enrollment = await tx.enrollment.findUnique({
     where: { enrollmentId },
-    include: { class: true },
+    include: { class: { include: { book: { select: { bookCode: true } } } } },
   });
   if (!enrollment) {
     throw new DiscountCodeError(404, "ENROLLMENT_NOT_FOUND", "Enrollment not found");
@@ -235,7 +238,7 @@ async function redeemInTransaction(tx: Prisma.TransactionClient, input: RedeemIn
   const enrollmentPackage = enrollmentPackageId
     ? await tx.enrollmentPackage.findUnique({
         where: { enrollmentPackageId },
-        include: { classBookCycle: true },
+        include: { classBookCycle: { include: { book: { select: { bookCode: true } } } } },
       })
     : null;
   if (enrollmentPackageId && !enrollmentPackage) {
@@ -281,6 +284,9 @@ async function redeemInTransaction(tx: Prisma.TransactionClient, input: RedeemIn
     }
   }
 
+  if (storytimeSaleClosed(enrollmentPackage ? enrollmentPackage.classBookCycle.book?.bookCode : enrollment.class.book?.bookCode)) {
+    throw new DiscountCodeError(403, "BOOK_UNAVAILABLE", "This unit is closed for enrollment");
+  }
   const target = enrollmentPackage ?? enrollment;
   if (target.status !== "PENDING_PAYMENT") {
     throw target.status === "ACTIVE"

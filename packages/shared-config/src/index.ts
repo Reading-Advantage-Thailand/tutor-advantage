@@ -14,3 +14,4 @@ export type { AssessmentMode, AssessmentControl, AssessmentQuestion, LiveAssessm
 export * from "./tutorIdentity";
 export * from "./piiCrypto";
 export * from "./passportMrz";
+export * from "./storytimeCatalog";

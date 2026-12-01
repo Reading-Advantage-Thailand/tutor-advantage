@@ -1,4 +1,4 @@
-import { logger } from "@tutor-advantage/shared-config";
+import { logger, storytimeSaleClosed, isStorytimeBook, STORYTIME_BOOK_CODE } from "@tutor-advantage/shared-config";
 import { Response } from "express";
 import { prisma } from "@tutor-advantage/database";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -15,7 +15,7 @@ async function lockClassForEnrollment(tx: any, classId: string, now = new Date()
     FOR UPDATE
   `;
 
-  const cls = await tx.class.findUnique({ where: { classId } });
+  const cls = await tx.class.findUnique({ where: { classId }, include: { book: { select: { bookCode: true } } } });
   if (!cls) return null;
 
   const expired = await tx.enrollment.findMany({
@@ -52,27 +52,31 @@ async function lockClassForEnrollment(tx: any, classId: string, now = new Date()
   return tx.class.update({
     where: { classId },
     data: { enrolledCount },
+    include: { book: { select: { bookCode: true } } },
   });
 }
 
 async function findAvailableClass(
   tx: any,
   tutorUserId: string,
-  excludedClassId?: string,
+  bookCode: string | undefined,
+  excludedClassId: string,
 ) {
   const candidates = await tx.class.findMany({
     where: {
       tutorUserId,
       status: "OPEN",
       isDemo: false,
-      ...(excludedClassId ? { classId: { not: excludedClassId } } : {}),
+      // A Storytime unit cannot substitute for a Reading/Primary package.
+      book: { bookCode: isStorytimeBook(bookCode) ? STORYTIME_BOOK_CODE : { not: STORYTIME_BOOK_CODE } },
+      classId: { not: excludedClassId },
     },
     orderBy: { createdAt: "asc" },
   });
 
   for (const candidate of candidates) {
     const locked = await lockClassForEnrollment(tx, candidate.classId);
-    if (locked && locked.status === "OPEN" && locked.enrolledCount < locked.capacity) {
+    if (locked && !storytimeSaleClosed(locked.book?.bookCode) && locked.status === "OPEN" && locked.enrolledCount < locked.capacity) {
       return locked;
     }
   }
@@ -161,7 +165,7 @@ export async function getReferralDetails(req: AuthenticatedRequest, res: Respons
       },
     });
 
-    if (!referral || !isReferralUsable(referral)) {
+    if (!referral || !isReferralUsable(referral) || storytimeSaleClosed(referral.class.book?.bookCode)) {
       return res.status(404).json({
         error: {
           code: "REFERRAL_INVALID",
@@ -187,7 +191,7 @@ export async function getReferralDetails(req: AuthenticatedRequest, res: Respons
         maxStudents: cls.capacity,
         price: Number(cls.packagePriceMinor) / 100,
         packagePriceSatang: Number(cls.packagePriceMinor),
-        cefr: cls.book?.series?.cefrLevel || "A1",
+        cefr: isStorytimeBook(cls.book?.bookCode) ? "" : cls.book?.series?.cefrLevel || "A1",
         schedule: cls.scheduleDescription || "ยังไม่ได้กำหนด",
         startsAt: cls.startsAt,
         endsAt: cls.endsAt,
@@ -263,7 +267,7 @@ export async function enrollStudent(req: AuthenticatedRequest, res: Response) {
 
       // 2. Check primary class capacity
       const primaryClass = await lockClassForEnrollment(tx, referral.class.classId);
-      if (!primaryClass) throw new Error("REFERRAL_INVALID");
+      if (!primaryClass || storytimeSaleClosed(primaryClass.book?.bookCode)) throw new Error("REFERRAL_INVALID");
 
       if (primaryClass.tutorUserId === userId) {
         throw new Error("TUTOR_CANNOT_ENROLL_OWN_CLASS");
@@ -296,6 +300,7 @@ export async function enrollStudent(req: AuthenticatedRequest, res: Response) {
         const fallbackClass = await findAvailableClass(
           tx,
           primaryClass.tutorUserId,
+          primaryClass.book?.bookCode,
           primaryClass.classId,
         );
 
@@ -509,7 +514,7 @@ export async function directEnroll(req: AuthenticatedRequest, res: Response) {
       // 1. Check if class exists and has capacity
       const targetClass = await lockClassForEnrollment(tx, classId);
 
-      if (!targetClass) throw new Error("CLASS_NOT_FOUND");
+      if (!targetClass || storytimeSaleClosed(targetClass.book?.bookCode)) throw new Error("CLASS_NOT_FOUND");
 
       if (targetClass.tutorUserId === userId) {
         throw new Error("TUTOR_CANNOT_ENROLL_OWN_CLASS");
@@ -543,6 +548,7 @@ export async function directEnroll(req: AuthenticatedRequest, res: Response) {
         const fallbackClass = await findAvailableClass(
           tx,
           targetClass.tutorUserId,
+          targetClass.book?.bookCode,
           targetClass.classId,
         );
 
