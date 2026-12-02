@@ -7,6 +7,117 @@ servers:
   - url: http://localhost:3002
     description: Local development server
 paths:
+  /v1/book-cycles/{cycleId}/storytime:
+    get:
+      summary: Read the authorized Storytime unit with individual or class progress
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cycleId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Success
+          content: { application/json: { schema: { $ref: "#/components/schemas/StorytimeOverview" } } }
+        default: { $ref: "#/components/responses/StorytimeError" }
+  /v1/book-cycles/{cycleId}/storytime/weeks/{week}:
+    get:
+      summary: Read an authorized Storytime week or review hub
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cycleId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: week, in: path, required: true, schema: { $ref: "#/components/schemas/StorytimeWeekNumber" } }
+      responses:
+        "200":
+          description: Success
+          content: { application/json: { schema: { $ref: "#/components/schemas/StorytimeWeek" } } }
+        default: { $ref: "#/components/responses/StorytimeError" }
+  /v1/book-cycles/{cycleId}/storytime/weeks/{week}/days/{day}/taught:
+    put:
+      summary: Record delivery of a day plan as the owning tutor
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cycleId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: week, in: path, required: true, schema: { $ref: "#/components/schemas/StorytimeWeekNumber" } }
+        - { name: day, in: path, required: true, schema: { $ref: "#/components/schemas/StorytimeDayNumber" } }
+      responses:
+        "200":
+          description: Success
+          content: { application/json: { schema: { $ref: "#/components/schemas/StorytimeTaught" } } }
+        default: { $ref: "#/components/responses/StorytimeError" }
+  /v1/book-cycles/{cycleId}/storytime/launch:
+    post:
+      summary: Issue a single-use Storytime launch code
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cycleId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StorytimeTarget" }
+      responses:
+        "200":
+          description: Success
+          content: { application/json: { schema: { $ref: "#/components/schemas/StorytimeCodeResult" } } }
+        default: { $ref: "#/components/responses/StorytimeError" }
+  /v1/internal/storytime/redeem:
+    post:
+      summary: Consume a launch code for a scoped server grant
+      security: [{ storytimeService: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { $ref: "#/components/schemas/StorytimeToken" }
+      responses:
+        "200":
+          description: Success
+          content: { application/json: { schema: { $ref: "#/components/schemas/StorytimeRedeemed" } } }
+        default: { $ref: "#/components/responses/StorytimeError" }
+  /v1/internal/storytime/access:
+    post:
+      summary: Recheck the current account and enrollment for a grant
+      security: [{ storytimeService: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grant]
+              properties:
+                grant: { $ref: "#/components/schemas/StorytimeToken" }
+      responses:
+        "200":
+          description: Success
+          content: { application/json: { schema: { $ref: "#/components/schemas/StorytimeAccess" } } }
+        default: { $ref: "#/components/responses/StorytimeError" }
+  /v1/internal/storytime/complete:
+    post:
+      summary: Record a student completion for a released activity
+      security: [{ storytimeService: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grant, week, part]
+              properties:
+                grant: { $ref: "#/components/schemas/StorytimeToken" }
+                week: { type: integer, minimum: 1, maximum: 7 }
+                part: { $ref: "#/components/schemas/StorytimePart" }
+      responses:
+        "200":
+          description: Success
+          content: { application/json: { schema: { $ref: "#/components/schemas/StorytimeComplete" } } }
+        default: { $ref: "#/components/responses/StorytimeError" }
   /v1/public/classes:
     get:
       summary: Read the public sales catalogue without enrollment or student information
@@ -602,11 +713,125 @@ paths:
 
 components:
   securitySchemes:
+    storytimeService:
+      type: http
+      scheme: bearer
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    StorytimeWeekNumber: { type: integer, minimum: 1, maximum: 8 }
+    StorytimeDayNumber: { type: integer, minimum: 1, maximum: 5 }
+    StorytimeToken: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+    StorytimePart: { type: string, enum: [book, decodable, song] }
+    StorytimeCompletedParts: { type: array, items: { $ref: "#/components/schemas/StorytimePart" }, uniqueItems: true }
+    StorytimeTarget:
+      type: object
+      additionalProperties: false
+      required: [week]
+      properties:
+        week: { $ref: "#/components/schemas/StorytimeWeekNumber" }
+        day: { $ref: "#/components/schemas/StorytimeDayNumber" }
+        locale: { type: string, enum: [th, en], default: th }
+        part: { $ref: "#/components/schemas/StorytimePart" }
+    StorytimeWeek:
+      type: object
+      required: [week, title, kind, launchable, reviewWeeks, completedParts, taughtDays, taught]
+      properties:
+        week: { $ref: "#/components/schemas/StorytimeWeekNumber" }
+        title: { type: string }
+        kind: { type: string, enum: [teach, review] }
+        launchable: { type: boolean }
+        reviewWeeks: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+        completedParts: { $ref: "#/components/schemas/StorytimeCompletedParts" }
+        taughtDays: { type: array, items: { $ref: "#/components/schemas/StorytimeDayNumber" }, uniqueItems: true }
+        taught: { type: boolean }
+    StorytimeOverview:
+      type: object
+      required: [cycleId, classId, bookCode, level, unit, role, currentWeek, weeks]
+      properties:
+        cycleId: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        bookCode: { type: string }
+        level: { type: integer, enum: [2] }
+        unit: { type: integer, enum: [1] }
+        role: { type: string, enum: [student, tutor] }
+        currentWeek: { type: [integer, "null"], minimum: 1, maximum: 8, description: "Book week in Bangkok, or the latest taught week if the book has no dated start. Null when neither is known." }
+        weeks: { type: array, items: { $ref: "#/components/schemas/StorytimeWeek" } }
+        learners:
+          type: array
+          items:
+            type: object
+            required: [userId, displayName, weeks]
+            properties:
+              userId: { type: string, format: uuid }
+              displayName: { type: string }
+              weeks:
+                type: array
+                items:
+                  type: object
+                  required: [week, completedParts]
+                  properties:
+                    week: { $ref: "#/components/schemas/StorytimeWeekNumber" }
+                    completedParts: { $ref: "#/components/schemas/StorytimeCompletedParts" }
+    StorytimeScope:
+      type: object
+      required: [cycleId, classId, userId, role, weeks, level, unit, expiresAt]
+      properties:
+        cycleId: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        role: { type: string, enum: [student, tutor] }
+        weeks: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+        level: { type: integer, enum: [2] }
+        unit: { type: integer, enum: [1] }
+        expiresAt: { type: string, format: date-time }
+    StorytimeActivity:
+      type: object
+      required: [week, part]
+      properties:
+        week: { type: integer, minimum: 1, maximum: 7 }
+        part: { $ref: "#/components/schemas/StorytimePart" }
+    StorytimeRedeemed:
+      allOf:
+        - { $ref: "#/components/schemas/StorytimeScope" }
+        - type: object
+          required: [grant, week, locale]
+          properties:
+            grant: { $ref: "#/components/schemas/StorytimeToken" }
+            week: { $ref: "#/components/schemas/StorytimeWeekNumber" }
+            locale: { type: string, enum: [th, en] }
+            part: { $ref: "#/components/schemas/StorytimePart" }
+            day: { $ref: "#/components/schemas/StorytimeDayNumber" }
+    StorytimeAccess:
+      allOf:
+        - { $ref: "#/components/schemas/StorytimeScope" }
+        - type: object
+          required: [progress]
+          properties:
+            weekTitles: { type: object, additionalProperties: { type: string }, description: "Published story titles keyed by authorized week number." }
+            progress: { type: array, items: { $ref: "#/components/schemas/StorytimeActivity" } }
+    StorytimeCodeResult:
+      type: object
+      required: [code, expiresIn]
+      properties:
+        code: { $ref: "#/components/schemas/StorytimeToken" }
+        expiresIn: { type: integer, enum: [60] }
+    StorytimeTaught:
+      type: object
+      required: [week, day, taught]
+      properties:
+        week: { $ref: "#/components/schemas/StorytimeWeekNumber" }
+        day: { $ref: "#/components/schemas/StorytimeDayNumber" }
+        taught: { type: boolean, enum: [true] }
+    StorytimeComplete:
+      allOf:
+        - { $ref: "#/components/schemas/StorytimeActivity" }
+        - type: object
+          required: [completed]
+          properties:
+            completed: { type: boolean, enum: [true] }
     PublicCourseError:
       type: object
       additionalProperties: false
@@ -832,6 +1057,9 @@ components:
             details:
               type: object
   responses:
+    StorytimeError:
+      description: Missing or invalid authentication, entitlement, target, or service availability
+      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } }
     AttendanceError:
       description: >-
         VALIDATION_FAILED (400), NOT_FOUND (404), ATTENDANCE_NOT_AVAILABLE, MEETING_NOT_STARTED or

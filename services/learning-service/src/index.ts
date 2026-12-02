@@ -32,6 +32,10 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 import { authMiddleware, requireRoles } from "./middlewares/authMiddleware";
 import {
+  getStorytimeOverview, getStorytimeWeek, postStorytimeAccess, postStorytimeComplete, postStorytimeLaunch,
+  postStorytimeRedeem, putStorytimeDay, storytimeServiceGuard, storytimeUserGuard,
+} from "./controllers/storytimeController";
+import {
   createClass,
   closeClass,
   getClasses,
@@ -177,6 +181,14 @@ app.get("/health", async (_req: Request, res: Response) => {
 app.get("/version", (_req: Request, res: Response) => {
   res.status(200).json({ version: "1.0.0", service: "learning-service" });
 });
+
+app.get("/v1/book-cycles/:cycleId/storytime", storytimeUserGuard, getStorytimeOverview);
+app.get("/v1/book-cycles/:cycleId/storytime/weeks/:week", storytimeUserGuard, getStorytimeWeek);
+app.put("/v1/book-cycles/:cycleId/storytime/weeks/:week/days/:day/taught", storytimeUserGuard, putStorytimeDay);
+app.post("/v1/book-cycles/:cycleId/storytime/launch", storytimeUserGuard, postStorytimeLaunch);
+app.post("/v1/internal/storytime/redeem", storytimeServiceGuard, postStorytimeRedeem);
+app.post("/v1/internal/storytime/access", storytimeServiceGuard, postStorytimeAccess);
+app.post("/v1/internal/storytime/complete", storytimeServiceGuard, postStorytimeComplete);
 
 // Public sales information only; enrollment and learning routes remain protected.
 app.get("/v1/public/classes", getPublicClasses);
