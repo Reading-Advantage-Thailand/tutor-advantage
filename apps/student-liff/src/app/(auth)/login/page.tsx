@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
@@ -20,15 +20,18 @@ import { SESSION_ERROR_DETAIL, getLiffErrorKind, safeIsLoggedIn } from "../../_c
 import { useLiffRecovery } from "../../_components/useLiffRecovery";
 import { getSafeRedirect } from "./_components/loginRedirect";
 
-/** Inline legal link with a ~44px tall hit area inside the sentence. */
+/** Keep Thai policy titles intact when the sentence wraps on narrow phones. */
 const legalLinkClass =
-  "-my-3 inline-block rounded-md py-3 font-semibold text-brand-fg underline decoration-brand-fg/40 underline-offset-4 active:bg-press";
+  "rounded-sm font-semibold whitespace-nowrap text-brand-fg underline decoration-brand-fg/40 underline-offset-4";
 
 export default function LoginPage() {
-  const { liff, isReady, error, errorCode } = useLiff();
+  const { liff, isReady, error, errorCode, signupConsentRequired, retry } = useLiff();
   const router = useRouter();
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [acceptanceError, setAcceptanceError] = useState(false);
 
   // Only same-origin paths (no open redirect); defaults to /dashboard.
   const redirectPath = getSafeRedirect(typeof window !== "undefined" ? window.location.search : null);
@@ -37,7 +40,7 @@ export default function LoginPage() {
 
   // Logged in to LINE: wait until the student-session cookie is confirmed, then go on.
   useEffect(() => {
-    if (isReady && !error && safeIsLoggedIn(liff)) {
+    if (isReady && !error && !signupConsentRequired && safeIsLoggedIn(liff)) {
       let cancelled = false;
       void waitForSession(20, 250).then((hasSession) => {
         if (cancelled) return;
@@ -49,7 +52,7 @@ export default function LoginPage() {
         cancelled = true;
       };
     }
-  }, [isReady, liff, error, router, redirectPath]);
+  }, [isReady, liff, error, signupConsentRequired, router, redirectPath]);
 
   if (error || sessionError) {
     const kind = getLiffErrorKind(errorCode, sessionError);
@@ -68,17 +71,34 @@ export default function LoginPage() {
 
   // Starting up, or logged in and waiting for the session → splash (never an endless spinner:
   // waitForSession gives up after ~5s and the error screen above takes over).
-  if (!isReady || isLoggedIn) {
+  if (!isReady || (isLoggedIn && !signupConsentRequired)) {
     return <BrandSplash label={t("app.preparingLogin")} />;
   }
 
-  const handleLogin = () => {
-    if (liff && !safeIsLoggedIn(liff)) {
-      try {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!liff || !acceptedTerms || submitting) return;
+
+    setSubmitting(true);
+    setAcceptanceError(false);
+    try {
+      const response = await fetch("/api/auth/signup-consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accepted: true }),
+      });
+      if (!response.ok) throw new Error("Could not save terms acceptance");
+
+      if (safeIsLoggedIn(liff)) {
+        // The WebView is already signed into LINE. Repeat the application
+        // session exchange now that it has explicit acceptance.
+        retry();
+      } else {
         liff.login({ redirectUri: window.location.origin + redirectPath });
-      } catch (err) {
-        console.error("LoginPage: liff.login() failed:", err);
       }
+    } catch {
+      setAcceptanceError(true);
+      setSubmitting(false);
     }
   };
 
@@ -103,35 +123,48 @@ export default function LoginPage() {
           className="mx-auto w-full max-w-md rounded-[var(--radius-card)] border-[1.5px] border-clay-rim bg-surface p-5 shadow-[var(--shadow-card)] max-[374px]:px-4"
         >
           <h1 id="login-title" className="t-title-l text-fg">
-            {t("app.login")}
+            สมัครหรือเข้าสู่ระบบ
           </h1>
           <p className="t-body-s mt-0.5 text-fg-muted">{t("app.loginSubtitle")}</p>
 
-          <Button
-            id="btn-line-login"
-            variant="line"
-            size="cta"
-            className="mt-5 w-full"
-            onClick={handleLogin}
-            disabled={!isReady}
-          >
-            <LineIcon variant="mono" size={34} />
-            {t("app.lineLogin")}
-          </Button>
-
-          <p className="mt-4 text-[13px] leading-[1.7] text-fg-muted">
-            {t("app.loginConsentPrefix")}{" "}
-            <Link href="/terms" className={legalLinkClass}>
-              {t("app.terms")}
-            </Link>{" "}
-            {/* "และ" travels with the second link, so no line ends on the conjunction. */}
-            <span className="whitespace-nowrap">
+          <form className="mt-5" onSubmit={handleLogin}>
+            <p id="student-signup-policies" className="t-body-s text-fg-muted">
+              โปรดอ่าน{" "}
+              <Link href="/terms" className={legalLinkClass}>{t("app.terms")}</Link>{" "}
               {t("app.and")}{" "}
-              <Link href="/privacy" className={legalLinkClass}>
-                {t("app.privacyPolicy")}
-              </Link>
-            </span>
-          </p>
+              <Link href="/privacy" className={legalLinkClass}>{t("app.privacyPolicy")}</Link>
+            </p>
+            <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-ctl-sm)] border border-clay-rim bg-surface-muted px-3 py-2.5">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedTerms}
+                onChange={(event) => setAcceptedTerms(event.target.checked)}
+                aria-describedby="student-signup-policies"
+                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand-solid"
+              />
+              <span className="t-body-s font-semibold text-fg">
+                ฉันอ่านและยอมรับข้อตกลงและนโยบายข้างต้น
+              </span>
+            </label>
+            {acceptanceError ? (
+              <p role="alert" className="t-body-s mt-2 text-danger-fg">
+                ดำเนินการเข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง
+              </p>
+            ) : null}
+            <Button
+              id="btn-line-login"
+              type="submit"
+              variant="line"
+              size="cta"
+              className="mt-4 w-full"
+              loading={submitting}
+              disabled={!acceptedTerms || submitting}
+            >
+              {signupConsentRequired ? null : <LineIcon variant="mono" size={34} />}
+              {signupConsentRequired ? "ยอมรับและดำเนินการต่อ" : t("app.lineLogin")}
+            </Button>
+          </form>
 
           <Notice
             tone="warning"

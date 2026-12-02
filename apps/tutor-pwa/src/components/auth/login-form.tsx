@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n";
+import { thaiCopy } from "@/lib/thaiText";
 
 /** Google "G" mark (brand colours are required by Google's sign-in guidelines). */
 function GoogleMark() {
@@ -28,32 +30,42 @@ function GoogleMark() {
   );
 }
 
-export function LoginForm() {
-  const [loading, setLoading] = useState<"google" | null>(null);
+const documentLinkClass = "inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-brand-fg underline decoration-brand-fg/40 underline-offset-4 hover:decoration-brand-fg";
 
-  // Unchanged flow: full-page redirect to the OAuth route, forwarding ?sponsor= from the entry URL.
-  const handleOAuth = async (provider: "google") => {
-    setLoading(provider);
-    const params = new URLSearchParams(window.location.search);
-    const sponsor = params.get("sponsor");
-    window.location.href = `/api/auth/${provider}${sponsor ? `?sponsor=${encodeURIComponent(sponsor)}` : ""}`;
-  };
+export function LoginForm() {
+  const [accepted, setAccepted] = useState(false);
 
   return (
-    <div className="grid gap-3">
+    <form action="/api/auth/google" method="post" className="grid gap-4">
+      <div className="rounded-xl border border-hairline bg-surface-muted px-3 pt-1 pb-0.5">
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 pt-2 type-body-s text-fg">
+          <input
+            type="checkbox"
+            name="acceptTerms"
+            value="yes"
+            required
+            checked={accepted}
+            onChange={(event) => setAccepted(event.target.checked)}
+            className="mt-0.5 size-5 shrink-0 accent-brand-solid"
+          />
+          <span>{thaiCopy(t("app.loginAgreementLabel"))}</span>
+        </label>
+        <div className="ml-8 flex flex-wrap gap-x-4">
+          <Link href="/terms" className={documentLinkClass}>{t("app.termsOfService")}</Link>
+          <Link href="/privacy" className={documentLinkClass}>{t("app.privacyPolicy")}</Link>
+        </div>
+      </div>
       <Button
         id="btn-google-login"
         variant="outline"
         size="xl"
-        type="button"
-        loading={loading === "google"}
-        disabled={loading !== null}
-        onClick={() => handleOAuth("google")}
+        type="submit"
+        disabled={!accepted}
         className="h-14 w-full gap-3 bg-surface text-base font-semibold"
       >
-        {loading === "google" ? null : <GoogleMark />}
+        <GoogleMark />
         {t("app.signInWithGoogle")}
       </Button>
-    </div>
+    </form>
   );
 }

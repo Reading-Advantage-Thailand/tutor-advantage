@@ -14,7 +14,8 @@ function isSameOriginPath(path: string): boolean {
   try {
     // router.replace() resolves the path like this: tabs/newlines are dropped
     // and "\" counts as "/", so "/\t/evil.com" would leave the app.
-    return new URL(path, PROBE_ORIGIN).origin === PROBE_ORIGIN;
+    const url = new URL(path, PROBE_ORIGIN);
+    return url.origin === PROBE_ORIGIN && !/^\/login\/?$/.test(url.pathname);
   } catch {
     return false;
   }
@@ -29,4 +30,17 @@ export function getSafeRedirect(search: string | null | undefined): string {
   }
   const candidate = raw || DEFAULT_LOGIN_REDIRECT;
   return isSameOriginPath(candidate) ? candidate : DEFAULT_LOGIN_REDIRECT;
+}
+
+/** Keep the requested app destination and discard LINE's bootstrap parameters. */
+export function buildLoginForCurrentPage(pathname: string, search: string): string {
+  const query = new URLSearchParams(search);
+  for (const key of ["liff.state", "liff.referrer", "lineAppVersion", "access_token"]) {
+    query.delete(key);
+  }
+  const params = query.toString();
+  const target = isSameOriginPath(pathname) && pathname !== "/"
+    ? `${pathname}${params ? `?${params}` : ""}`
+    : DEFAULT_LOGIN_REDIRECT;
+  return `/login?${new URLSearchParams({ redirect: target })}`;
 }

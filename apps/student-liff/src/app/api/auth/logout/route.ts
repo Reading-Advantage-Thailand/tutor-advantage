@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { LINE_SESSION_BINDING_COOKIE, signupConsentCookieOptions } from "../../../../lib/signupConsent";
 
 export async function POST() {
   const response = NextResponse.json({ success: true });
@@ -10,6 +11,8 @@ export async function POST() {
     path: "/",
     maxAge: 0,
   });
+
+  response.cookies.set(LINE_SESSION_BINDING_COOKIE, "", { ...signupConsentCookieOptions, maxAge: 0 });
 
   response.cookies.set("liff-session", "", {
     path: "/",

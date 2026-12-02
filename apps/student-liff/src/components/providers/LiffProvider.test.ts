@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 
 const mocks = vi.hoisted(() => ({
   pathname: vi.fn(() => "/dashboard"),
+  router: { replace: vi.fn() },
   liff: {
     use: vi.fn(),
     init: vi.fn<(config: unknown) => Promise<void>>(),
@@ -21,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@line/liff", () => ({ default: mocks.liff }));
-vi.mock("next/navigation", () => ({ usePathname: mocks.pathname }));
+vi.mock("next/navigation", () => ({ usePathname: mocks.pathname, useRouter: () => mocks.router }));
 vi.mock("../../lib/cookieUtils", () => ({
   markSessionReady: mocks.markSessionReady,
   resetSessionProbe: mocks.resetSessionProbe,
@@ -60,7 +61,7 @@ let beacon: ReturnType<typeof vi.fn>;
 
 function Probe() {
   ctx = useLiff();
-  return null;
+  return React.createElement("span", null, "Private screen content");
 }
 
 async function mount() {
@@ -78,6 +79,8 @@ const beaconStages = () =>
 
 beforeEach(() => {
   mocks.pathname.mockReturnValue("/dashboard");
+  mocks.router.replace.mockClear();
+  window.history.replaceState(null, "", "/");
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubEnv("NEXT_PUBLIC_LIFF_ID", "liff-test");
   vi.stubEnv("NEXT_PUBLIC_LIFF_DEBUG", "");
@@ -130,6 +133,8 @@ describe("LiffProvider start-up", () => {
     expect(mocks.liff.init).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     mocks.pathname.mockReturnValue("/dashboard");
+  mocks.router.replace.mockClear();
+  window.history.replaceState(null, "", "/");
     await mount();
     await flush();
     expect(mocks.liff.init).toHaveBeenCalledTimes(1);
@@ -152,7 +157,7 @@ describe("LiffProvider start-up", () => {
     expect(ctx.isReady).toBe(false);
 
     await act(async () => profile.resolve({ userId: "U1", displayName: "Nong" }));
-    expect(ctx.profile?.displayName).toBe("Nong");
+    expect(ctx.profile).toBeNull();
     expect(ctx.isReady).toBe(false);
 
     await act(async () => exchange.resolve(jsonResponse({ success: true })));
@@ -162,6 +167,39 @@ describe("LiffProvider start-up", () => {
     expect(ctx.errorCode).toBeNull();
     expect(mocks.markSessionReady).toHaveBeenCalledTimes(1);
     expect(mocks.clearResourceCache).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the consent screen before allowing a signed-in LINE user to use a deep link", async () => {
+    mocks.pathname.mockReturnValue("/enroll");
+    window.history.replaceState(null, "", "/enroll?classId=class-one&lineAppVersion=14");
+    fetchMock.mockImplementation(async () => jsonResponse({ code: "TERMS_ACCEPTANCE_REQUIRED" }, 428));
+
+    await mount();
+    await flush();
+
+    expect(mocks.router.replace).toHaveBeenCalledWith("/login?redirect=%2Fenroll%3FclassId%3Dclass-one");
+    expect(container.textContent).toBe("");
+    expect(mocks.markSessionReady).not.toHaveBeenCalled();
+
+    mocks.pathname.mockReturnValue("/login");
+    await mount();
+    expect(ctx).toMatchObject({ isReady: true, signupConsentRequired: true, profile: null, error: null });
+    expect(mocks.liff.init).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the proven app-session profile rather than another current LINE account", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({
+      success: true,
+      resumed: true,
+      profile: { userId: "app-user", displayName: "App Student" },
+    }));
+
+    await mount();
+    await flush();
+
+    expect(ctx.profile).toEqual({ userId: "app-user", displayName: "App Student" });
+    expect(ctx.signupConsentRequired).toBe(false);
+    expect(mocks.router.replace).not.toHaveBeenCalled();
   });
 
   it("sends no success telemetry in production", async () => {

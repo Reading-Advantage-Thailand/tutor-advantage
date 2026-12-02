@@ -1,18 +1,109 @@
 import { NextRequest, NextResponse } from "next/server";
-import { signedClientIpHeaders } from "@/lib/clientIp";
+import { decodeJwt } from "jose/jwt/decode";
+import { jwtVerify } from "jose/jwt/verify";
+import { signedClientIpHeaders } from "../../../../lib/clientIp";
+import { getJwtSecret } from "../../../../lib/security";
+import { IDENTITY_URL } from "../../../../lib/service-urls";
+import {
+  createLineSessionBinding,
+  hasLineSessionBinding,
+  hasSignupConsent,
+  LINE_SESSION_BINDING_COOKIE,
+  SIGNUP_CONSENT_COOKIE,
+  signupConsentCookieOptions,
+} from "../../../../lib/signupConsent";
 
-const IDENTITY_URL =
-  process.env.IDENTITY_SERVICE_URL || "http://localhost:3001";
+const SESSION_MAX_AGE = 7 * 24 * 60 * 60;
+const sessionCookieOptions = {
+  ...signupConsentCookieOptions,
+  path: "/",
+  maxAge: SESSION_MAX_AGE,
+};
+const bindingCookieOptions = {
+  ...signupConsentCookieOptions,
+  maxAge: SESSION_MAX_AGE,
+};
+
+function lineSubjectFrom(idToken: string) {
+  try {
+    const { sub } = decodeJwt(idToken);
+    return typeof sub === "string" && sub ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resumeStudentSession(req: NextRequest, lineSubject: string) {
+  const token = req.cookies.get("student-session")?.value;
+  const binding = req.cookies.get(LINE_SESSION_BINDING_COOKIE)?.value;
+  if (!token || !hasLineSessionBinding(binding, token, lineSubject)) return null;
+
+  try {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(getJwtSecret()));
+    if (typeof payload.userId !== "string" || !payload.userId || payload.tokenType !== undefined) return null;
+  } catch {
+    return null;
+  }
+
+  try {
+    const response = await fetch(`${IDENTITY_URL}/v1/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (response.status === 401) return null;
+    if (response.status === 403) {
+      return NextResponse.json({ error: "App session rejected" }, { status: 403 });
+    }
+    if (response.ok) {
+      const { user } = await response.json();
+      if (typeof user?.userId === "string" && user.userId) {
+        // The app cookie and profile must represent the same account, even
+        // when a different account is currently signed into the LINE client.
+        return NextResponse.json({
+          success: true,
+          resumed: true,
+          profile: {
+            userId: user.userId,
+            displayName: user.displayName || "",
+            pictureUrl: user.profilePictureUrl || undefined,
+          },
+        });
+      }
+    }
+  } catch {
+    // A failed profile lookup must not fall through to account creation.
+  }
+  return NextResponse.json({ error: "App session verification unavailable" }, { status: 502 });
+}
 
 export async function POST(req: NextRequest) {
-  const { idToken } = await req.json();
-
+  const { idToken } = (await req.json().catch(() => null)) ?? {};
   if (!idToken || typeof idToken !== "string") {
     return NextResponse.json({ error: "Missing idToken" }, { status: 400 });
   }
 
-  let response: Response;
+  const lineSubject = lineSubjectFrom(idToken);
+  if (!lineSubject) {
+    return NextResponse.json({ error: "Invalid LINE idToken" }, { status: 400 });
+  }
 
+  if (!hasSignupConsent(req.cookies.get(SIGNUP_CONSENT_COOKIE)?.value)) {
+    // An active application session can continue without exchanging the LINE
+    // token again. Only explicit acceptance can reach the account-creation API.
+    const session = await resumeStudentSession(req, lineSubject);
+    if (session) return session;
+
+    const response = NextResponse.json({ code: "TERMS_ACCEPTANCE_REQUIRED" }, { status: 428 });
+    if (req.cookies.has("student-session")) {
+      response.cookies.set("student-session", "", { ...sessionCookieOptions, maxAge: 0 });
+    }
+    if (req.cookies.has(LINE_SESSION_BINDING_COOKIE)) {
+      response.cookies.set(LINE_SESSION_BINDING_COOKIE, "", { ...bindingCookieOptions, maxAge: 0 });
+    }
+    return response;
+  }
+
+  let response: Response;
   try {
     response = await fetch(`${IDENTITY_URL}/v1/auth/callback`, {
       method: "POST",
@@ -28,7 +119,7 @@ export async function POST(req: NextRequest) {
         details: message,
         identityUrl: IDENTITY_URL,
       },
-      { status: 502 },
+      { status: 502 }
     );
   }
 
@@ -52,27 +143,44 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(
       { error: message, ...(code ? { code } : {}) },
-      { status: response.status },
+      { status: response.status }
     );
   }
 
   const data = await response.json();
-  const { sessionToken } = data;
-
-  if (!sessionToken) {
+  const { sessionToken, user } = data;
+  if (typeof sessionToken !== "string" || !sessionToken || typeof user?.id !== "string" || !user.id) {
     return NextResponse.json({ error: "No session token returned" }, { status: 500 });
   }
 
+  try {
+    const consent = await fetch(`${IDENTITY_URL}/v1/users/me/consents`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionToken}`,
+      },
+      body: JSON.stringify({ consentType: "TERMS_AND_PRIVACY" }),
+    });
+    if (!consent.ok) {
+      return NextResponse.json({ error: "Failed to record terms acceptance" }, { status: 502 });
+    }
+  } catch {
+    return NextResponse.json({ error: "Failed to record terms acceptance" }, { status: 502 });
+  }
+
   // Keep the long-lived session out of JavaScript-visible response data.
-  const res = NextResponse.json({ success: true, user: data.user });
-
-  res.cookies.set("student-session", sessionToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60,
-    path: "/",
+  const res = NextResponse.json({
+    success: true,
+    user,
+    profile: { userId: user.id, displayName: user.name || "" },
   });
-
+  res.cookies.set("student-session", sessionToken, sessionCookieOptions);
+  res.cookies.set(
+    LINE_SESSION_BINDING_COOKIE,
+    createLineSessionBinding(sessionToken, lineSubject),
+    bindingCookieOptions,
+  );
+  res.cookies.set(SIGNUP_CONSENT_COOKIE, "", { ...signupConsentCookieOptions, maxAge: 0 });
   return res;
 }

@@ -3,7 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import liff from "@line/liff";
 import type { Liff } from "@line/liff";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { buildLoginForCurrentPage } from "../../app/(auth)/login/_components/loginRedirect";
 import { isPublicInformationPath } from "../../lib/publicCourses";
 // Relative (like AssessmentPanel) so vitest, whose "@" alias points at another app, can load this file.
 import { clearResourceCache } from "../../lib/cachedResource";
@@ -35,6 +36,7 @@ export interface LiffContextType {
   /** Error category for user-facing copy; null while there is no error. */
   errorCode: LiffErrorCode | null;
   profile: LiffProfile | null;
+  signupConsentRequired?: boolean;
   /** Full logout (session probe, data cache, cookie, LINE login) and a hard navigation to /login. */
   logout: () => void;
   /** Re-run start-up after a failure. Reloads the page: liff.init() may only run once per page. */
@@ -47,6 +49,7 @@ const LiffContext = createContext<LiffContextType>({
   error: null,
   errorCode: null,
   profile: null,
+  signupConsentRequired: false,
   logout: () => {},
   retry: () => {},
 });
@@ -152,8 +155,9 @@ function classifyInitError(err: unknown, message: string): LiffErrorCode {
 }
 
 type ExchangeOutcome =
-  | { kind: "ok" }
+  | { kind: "ok"; profile?: LiffProfile; resumed: boolean }
   | { kind: "relogin" }
+  | { kind: "consentRequired" }
   | { kind: "error"; message: string; code: LiffErrorCode };
 
 type Reporter = (stage: string, err: unknown, extra?: Record<string, unknown>) => void;
@@ -169,6 +173,9 @@ async function exchangeIdToken(idToken: string, report: Reporter): Promise<Excha
     });
     if (!authRes.ok) {
       const errorPayload = await authRes.json().catch(() => ({}));
+      if (authRes.status === 428 && errorPayload?.code === "TERMS_ACCEPTANCE_REQUIRED") {
+        return { kind: "consentRequired" };
+      }
       const message =
         (errorPayload as { error?: string }).error ||
         "Backend login failed";
@@ -184,7 +191,8 @@ async function exchangeIdToken(idToken: string, report: Reporter): Promise<Excha
       };
     }
     report("auth_exchange_success", "ok");
-    return { kind: "ok" };
+    const { profile, resumed } = await authRes.json() as { profile?: LiffProfile; resumed?: boolean };
+    return { kind: "ok", profile, resumed: resumed === true };
   } catch (authErr) {
     report("auth_exchange_error", authErr);
     return {
@@ -196,7 +204,10 @@ async function exchangeIdToken(idToken: string, report: Reporter): Promise<Excha
 }
 
 export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
-  const publicInformation = isPublicInformationPath(usePathname());
+  const pathname = usePathname();
+  const router = useRouter();
+  const publicInformation = isPublicInformationPath(pathname);
+  const [signupConsentRequired, setSignupConsentRequired] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<LiffErrorCode | null>(null);
@@ -204,6 +215,13 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
   // liff.init() must run once per page. Strict Mode (dev) runs effects twice on
   // the same instance (refs survive), so the second run must not start a parallel init.
   const initStartedRef = useRef(false);
+
+  const redirectingToConsent = signupConsentRequired && !publicInformation && pathname !== "/login";
+  useEffect(() => {
+    if (redirectingToConsent) {
+      router.replace(buildLoginForCurrentPage(pathname, window.location.search));
+    }
+  }, [redirectingToConsent, pathname, router]);
 
   useEffect(() => {
     if (publicInformation) { setIsReady(true); return; }
@@ -348,10 +366,7 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
           // getProfile() (api.line.me) and the session exchange (our server)
           // are independent: run them in parallel instead of back to back.
           const profileRequest = liff.getProfile().then(
-            (userProfile) => {
-              setProfile(userProfile);
-              return { ok: true as const };
-            },
+            (userProfile) => ({ ok: true as const, profile: userProfile }),
             (profileErr: unknown) => ({ ok: false as const, error: profileErr }),
           );
           const exchangeRequest: Promise<ExchangeOutcome | null> = useMock
@@ -362,12 +377,28 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
 
           const [profileResult, exchange] = await Promise.all([profileRequest, exchangeRequest]);
 
+          if (exchange?.kind === "ok" && exchange.profile) {
+            // Only a freshly verified LINE account can contribute its avatar.
+            // A resumed app session owns every profile field.
+            setProfile(exchange.resumed || !profileResult.ok ? exchange.profile : {
+              ...profileResult.profile,
+              ...exchange.profile,
+            });
+          } else if (profileResult.ok && exchange?.kind !== "consentRequired") {
+            setProfile(profileResult.profile);
+          }
+
           if (!useMock) {
             if (!idToken) {
               reportError("no_id_token", "LINE did not return an ID token");
               fail("LINE did not return an ID token", "auth");
             } else if (exchange?.kind === "relogin") {
               relogin();
+              return;
+            } else if (exchange?.kind === "consentRequired") {
+              setProfile(null);
+              setSignupConsentRequired(true);
+              setIsReady(true);
               return;
             } else if (exchange?.kind === "error") {
               fail(exchange.message, exchange.code);
@@ -380,7 +411,7 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
           }
 
           // A getProfile() failure is handled exactly like an init failure.
-          if (!profileResult.ok) throw profileResult.error;
+          if (!profileResult.ok && !(exchange?.kind === "ok" && exchange.profile)) throw profileResult.error;
         }
 
         setIsReady(true);
@@ -435,13 +466,13 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ liff, isReady, error, errorCode, profile, logout, retry }),
-    [isReady, error, errorCode, profile, logout, retry],
+    () => ({ liff, isReady, error, errorCode, profile, signupConsentRequired, logout, retry }),
+    [isReady, error, errorCode, profile, signupConsentRequired, logout, retry],
   );
 
   return (
     <LiffContext.Provider value={value}>
-      {children}
+      {redirectingToConsent ? null : children}
     </LiffContext.Provider>
   );
 };

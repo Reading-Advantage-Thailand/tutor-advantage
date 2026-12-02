@@ -32,15 +32,6 @@ const BENEFITS: { icon: LucideIcon; tone: TileTone; label: string }[] = [
 /** Link standing alone at the end of its line: padded to a ~44px tall hit area. */
 const legalLinkClass =
   "-my-3 inline-block rounded-md py-3 font-semibold text-brand-fg underline decoration-brand-fg/40 underline-offset-4 hover:decoration-brand-fg";
-/**
- * Link inside the agreement sentence: plain inline. A padded inline-block is
- * taller than the line, so where the sentence wraps (320px) the lower link
- * covered the upper one and taps opened the wrong page. Each link stays on
- * one line: the browser splits "นโยบายความเป็น / ส่วนตัว" otherwise.
- */
-const sentenceLinkClass =
-  "rounded-sm font-semibold whitespace-nowrap text-brand-fg underline decoration-brand-fg/40 underline-offset-4 hover:decoration-brand-fg";
-
 /** The three benefits as one rimmed card of divided rows (informational, not tappable). */
 function BenefitCard({ className }: { className?: string }) {
   return (
@@ -112,7 +103,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               className="ds-card px-5 pt-6 pb-5 sm:px-7 sm:pt-7 lg:px-8 lg:pt-8 lg:pb-7 lg:shadow-raised"
             >
               <h2 id="login-title" className="font-heading text-[1.375rem] leading-[1.35] font-semibold text-fg">
-                {t("app.welcomeBack")}
+                {t("app.tutorSignUpOrSignIn")}
               </h2>
               <p className="mt-1 type-body-s text-fg-muted">{t("app.loginSubtitle")}</p>
 
@@ -124,17 +115,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 ) : null}
                 <LoginForm />
               </div>
-
-              <p className="mt-4 text-[0.8125rem] leading-[1.9] text-fg-muted">
-                {t("app.loginAgreementPrefix")}{" "}
-                <Link href="/terms" className={sentenceLinkClass}>
-                  {t("app.termsOfService")}
-                </Link>{" "}
-                {t("app.and")}{" "}
-                <Link href="/privacy" className={sentenceLinkClass}>
-                  {t("app.privacyPolicy")}
-                </Link>
-              </p>
 
               <p className="mt-5 flex items-start gap-2 border-t border-hairline pt-4 type-body-s text-fg-muted lg:hidden">
                 <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-fg" />

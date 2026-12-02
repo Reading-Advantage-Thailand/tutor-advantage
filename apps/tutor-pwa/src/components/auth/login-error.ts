@@ -24,6 +24,10 @@ export function getLoginError(code: string | string[] | null | undefined): Login
   const value = Array.isArray(code) ? code[0] : code;
   if (!value) return null;
   switch (value) {
+    case "terms_required":
+      return { tone: "warning", message: t("app.loginTermsRequired") };
+    case "consent_save_failed":
+      return { tone: "danger", message: t("app.loginConsentSaveFailed") };
     case "not_tutor":
       return { tone: "warning", message: t("app.loginErrorNotTutor") };
     case "account_suspended":
