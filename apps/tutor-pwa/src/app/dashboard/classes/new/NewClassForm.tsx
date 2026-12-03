@@ -12,6 +12,8 @@ import { thaiLabel } from "@/lib/thaiText";
 import { cn } from "@/lib/utils";
 import {
   MAX_CLASS_HOURS,
+  STORYTIME_SCHEDULE_HOURS,
+  defaultTeachingSlot,
   buildScheduleDescription,
   buildScheduleEntries,
   generateSchedule,
@@ -57,6 +59,7 @@ export function NewClassForm({ books }: { books: BookOption[] }) {
     setGenStart(toLocalDateKey(new Date()));
   }, []);
 
+  const storytime = booksByProgram.storytime.some((book) => book.bookId === form.book);
   const freeHours = couponHours ?? 0;
   const maxHours = MAX_CLASS_HOURS + freeHours;
   const totalHours = useMemo(() => totalScheduleHours(selectedDates, dateTimes), [selectedDates, dateTimes]);
@@ -74,8 +77,7 @@ export function NewClassForm({ books }: { books: BookOption[] }) {
 
   const handleGenerate = (template: WeeklyTemplate) => {
     if (!genStart) return;
-    // Generate dates until we hit maxHours exactly (22 hours + coupon hours).
-    const { dates, times } = generateSchedule({ startDate: genStart, slots: templateToSlots(template), maxHours });
+    const { dates, times } = generateSchedule({ startDate: genStart, slots: templateToSlots(template), maxHours: storytime ? STORYTIME_SCHEDULE_HOURS : maxHours });
     setSelectedDates(dates);
     setDateTimes(times);
     clearFieldError("schedule");
@@ -88,7 +90,7 @@ export function NewClassForm({ books }: { books: BookOption[] }) {
       const next = { ...prev };
       newDates.forEach((d) => {
         const key = toLocalDateKey(d);
-        if (!next[key]) next[key] = { start: "19:00", end: "21:00" };
+        if (!next[key]) next[key] = defaultTeachingSlot(storytime);
       });
       return next;
     });
@@ -199,6 +201,15 @@ export function NewClassForm({ books }: { books: BookOption[] }) {
                 ))}
               </optgroup>
             )}
+            {booksByProgram.storytime.length > 0 && (
+              <optgroup label="Storytime Advantage">
+                {booksByProgram.storytime.map((book) => (
+                  <option key={book.bookId} value={book.bookId}>
+                    {bookDisplayLabel(book)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </SelectField>
         </div>
       </FormSection>
@@ -261,6 +272,7 @@ export function NewClassForm({ books }: { books: BookOption[] }) {
         title={t("tutorClass.schedule.sectionTitle")}
       >
         <ScheduleEditor
+          storytime={storytime}
           idPrefix="new-class"
           columnsFrom="lg"
           dates={selectedDates}

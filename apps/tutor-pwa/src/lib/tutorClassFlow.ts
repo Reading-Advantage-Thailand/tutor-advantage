@@ -84,6 +84,22 @@ export type WeeklyTemplate = {
   endTime: string;
 };
 
+// Unit 1 has five half-hour teaching plans per week for eight weeks.
+export const STORYTIME_SCHEDULE_HOURS = 20;
+export const STORYTIME_TEMPLATE: WeeklyTemplate = {
+  id: "storytime-unit",
+  label: "จ–ศ 8 สัปดาห์",
+  days: ["MON", "TUE", "WED", "THU", "FRI"],
+  startTime: "18:00",
+  endTime: "18:30",
+};
+
+export function defaultTeachingSlot(storytime: boolean) {
+  return storytime
+    ? { start: STORYTIME_TEMPLATE.startTime, end: STORYTIME_TEMPLATE.endTime }
+    : { start: "19:00", end: "21:00" };
+}
+
 // Quick-pick weekly schedule presets
 export const WEEKLY_TEMPLATES: WeeklyTemplate[] = [
   { id: "weekday-eve", label: "จ–ศ เย็น", days: ["MON", "TUE", "WED", "THU", "FRI"], startTime: "18:00", endTime: "20:00" },
@@ -120,6 +136,10 @@ export const CLASS_TIME_OPTIONS = [
   "21:00",
   "22:00",
 ];
+
+export const HALF_HOUR_TIME_OPTIONS = CLASS_TIME_OPTIONS.flatMap((time) =>
+  time === "22:00" ? [time] : [time, time.replace(":00", ":30")],
+);
 
 export function buildScheduleString(
   days: string[],

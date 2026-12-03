@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n";
 import {
   MAX_CLASS_HOURS,
+  STORYTIME_SCHEDULE_HOURS,
+  STORYTIME_TEMPLATE,
+  defaultTeachingSlot,
   WEEKLY_TEMPLATES,
   buildScheduleDescription,
   buildScheduleEntries,
@@ -35,6 +38,7 @@ export interface RescheduleSheetProps {
   scheduleData?: unknown;
   initialStartsAt?: string | null;
   freeHours?: number;
+  storytime?: boolean;
 }
 
 type Draft = { genStart: string; dates: Date[]; times: ScheduleTimes };
@@ -45,7 +49,7 @@ type Draft = { genStart: string; dates: Date[]; times: ScheduleTimes };
  * template ({ day, start, end }) used by older classes, which used to crash
  * the page (parseLocalDate(undefined)).
  */
-function initialDraft(scheduleData: unknown, initialStartsAt: string | null | undefined, maxHours: number): Draft {
+function initialDraft(scheduleData: unknown, initialStartsAt: string | null | undefined, maxHours: number, storytime: boolean): Draft {
   const today = startOfLocalDay();
   // initialStartsAt may be a full ISO timestamp or a yyyy-MM-dd string;
   // take the date portion and parse it as a local date to avoid UTC shifts.
@@ -70,7 +74,7 @@ function initialDraft(scheduleData: unknown, initialStartsAt: string | null | un
   }
 
   // Nothing saved yet: pre-fill the first quick-pick template so the editor isn't empty.
-  return { genStart, ...generateSchedule({ startDate: genStart, slots: templateToSlots(WEEKLY_TEMPLATES[0]), maxHours }) };
+  return { genStart, ...generateSchedule({ startDate: genStart, slots: templateToSlots(storytime ? STORYTIME_TEMPLATE : WEEKLY_TEMPLATES[0]), maxHours }) };
 }
 
 /** Reschedule sheet (lazy-loaded with the calendar on first open). */
@@ -83,10 +87,12 @@ export default function RescheduleSheet({
   scheduleData,
   initialStartsAt,
   freeHours = 0,
+  storytime = false,
 }: RescheduleSheetProps) {
   const router = useRouter();
   const maxHours = MAX_CLASS_HOURS + (freeHours || 0);
-  const [initial] = useState(() => initialDraft(scheduleData, initialStartsAt, maxHours));
+  const plannedHours = storytime ? STORYTIME_SCHEDULE_HOURS : maxHours;
+  const [initial] = useState(() => initialDraft(scheduleData, initialStartsAt, plannedHours, storytime));
   const [genStart, setGenStart] = useState(initial.genStart);
   const [selectedDates, setSelectedDates] = useState<Date[]>(initial.dates);
   const [dateTimes, setDateTimes] = useState<ScheduleTimes>(initial.times);
@@ -106,7 +112,7 @@ export default function RescheduleSheet({
     const { dates, times } = generateSchedule({
       startDate: genStart,
       slots: templateToSlots(template),
-      maxHours,
+      maxHours: plannedHours,
       keep: getPastSchedule(),
     });
     setSelectedDates(dates);
@@ -122,7 +128,7 @@ export default function RescheduleSheet({
       const next = { ...past.times };
       newValidDates.forEach((d) => {
         const key = toLocalDateKey(d);
-        next[key] = prev[key] || { start: "19:00", end: "21:00" };
+        next[key] = prev[key] || defaultTeachingSlot(storytime);
       });
       return next;
     });
@@ -198,6 +204,7 @@ export default function RescheduleSheet({
           </Notice>
         ) : null}
         <ScheduleEditor
+          storytime={storytime}
           idPrefix="reschedule"
           columnsFrom="lg"
           dates={selectedDates}

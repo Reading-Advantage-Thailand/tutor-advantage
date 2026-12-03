@@ -2,6 +2,7 @@
 export type BookCycle = {
   id: string;
   bookId: string;
+  bookCode?: string | null;
   sequence: number;
   title: string;
   status: string;

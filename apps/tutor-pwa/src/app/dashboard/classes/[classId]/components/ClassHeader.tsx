@@ -15,6 +15,7 @@ import { LinkButton } from "./LinkButton";
  */
 export function ClassHeader({
   classId,
+  storytime = false,
   name,
   book,
   level,
@@ -23,6 +24,7 @@ export function ClassHeader({
   seats,
 }: {
   classId: string;
+  storytime?: boolean;
   name: string;
   book?: string | null;
   level?: string | null;
@@ -64,9 +66,9 @@ export function ClassHeader({
               </div>
             </div>
           </div>
-          <LinkButton href={`/lesson/${classId}`} variant="outline" size="lg" className="max-lg:hidden">
+          <LinkButton href={storytime ? "#lesson-picker-title" : `/lesson/${classId}`} variant="outline" size="lg" className="max-lg:hidden">
             <Presentation aria-hidden="true" className="size-5" />
-            {t("tutorClass.view.startTeaching")}
+            {storytime ? "เลือกแผนสอน" : t("tutorClass.view.startTeaching")}
           </LinkButton>
         </div>
         <p className="flex min-w-0 items-start gap-2 border-t border-hairline py-3 pr-4 pl-5 text-sm leading-[1.6] text-fg-muted md:pr-6 md:pl-7">

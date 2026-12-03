@@ -11,6 +11,10 @@ import { thaiCopy } from "@/lib/thaiText";
 import { cn } from "@/lib/utils";
 import {
   CLASS_TIME_OPTIONS,
+  HALF_HOUR_TIME_OPTIONS,
+  STORYTIME_SCHEDULE_HOURS,
+  STORYTIME_TEMPLATE,
+  defaultTeachingSlot,
   MAX_CLASS_HOURS,
   WEEKLY_TEMPLATES,
   getEndTimeOptions,
@@ -28,7 +32,6 @@ const ThaiCalendar = dynamic(() => import("./ThaiCalendar"), {
   loading: () => <Skeleton className="aspect-[7/6] h-auto w-full max-w-sm rounded-(--radius-ctl)" />,
 });
 
-const DEFAULT_SLOT = { start: "19:00", end: "21:00" };
 
 /** Native time selects: 40 desktop, 44 on touch (components.md §0). */
 const timeSelectClass = cn(fieldControlClass, "h-10 min-w-0 flex-1 cursor-pointer px-2.5 tabular pointer-coarse:h-11");
@@ -40,6 +43,7 @@ export interface ScheduleEditorProps {
   /** Regular limit + coupon hours. */
   maxHours: number;
   freeHours?: number;
+  storytime?: boolean;
   /** "yyyy-MM-dd" start date for the template generator. */
   genStart: string;
   onGenStartChange: (value: string) => void;
@@ -83,6 +87,7 @@ export function ScheduleEditor({
   totalHours,
   maxHours,
   freeHours = 0,
+  storytime = false,
   genStart,
   onGenStartChange,
   onGenerate,
@@ -96,6 +101,8 @@ export function ScheduleEditor({
   columnsFrom = "xl",
   idPrefix,
 }: ScheduleEditorProps) {
+  const timeOptions = storytime ? HALF_HOUR_TIME_OPTIONS : CLASS_TIME_OPTIONS;
+  const templates = storytime ? [STORYTIME_TEMPLATE] : WEEKLY_TEMPLATES;
   const overLimit = totalHours > maxHours;
   const sorted = [...dates].sort((a, b) => a.getTime() - b.getTime());
   const genStartDate = tryParseLocalDate(genStart);
@@ -126,7 +133,7 @@ export function ScheduleEditor({
             <p className="type-card text-fg">{t("tutorClass.schedule.autoTitle")}</p>
             {/* One string through thaiCopy: "จนครบ 22 ชม." stays on one line. */}
             <p className="type-body-s text-fg-muted tabular">
-              {thaiCopy(`${t("tutorClass.schedule.autoHelpPrefix")} ${maxHours} ${t("tutorClass.newClass.hoursUnit")}`)}
+              {thaiCopy(`${t("tutorClass.schedule.autoHelpPrefix")} ${storytime ? STORYTIME_SCHEDULE_HOURS : maxHours} ${t("tutorClass.newClass.hoursUnit")}`)}
             </p>
           </div>
         </div>
@@ -152,7 +159,7 @@ export function ScheduleEditor({
             {t("tutorClass.schedule.templatesLabel")}
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {WEEKLY_TEMPLATES.map((template) => (
+            {templates.map((template) => (
               <Button
                 key={template.id}
                 type="button"
@@ -278,7 +285,7 @@ export function ScheduleEditor({
               >
                 {sorted.map((date, index) => {
                   const key = toLocalDateKey(date);
-                  const slot = times[key] || DEFAULT_SLOT;
+                  const slot = times[key] || defaultTeachingSlot(storytime);
                   const locked = isLocked?.(date) ?? false;
                   const label = dayLabel(date);
                   return (
@@ -301,7 +308,7 @@ export function ScheduleEditor({
                         onChange={(event) => onTimeChange(key, "start", event.target.value)}
                         className={timeSelectClass}
                       >
-                        {withValue(CLASS_TIME_OPTIONS, slot.start).map((time) => (
+                        {withValue(timeOptions, slot.start).map((time) => (
                           <option key={time} value={time}>{time}</option>
                         ))}
                       </select>
@@ -313,7 +320,7 @@ export function ScheduleEditor({
                         onChange={(event) => onTimeChange(key, "end", event.target.value)}
                         className={timeSelectClass}
                       >
-                        {withValue(getEndTimeOptions(slot.start), slot.end > slot.start ? slot.end : "").map((time) => (
+                        {withValue(getEndTimeOptions(slot.start, timeOptions), slot.end > slot.start ? slot.end : "").map((time) => (
                           <option key={time} value={time}>{time}</option>
                         ))}
                       </select>

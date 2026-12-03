@@ -285,6 +285,15 @@ export function CreateClassSheet({ open, onOpenChange, onCreated }: CreateClassS
                   ))}
                 </optgroup>
               ) : null}
+              {grouped.storytime.length > 0 ? (
+                <optgroup label="Storytime Advantage">
+                  {grouped.storytime.map((book) => (
+                    <option key={book.bookId} value={book.bookId}>
+                      {bookLabel(book)}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </SelectField>
             {booksFailed ? (
               <Button type="button" variant="link" size="sm" className="self-start" onClick={() => void books.refetch()}>

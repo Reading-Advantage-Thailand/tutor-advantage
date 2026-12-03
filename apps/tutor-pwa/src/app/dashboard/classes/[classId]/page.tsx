@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { CalendarDays, Settings2 } from "lucide-react";
@@ -46,11 +47,11 @@ async function getVoiceSummary(classId: string, token: string) {
 }
 
 /** Same requests as the getClassArticles / getBooks actions, made on the server for the first paint. */
-async function getLessonData(classId: string, cycleId: string, token: string) {
+async function getLessonData(classId: string, cycleId: string, token: string, storytime: boolean) {
   const query = cycleId ? `?cycleId=${encodeURIComponent(cycleId)}` : "";
   const headers = { Authorization: `Bearer ${token}` };
   const [articles, books] = await Promise.all([
-    fetch(`${LEARNING_URL}/v1/classes/${classId}/articles${query}`, { headers, cache: "no-store" })
+    storytime ? [] : fetch(`${LEARNING_URL}/v1/classes/${classId}/articles${query}`, { headers, cache: "no-store" })
       .then(async (res) => (res.ok ? (((await res.json()) as { articles?: any[] }).articles ?? []) : null))
       .catch(() => null),
     fetch(`${LEARNING_URL}/v1/books`, { headers, cache: "no-store" })
@@ -60,9 +61,10 @@ async function getLessonData(classId: string, cycleId: string, token: string) {
   return { articles, books };
 }
 
-async function LessonsBlock({ classId, bookCycles, token }: { classId: string; bookCycles: BookCycle[]; token: string }) {
-  const { articles, books } = await getLessonData(classId, initialCycleId(bookCycles), token);
-  return <ArticleSelector classId={classId} bookCycles={bookCycles} initialArticles={articles} books={books} />;
+async function LessonsBlock({ classId, bookCycles, cycleId, token }: { classId: string; bookCycles: BookCycle[]; cycleId: string; token: string }) {
+  const storytime = isStorytimeBook(bookCycles.find(cycle => cycle.id === cycleId)?.bookCode);
+  const { articles, books } = await getLessonData(classId, cycleId, token, storytime);
+  return <ArticleSelector key={cycleId} classId={classId} bookCycles={bookCycles} firstCycleId={cycleId} initialArticles={articles} books={books} />;
 }
 
 /** Lesson picker placeholder: the card header, the two controls and lesson rows. */
@@ -126,6 +128,7 @@ function ScheduleCard({ cls, classId }: { cls: any; classId: string }) {
       ) : null}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <RescheduleClassButton
+          storytime={cls.bookCode?.startsWith("Storytime ")}
           classId={classId}
           className={cls.name}
           currentSchedule={cls.schedule}
@@ -145,10 +148,10 @@ export default async function ClassDetailPage({
   searchParams,
 }: {
   params: Promise<{ classId: string }>;
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; cycleId?: string | string[] }>;
 }) {
   const { classId } = await params;
-  const { tab } = await searchParams;
+  const { tab, cycleId: requestedCycle } = await searchParams;
   const cookieStore = await cookies();
   const token = cookieStore.get("tutor_session")?.value || "";
 
@@ -161,11 +164,14 @@ export default async function ClassDetailPage({
   const bookCycles: BookCycle[] = cls.bookCycles || [];
   const enrolledCount: number | undefined = cls.students ?? cls.enrolledStudents?.length;
   // Same cycle and total as ClassProgressCard, so the tab badge and the card agree.
-  const lessonsCount = openingCycleProgress(bookCycles, cls.articleCount)?.progress.totalArticles;
+  const openingCycle = bookCycles.find(c => c.id === requestedCycle) ?? bookCycles.find(c => c.id === initialCycleId(bookCycles));
+  const storytime = isStorytimeBook(openingCycle?.bookCode);
+  const lessonsCount = storytime ? 40 : openingCycleProgress(bookCycles, cls.articleCount)?.progress.totalArticles;
 
   return (
     <Page>
       <ClassHeader
+        storytime={storytime}
         classId={classId}
         name={cls.name}
         book={cls.book}
@@ -194,7 +200,7 @@ export default async function ClassDetailPage({
           <div className="flex min-w-0 flex-col gap-5 lg:gap-6">
             <TabPanel tab="lessons">
               <Suspense fallback={<LessonsSkeleton />}>
-                <LessonsBlock classId={classId} bookCycles={bookCycles} token={token} />
+                <LessonsBlock classId={classId} bookCycles={bookCycles} cycleId={openingCycle?.id ?? ""} token={token} />
               </Suspense>
             </TabPanel>
             <TabPanel tab="students">
@@ -206,7 +212,7 @@ export default async function ClassDetailPage({
               <Suspense fallback={<ListSkeleton rows={2} />}>
                 <AttendanceEntryCard classId={classId} token={token} />
               </Suspense>
-              <VoicePracticeSection sessions={voiceSessions} />
+              {!storytime && <VoicePracticeSection sessions={voiceSessions} />}
             </TabPanel>
             {process.env.NODE_ENV === "development" ? (
               <TabPanel tab="overview">
@@ -217,7 +223,7 @@ export default async function ClassDetailPage({
           {/* The panel is the grid item, so a hidden overview tab leaves no gap on phones. */}
           <TabPanel tab="overview" className="max-lg:order-first">
             <aside className="flex min-w-0 flex-col gap-5 lg:gap-6">
-              <ClassProgressCard bookCycles={bookCycles} articleCount={cls.articleCount} />
+              {!storytime && <ClassProgressCard bookCycles={bookCycles} articleCount={cls.articleCount} />}
               <ScheduleCard cls={cls} classId={classId} />
               <MeetingUrlEditor classId={classId} initialUrl={cls.meetingUrl} />
               <ReferralLink referralLink={cls.referralLink} />

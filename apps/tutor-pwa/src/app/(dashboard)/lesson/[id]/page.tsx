@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
 import { Suspense } from "react";
 import { BookOpen, ClipboardCheck, GraduationCap, ListChecks, Play, QrCode, Settings } from "lucide-react";
 import { Chip, IconTile, ProgressBar, type TileTone } from "@/components/app/Atoms";
@@ -25,6 +27,7 @@ import { getLessonArticles, getLessonClass } from "./_lib/server";
 export default async function LessonHubPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: classId } = await params;
   const cls = await getLessonClass(classId);
+  if (isStorytimeBook(cls?.activeBookCode)) redirect(`/dashboard/classes/${encodeURIComponent(classId)}#lesson-picker-title`);
 
   const actions: { href: string; icon: typeof Play; tone: TileTone; title: string; description: string }[] = [
     {

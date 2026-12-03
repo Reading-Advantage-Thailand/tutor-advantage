@@ -84,10 +84,11 @@ export function bookLabel(book: BookOption): string {
   return title && title !== code ? `${code} · ${title}` : code;
 }
 
-/** Splits the catalogue into the two programmes, as the tutor app does. */
-export function groupBooksByProgram<T extends BookOption>(books: readonly T[]): { reading: T[]; primary: T[] } {
+/** Group the available catalog by programme. */
+export function groupBooksByProgram<T extends BookOption>(books: readonly T[]) {
   return {
-    reading: books.filter((book) => !isPrimaryBook(book)),
+    reading: books.filter((book) => !isPrimaryBook(book) && !book.bookCode?.startsWith("Storytime ")),
+    storytime: books.filter((book) => book.bookCode?.startsWith("Storytime ")),
     primary: books.filter((book) => isPrimaryBook(book)),
   };
 }

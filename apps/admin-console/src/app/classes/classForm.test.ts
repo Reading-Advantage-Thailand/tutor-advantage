@@ -81,8 +81,9 @@ describe("book labels", () => {
     const books = [
       { bookId: "a", bookCode: "Primary Origins 2" },
       { bookId: "b", bookCode: "Reading Advantage 1" },
+      { bookId: "c", bookCode: "Storytime Level 2 Unit 1" },
     ];
-    expect(groupBooksByProgram(books)).toEqual({ reading: [books[1]], primary: [books[0]] });
+    expect(groupBooksByProgram(books)).toEqual({ reading: [books[1]], primary: [books[0]], storytime: [books[2]] });
   });
 });
 

@@ -18,6 +18,7 @@ async function sessionToken(): Promise<string> {
 export interface LessonClassSummary {
   name: string;
   bookTitle: string | null;
+  activeBookCode: string | null;
 }
 
 /** Class name + active book title for the hub header. Null when unavailable. */
@@ -28,10 +29,21 @@ export const getLessonClass = cache(async (classId: string): Promise<LessonClass
       headers: { Authorization: `Bearer ${await sessionToken()}` },
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { class?: { name?: unknown; book?: unknown } };
+    const data = (await res.json()) as { class?: {
+      name?: unknown;
+      book?: unknown;
+      bookCode?: string | null;
+      activeBookCycleId?: string | null;
+      bookCycles?: { id: string; bookCode?: string | null }[];
+    } };
     const name = typeof data.class?.name === "string" ? data.class.name.trim() : "";
     if (!name) return null;
-    return { name, bookTitle: typeof data.class?.book === "string" && data.class.book ? data.class.book : null };
+    const activeCycle = data.class?.bookCycles?.find(cycle => cycle.id === data.class?.activeBookCycleId);
+    return {
+      name,
+      bookTitle: typeof data.class?.book === "string" && data.class.book ? data.class.book : null,
+      activeBookCode: activeCycle?.bookCode ?? data.class?.bookCode ?? null,
+    };
   } catch {
     return null;
   }

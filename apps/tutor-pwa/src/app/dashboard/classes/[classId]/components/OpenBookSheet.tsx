@@ -95,6 +95,15 @@ export function OpenBookSheet({
               ))}
             </optgroup>
           )}
+          {grouped.storytime.length > 0 && (
+            <optgroup label="Storytime Advantage">
+              {grouped.storytime.map((book) => (
+                <option key={book.bookId} value={book.bookId}>
+                  {book.title || book.bookCode}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </SelectField>
         <TextField
           ref={priceRef}

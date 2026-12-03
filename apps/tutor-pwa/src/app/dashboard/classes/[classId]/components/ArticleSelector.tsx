@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
+import { StorytimeTeaching } from "./StorytimeTeaching";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, BookPlus, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, GraduationCap, Rocket, Search } from "lucide-react";
@@ -21,7 +23,7 @@ import { t } from "@/lib/i18n";
 import { thaiCopy } from "@/lib/thaiText";
 import { cn } from "@/lib/utils";
 import { createClassBookCycle, getClassArticles } from "../../actions";
-import { isPrimaryBook, type BookOption } from "../../components/book-options";
+import { bookProgram, type BookOption } from "../../components/book-options";
 import { OpenBookSheet } from "./OpenBookSheet";
 import { initialCycleId, type BookCycle } from "./book-cycles";
 
@@ -69,17 +71,18 @@ function ArticleThumb({ src }: { src: string }) {
 export function ArticleSelector({
   classId,
   bookCycles = [],
+  firstCycleId = initialCycleId(bookCycles),
   initialArticles,
   books = [],
 }: {
   classId: string;
   bookCycles?: BookCycle[];
-  /** Lessons of `initialCycleId(bookCycles)`, fetched by the page. */
+  firstCycleId?: string;
+  /** Lessons of the initially displayed book, fetched by the page. */
   initialArticles?: Article[] | null;
   books?: BookOption[];
 }) {
   const router = useRouter();
-  const firstCycleId = initialCycleId(bookCycles);
   const [selectedCycleId, setSelectedCycleId] = useState(firstCycleId);
   const [articles, setArticles] = useState<Article[]>(initialArticles ?? []);
   const [selectedArticle, setSelectedArticle] = useState<string | null>(initialArticles?.[0]?.id ?? null);
@@ -99,6 +102,7 @@ export function ArticleSelector({
   const [reloadKey, setReloadKey] = useState(0);
   const skipFetchFor = useRef<string | null>(initialArticles ? firstCycleId : null);
 
+  const storytime = isStorytimeBook(bookCycles.find(cycle => cycle.id === selectedCycleId)?.bookCode);
   const isPrimaryCycle = Boolean(
     bookCycles.find((cycle) => cycle.id === selectedCycleId)?.title.startsWith("Primary "),
   );
@@ -123,6 +127,7 @@ export function ArticleSelector({
   const hiddenCount = filteredArticles.length - visibleArticles.length;
 
   useEffect(() => {
+    if (storytime) return;
     if (skipFetchFor.current === selectedCycleId) {
       skipFetchFor.current = null;
       return;
@@ -149,7 +154,7 @@ export function ArticleSelector({
     return () => {
       active = false;
     };
-  }, [classId, selectedCycleId, reloadKey]);
+  }, [classId, selectedCycleId, reloadKey, storytime]);
 
   const getBookLabel = (book?: BookOption) =>
     book ? book.title || book.bookCode || t("tutorClass.lessons.untitledBook") : t("tutorClass.lessons.selectedBook");
@@ -166,13 +171,10 @@ export function ArticleSelector({
         message: `${getBookLabel(selectedBook)} ${t("tutorClass.lessons.bookAlreadyOpenBody")}`,
       };
     }
-    // Primary Advantage and Reading Advantage are separate programmes: opening
-    // a Primary book must not prevent the tutor from starting Reading at book 1.
-    const selectedProgramIsPrimary = isPrimaryBook(selectedBook);
-    const programBooks = books.filter((book) => isPrimaryBook(book) === selectedProgramIsPrimary);
+    const selectedProgram = bookProgram(selectedBook);
+    const programBooks = books.filter((book) => bookProgram(book) === selectedProgram);
     const selectedProgramBookIndex = programBooks.findIndex((book) => book.bookId === newBookId);
     const openedBookIndexes = bookCycles
-      .filter((cycle) => cycle.title.startsWith("Primary ") === selectedProgramIsPrimary)
       .map((cycle) => programBooks.findIndex((book) => book.bookId === cycle.bookId))
       .filter((index) => index >= 0);
     const highestOpenedBookIndex = openedBookIndexes.length > 0 ? Math.max(...openedBookIndexes) : -1;
@@ -249,17 +251,17 @@ export function ArticleSelector({
           <div className="flex flex-wrap items-start gap-3">
             <IconTile icon={BookOpen} tone="brand" className="max-sm:hidden" />
             <div className="min-w-0 grow basis-40 self-center">
-              <h2 id="lesson-picker-title" className="type-section text-fg">
+              <h2 id="lesson-picker-title" className="type-section scroll-mt-20 text-fg">
                 {t("tutorClass.lessons.title")}
               </h2>
-              <p className="mt-0.5 text-sm leading-[1.6] text-fg-muted">{thaiCopy(t("tutorClass.lessons.description"))}</p>
+              {!storytime && <p className="mt-0.5 text-sm leading-[1.6] text-fg-muted">{thaiCopy(t("tutorClass.lessons.description"))}</p>}
             </div>
             <Button variant="outline" onClick={() => setOpenBookDialogOpen(true)}>
               <BookPlus aria-hidden="true" />
               {t("tutorClass.lessons.openBook")}
             </Button>
           </div>
-          <div className="grid gap-2 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className={cn("grid gap-2", !storytime && "md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]")}>
             <label className="relative block">
               <span className="sr-only">{t("tutorClass.lessons.selectBook")}</span>
               <BookOpen aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-fg" />
@@ -279,15 +281,16 @@ export function ArticleSelector({
                 ))}
               </select>
             </label>
-            <SearchField
+            {!storytime && <SearchField
               value={articleSearch}
               onValueChange={setArticleSearch}
               label={t("tutorClass.lessons.searchLabel")}
               placeholder={t("tutorClass.lessons.searchPlaceholder")}
-            />
+            />}
           </div>
         </div>
 
+        {storytime ? <StorytimeTeaching key={selectedCycleId} cycleId={selectedCycleId} /> : <>
         <div className="border-t border-hairline">
           {fetching ? (
             <div className="divide-y divide-hairline" aria-busy="true">
@@ -438,6 +441,7 @@ export function ArticleSelector({
             </Button>
           </div>
         </div>
+        </>}
       </section>
 
       <OpenBookSheet
@@ -453,7 +457,7 @@ export function ArticleSelector({
         onSubmit={handleCreateCycle}
       />
 
-      {selectedCycleId ? <AssessmentReport key={selectedCycleId} cycleId={selectedCycleId} /> : null}
+      {selectedCycleId && !storytime ? <AssessmentReport key={selectedCycleId} cycleId={selectedCycleId} /> : null}
     </>
   );
 }

@@ -9,6 +9,8 @@ import { t } from "@/lib/i18n";
 import { scrollBehavior } from "@/lib/motion";
 import {
   MAX_CLASS_HOURS,
+  STORYTIME_SCHEDULE_HOURS,
+  defaultTeachingSlot,
   MAX_CLASS_TITLE_LENGTH,
   buildScheduleDescription,
   buildSetupClassRequest,
@@ -72,6 +74,7 @@ export function ClassSetupForm({ classId, initialName, bookLabel, initialMeeting
     setGenStart(toLocalDateKey(new Date()));
   }, []);
 
+  const storytime = bookLabel.startsWith("Storytime ");
   const maxHours = MAX_CLASS_HOURS + freeHours;
   const totalHours = useMemo(() => totalScheduleHours(selectedDates, dateTimes), [selectedDates, dateTimes]);
   const schedule = useMemo(() => buildScheduleDescription(selectedDates, dateTimes), [selectedDates, dateTimes]);
@@ -89,7 +92,7 @@ export function ClassSetupForm({ classId, initialName, bookLabel, initialMeeting
 
   const handleGenerate = (template: WeeklyTemplate) => {
     if (!genStart) return;
-    const { dates, times } = generateSchedule({ startDate: genStart, slots: templateToSlots(template), maxHours });
+    const { dates, times } = generateSchedule({ startDate: genStart, slots: templateToSlots(template), maxHours: storytime ? STORYTIME_SCHEDULE_HOURS : maxHours });
     setSelectedDates(dates);
     setDateTimes(times);
     clearFieldError("schedule");
@@ -102,7 +105,7 @@ export function ClassSetupForm({ classId, initialName, bookLabel, initialMeeting
       const next = { ...prev };
       newDates.forEach((d) => {
         const key = toLocalDateKey(d);
-        if (!next[key]) next[key] = { start: "19:00", end: "21:00" };
+        if (!next[key]) next[key] = defaultTeachingSlot(storytime);
       });
       return next;
     });
@@ -230,6 +233,7 @@ export function ClassSetupForm({ classId, initialName, bookLabel, initialMeeting
           className="overflow-visible"
         >
           <ScheduleEditor
+            storytime={storytime}
             idPrefix="class-setup"
             columnsFrom="lg"
             dates={selectedDates}

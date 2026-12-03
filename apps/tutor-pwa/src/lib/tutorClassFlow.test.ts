@@ -12,6 +12,8 @@ import {
   normalizeScheduleData,
   sumScheduledHours,
   generateSchedule,
+  STORYTIME_SCHEDULE_HOURS,
+  STORYTIME_TEMPLATE,
   templateToSlots,
   weeklyEntriesToSlots,
   splitPastSchedule,
@@ -27,6 +29,12 @@ import {
 } from "./tutorClassFlow";
 
 describe("tutorClassFlow helpers", () => {
+  it("generates the unit's 40 half-hour plans across eight teaching weeks", () => {
+    const schedule = generateSchedule({ startDate: "2026-11-30", slots: templateToSlots(STORYTIME_TEMPLATE), maxHours: STORYTIME_SCHEDULE_HOURS });
+    expect(schedule.dates).toHaveLength(40);
+    expect(toLocalDateKey(schedule.dates[39])).toBe("2027-01-22");
+    expect(totalScheduleHours(schedule.dates, schedule.times)).toBe(20);
+  });
   it("parses a yyyy-MM-dd string as a local date with no timezone shift", () => {
     const d = parseLocalDate("2026-06-01");
     expect(d.getFullYear()).toBe(2026);
