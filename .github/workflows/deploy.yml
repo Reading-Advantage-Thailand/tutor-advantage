@@ -30,6 +30,12 @@ env:
   # run them only as their ta-* service accounts.
   WIF_PROVIDER: projects/1090865515742/locations/global/workloadIdentityPools/github-actions/providers/tutor-advantage
   DEPLOYER_SA: ta-deployer@reading-advantage.iam.gserviceaccount.com
+  # Storytime reader (workbook companion, at-home review + teacher tools).
+  # Origins are exact matches: the app checks them for cross-site launch POSTs.
+  STORYTIME_APP_ORIGIN: https://storytime-hxamzdhgwa-as.a.run.app
+  STORYTIME_STUDENT_ORIGIN: https://student-liff-hxamzdhgwa-as.a.run.app
+  STORYTIME_TEACHER_ORIGIN: https://tutor.reading-advantage.com
+  STORYTIME_LEARNING_ORIGIN: https://learning-service-hxamzdhgwa-as.a.run.app
   ALLOWED_ORIGINS: >-
     https://student-liff-1090865515742.asia-southeast1.run.app,
     https://student-liff-hxamzdhgwa-as.a.run.app,
@@ -65,6 +71,7 @@ jobs:
       tutor-pwa: ${{ steps.filter.outputs.tutor-pwa }}
       student-liff: ${{ steps.filter.outputs.student-liff }}
       admin-console: ${{ steps.filter.outputs.admin-console }}
+      storytime: ${{ steps.filter.outputs.storytime }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,6 +132,11 @@ jobs:
             admin-console:
               - 'apps/admin-console/**'
               - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/deploy.yml'
+            storytime:
+              - 'apps/storytime/**'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/deploy.yml'
@@ -209,7 +221,8 @@ jobs:
       needs.changes.outputs.finance-mlm-service == 'true' ||
       needs.changes.outputs.tutor-pwa == 'true' ||
       needs.changes.outputs.student-liff == 'true' ||
-      needs.changes.outputs.admin-console == 'true')
+      needs.changes.outputs.admin-console == 'true' ||
+      needs.changes.outputs.storytime == 'true')
 
     strategy:
       fail-fast: false
@@ -245,6 +258,11 @@ jobs:
             changed: ${{ needs.changes.outputs.admin-console }}
             needs_db: false
             runtime_sa: ta-admin-console-run
+          - service: storytime
+            dockerfile: apps/storytime/Dockerfile
+            changed: ${{ needs.changes.outputs.storytime }}
+            needs_db: false
+            runtime_sa: ta-storytime-run
 
     steps:
       - name: Skip if unchanged
@@ -307,8 +325,30 @@ jobs:
             )
           fi
 
+          # Storytime: the reader exchanges one-time launch codes with
+          # learning-service. First deploy still needs allUsers run.invoker
+          # (one-time, done outside CI).
+          if [[ "${{ matrix.service }}" == "storytime" ]]; then
+            DEPLOY_FLAGS+=(
+              "--update-secrets=STORYTIME_SERVICE_SECRET=ta-storytime-service-secret:latest"
+              "--update-secrets=STORYTIME_STORAGE_ACCESS_KEY=ta-storytime-storage-access-key:latest"
+              "--update-secrets=STORYTIME_STORAGE_SECRET_KEY=ta-storytime-storage-secret-key:latest"
+              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_TUTOR_API_ORIGIN=${STORYTIME_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STORYTIME_STUDENT_ORIGIN},${STORYTIME_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STORYTIME_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STORYTIME_TEACHER_ORIGIN}"
+            )
+            if [[ -n "${{ vars.STORYTIME_MEDIA_BASE }}" ]]; then
+              DEPLOY_FLAGS+=("--update-env-vars=STORYTIME_MEDIA_BASE=${{ vars.STORYTIME_MEDIA_BASE }}")
+            fi
+          fi
+
+          # Student and tutor apps hand the user over to Storytime.
+          if [[ "${{ matrix.service }}" == "student-liff" || "${{ matrix.service }}" == "tutor-pwa" ]]; then
+            DEPLOY_FLAGS+=("--update-env-vars=STORYTIME_APP_ORIGIN=${STORYTIME_APP_ORIGIN}")
+          fi
+
           if [[ "${{ matrix.service }}" == "learning-service" ]]; then
             DEPLOY_FLAGS+=(
+              "--update-secrets=STORYTIME_SERVICE_SECRET=ta-storytime-service-secret:latest"
+              "--update-env-vars=STORYTIME_INTEGRATION_ENABLED=true"
               "--update-secrets=DATABASE_URL_PRIMARY_ADVANTAGE=ta-database_url_primary_advantage:latest"
               # Shared key for Cloud Scheduler internal routes (LINE reminders).
               "--update-secrets=INTERNAL_API_KEY=ta-internal_api_key:latest"
