@@ -2,9 +2,13 @@ import { NextRequest } from "next/server";
 import { SignJWT } from "jose/jwt/sign";
 import { afterEach, expect, it, vi } from "vitest";
 import { getJwtSecret } from "@/lib/security";
+import { createSignupConsent } from "../../../../lib/signupConsent";
 import { POST } from "./route";
 
-vi.mock("@/lib/service-urls", () => ({ LEARNING_URL: "https://learning.example" }));
+vi.mock("../../../../lib/service-urls", () => ({
+  IDENTITY_URL: "https://identity.example",
+  LEARNING_URL: "https://learning.example",
+}));
 afterEach(() => vi.unstubAllGlobals());
 it.each([
   ["same student", "ST-100", "6h", 204, "keep"],
@@ -14,18 +18,25 @@ it.each([
 ] as const)("handles a marked LIFF session for %s", async (_, newUserId, expiry, revokeStatus, expected) => {
   const previous = await new SignJWT({ userId: "ST-100", role: "STUDENT" }).setProtectedHeader({ alg: "HS256" })
     .setIssuedAt().setExpirationTime(expiry).sign(new TextEncoder().encode(getJwtSecret()));
-  const service = vi.fn().mockResolvedValueOnce(Response.json({
-    sessionToken: "fresh-session", user: { id: newUserId, role: "STUDENT" },
-  })).mockResolvedValueOnce(new Response(null, { status: revokeStatus }));
+  const idToken = await new SignJWT({ sub: "LINE-100" }).setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt().setExpirationTime("6h").sign(new TextEncoder().encode(getJwtSecret()));
+  const service = vi.fn(async (url: string) => {
+    if (url.endsWith("/v1/auth/callback")) {
+      return Response.json({ sessionToken: "fresh-session", user: { id: newUserId, role: "STUDENT" } });
+    }
+    if (url.endsWith("/v1/users/me/consents")) return Response.json({ success: true });
+    if (url.endsWith("/v1/storytime/logout")) return new Response(null, { status: revokeStatus });
+    return new Response(null, { status: 404 });
+  });
   vi.stubGlobal("fetch", service);
   const request = new NextRequest("https://student.example/api/auth/line", { method: "POST",
-    headers: { cookie: "student-session=" + previous + "; storytime-opened-student=1", "content-type": "application/json" },
-    body: JSON.stringify({ idToken: "fixture" }),
+    headers: { cookie: `student-session=${previous}; storytime-opened-student=1; student-signup-terms=${createSignupConsent()}`, "content-type": "application/json" },
+    body: JSON.stringify({ idToken }),
   });
   const result = await POST(request);
   const cookie = result.cookies.get("student-session");
   if (expected === "keep") {
-    expect(service).toHaveBeenCalledTimes(1);
+    expect(service).toHaveBeenCalledTimes(2);
     expect(cookie?.value).toBe(previous);
     expect(cookie?.maxAge).toBeLessThanOrEqual(21600);
   } else {
