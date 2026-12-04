@@ -333,11 +333,8 @@ jobs:
               "--update-secrets=STORYTIME_SERVICE_SECRET=ta-storytime-service-secret:latest"
               "--update-secrets=STORYTIME_STORAGE_ACCESS_KEY=ta-storytime-storage-access-key:latest"
               "--update-secrets=STORYTIME_STORAGE_SECRET_KEY=ta-storytime-storage-secret-key:latest"
-              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_TUTOR_API_ORIGIN=${STORYTIME_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STORYTIME_STUDENT_ORIGIN},${STORYTIME_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STORYTIME_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STORYTIME_TEACHER_ORIGIN}"
+              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_MEDIA_BASE=${{ vars.STORYTIME_MEDIA_BASE || 'gs://reading-advantage-storytime-app-media-1090865515742' }}@STORYTIME_TUTOR_API_ORIGIN=${STORYTIME_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STORYTIME_STUDENT_ORIGIN},${STORYTIME_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STORYTIME_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STORYTIME_TEACHER_ORIGIN}"
             )
-            if [[ -n "${{ vars.STORYTIME_MEDIA_BASE }}" ]]; then
-              DEPLOY_FLAGS+=("--update-env-vars=STORYTIME_MEDIA_BASE=${{ vars.STORYTIME_MEDIA_BASE }}")
-            fi
           fi
 
           # Student and tutor apps hand the user over to Storytime.

@@ -28,8 +28,11 @@ const STORAGE_ENDPOINT = "https://storage.googleapis.com";
 /** The region of the Google Cloud Storage interop protocol. */
 const STORAGE_REGION = "auto";
 
-/** The private bucket that holds the Storytime media. No other bucket may hold them. */
-const PRIVATE_BUCKET = "storytime-app-media";
+/** The private buckets that hold the Storytime media. No other bucket may hold them. */
+const PRIVATE_BUCKETS = new Set([
+  "storytime-app-media",
+  "reading-advantage-storytime-app-media-1090865515742",
+]);
 
 /** The field path of the prose of the approval, which holds no media. */
 const APPROVAL_PATH = "approval.";
@@ -71,7 +74,7 @@ function bucketOf(mediaBase: string): string {
   }
   const bucket = mediaBase.slice("gs://".length).replace(/\/+$/, "");
   if (bucket === "") throw new Error("the media base names no bucket");
-  if (bucket !== PRIVATE_BUCKET) {
+  if (!PRIVATE_BUCKETS.has(bucket)) {
     throw new Error("the media base names no private Storytime bucket");
   }
   return bucket;
