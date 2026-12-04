@@ -33,7 +33,7 @@ import { Server } from "socket.io";
 import { authMiddleware, requireRoles } from "./middlewares/authMiddleware";
 import {
   getStorytimeOverview, getStorytimeWeek, postStorytimeAccess, postStorytimeComplete, postStorytimeLaunch,
-  postStorytimeRedeem, putStorytimeDay, storytimeServiceGuard, storytimeUserGuard,
+  postStorytimeLogout, postStorytimeRedeem, putStorytimeDay, storytimeServiceGuard, storytimeUserGuard,
 } from "./controllers/storytimeController";
 import {
   createClass,
@@ -183,6 +183,7 @@ app.get("/version", (_req: Request, res: Response) => {
 });
 
 app.get("/v1/book-cycles/:cycleId/storytime", storytimeUserGuard, getStorytimeOverview);
+app.post("/v1/storytime/logout", postStorytimeLogout);
 app.get("/v1/book-cycles/:cycleId/storytime/weeks/:week", storytimeUserGuard, getStorytimeWeek);
 app.put("/v1/book-cycles/:cycleId/storytime/weeks/:week/days/:day/taught", storytimeUserGuard, putStorytimeDay);
 app.post("/v1/book-cycles/:cycleId/storytime/launch", storytimeUserGuard, postStorytimeLaunch);

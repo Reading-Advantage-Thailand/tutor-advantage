@@ -211,6 +211,21 @@ describe("LiffProvider start-up", () => {
     expect(fetchMock).not.toHaveBeenCalledWith("/api/debug/client-error", expect.anything());
   });
 
+  it("keeps the inspector off when a production URL has development options", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const previous = window.location.href;
+    try {
+      window.history.replaceState(null, "", "?li.debug&li.origin=local");
+      await mount();
+      await flush();
+      expect(ctx.isReady).toBe(true);
+      expect(mocks.liff.use).not.toHaveBeenCalled();
+      expect(beacon).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", previous);
+    }
+  });
+
   it("sends breadcrumbs with sendBeacon when NEXT_PUBLIC_LIFF_DEBUG=1", async () => {
     vi.stubEnv("NEXT_PUBLIC_LIFF_DEBUG", "1");
     await mount();
@@ -327,10 +342,8 @@ describe("LiffProvider start-up", () => {
   });
 
   describe("logout", () => {
-    // jsdom cannot load another document: sit on /login so `location.href = "/login"`
-    // is a same-URL no-op instead of a "not implemented" error.
-    beforeEach(() => window.history.replaceState(null, "", "/login"));
-    afterEach(() => window.history.replaceState(null, "", "/"));
+    beforeEach(() => { vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {}); });
+    afterEach(() => { document.querySelector('form[action="/api/auth/logout?browser=1"]')?.remove(); });
 
     it("forgets the session probe and the data cache, clears the cookie and ends the LINE login", async () => {
       await mount();
@@ -343,7 +356,8 @@ describe("LiffProvider start-up", () => {
       expect(mocks.resetSessionProbe).toHaveBeenCalledTimes(1);
       expect(mocks.clearResourceCache).toHaveBeenCalledWith(undefined, { revalidate: false });
       expect(mocks.liff.logout).toHaveBeenCalledTimes(1);
-      expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST", keepalive: true });
+      expect(document.querySelector('form[method="post"][action="/api/auth/logout?browser=1"]')).toBeTruthy();
+      expect(HTMLFormElement.prototype.submit).toHaveBeenCalledOnce();
       expect(ctx.profile).toBeNull();
     });
 
@@ -356,7 +370,7 @@ describe("LiffProvider start-up", () => {
 
       expect(mocks.resetSessionProbe).toHaveBeenCalled();
       expect(mocks.liff.logout).not.toHaveBeenCalled();
-      expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST", keepalive: true });
+      expect(HTMLFormElement.prototype.submit).toHaveBeenCalledOnce();
     });
   });
 });

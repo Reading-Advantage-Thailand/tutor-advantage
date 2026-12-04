@@ -7,6 +7,13 @@ servers:
   - url: http://localhost:3002
     description: Local development server
 paths:
+  /v1/storytime/logout:
+    post:
+      summary: Revoke Storytime access for the current Tutor sign-in
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: The session can no longer open Storytime or record activity }
+        default: { $ref: "#/components/responses/StorytimeError" }
   /v1/book-cycles/{cycleId}/storytime:
     get:
       summary: Read the authorized Storytime unit with individual or class progress
@@ -817,7 +824,7 @@ components:
       required: [code, expiresIn]
       properties:
         code: { $ref: "#/components/schemas/StorytimeToken" }
-        expiresIn: { type: integer, enum: [60] }
+        expiresIn: { type: integer, minimum: 1, maximum: 60 }
     StorytimeTaught:
       type: object
       required: [week, day, taught]

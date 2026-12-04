@@ -1,0 +1,51 @@
+@import "tailwindcss" source(none);
+@source "./";
+@source "../lib";
+
+/* Sarabun is the Thai-first app face (spec section 6). next/font in the locale layout self-hosts
+   it and exposes it as --font-sarabun, so the browser makes no request to a font provider. */
+@theme {
+  --font-sans: var(--font-sarabun), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* The song stage (spec FR-8, AC-8.2). A laptop shows a 16:9 box that fills the column. A portrait
+   phone shows a 9:16 box at most 75 percent of the screen height, with the phone poster. The
+   browser gate of task 3.7 measures the ratios. */
+.song-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.song-stage video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 1rem;
+  background: #000;
+  object-fit: cover;
+}
+
+.song-stage[data-phone="true"] video {
+  width: min(100%, calc(75dvh * 9 / 16));
+  height: auto;
+  max-width: 100%;
+  max-height: 75dvh;
+  aspect-ratio: 9 / 16;
+}
+
+.song-stage audio {
+  width: 100%;
+}
+
+/* The class screen of the teacher (plan task 4.5). The stage caps at 44 percent of the screen
+   height and the lyric list bounds at 25 percent and scrolls inside its box, so the open player
+   of the lesson flow fits the 1920x1080 and 1366x768 viewports with no page scroll. The at-home
+   stage and lyric list keep the rules above. */
+.song-stage.st-class-screen video {
+  width: min(100%, calc(44dvh * 16 / 9));
+}
+
+.st-class-lyrics {
+  max-height: 25dvh;
+  overflow-y: auto;
+}

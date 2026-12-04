@@ -13,6 +13,7 @@ export interface ClassListItem {
   enrolled: number;
   tutor: string;
   tutorInitials: string;
+  bookCode?: string | null;
   cefr: string;
   level: number;
   nextSession: string;

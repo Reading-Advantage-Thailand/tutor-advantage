@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
+import { StorytimeActivities } from "../classes/[id]/_components/StorytimeActivities";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowRight, BookOpen, Flame, LockKeyhole } from "lucide-react";
@@ -90,6 +92,8 @@ export default function ProgressPage() {
   const switching = isPreviousData;
   const shown = getDisplayedSelection(data, requested, switching);
 
+  const selectedCycle = bookCycles.find(book => book.id === shown.cycleId);
+  const storytime = selectedCycle?.hasAccess && isStorytimeBook(selectedCycle.bookCode);
   const apply = (next: ProgressSelection | null) => {
     if (next) setRequested(next);
   };
@@ -104,7 +108,7 @@ export default function ProgressPage() {
   return (
     <Screen>
       {header(
-        hasData ? <LevelChip cefr={stats.cefr} size="md" /> : null,
+        hasData && stats.cefr ? <LevelChip cefr={stats.cefr} size="md" /> : null,
         enrolledClasses.length > 1 || bookCycles.length > 1 || (switching && error) ? (
           <>
             {enrolledClasses.length > 1 ? (
@@ -137,9 +141,9 @@ export default function ProgressPage() {
                     className={book.hasAccess ? undefined : "text-fg-muted"}
                   >
                     {book.title}
-                    <span className="text-xs font-normal tabular-nums">
+                    {!isStorytimeBook(book.bookCode) && <span className="text-xs font-normal tabular-nums">
                       {book.completedArticles}/{book.totalArticles}
-                    </span>
+                    </span>}
                     {book.hasAccess ? null : <span className="sr-only">{t("progress.lockedAria")}</span>}
                   </FilterChip>
                 ))}
@@ -169,6 +173,7 @@ export default function ProgressPage() {
             switching && "pointer-events-none opacity-50",
           )}
         >
+          {storytime && selectedCycle ? <StorytimeActivities key={selectedCycle.id} cycleId={selectedCycle.id} /> : <>
           <StatStrip
             aria-label={t("progress.statsAria")}
             numbers="tabular"
@@ -220,6 +225,7 @@ export default function ProgressPage() {
             articlesRead={stats.articlesRead}
             totalArticles={stats.totalArticles}
           />
+          </>}
         </div>
       </HeroOverlap>
     </Screen>

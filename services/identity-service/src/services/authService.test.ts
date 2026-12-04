@@ -35,6 +35,21 @@ describe("processOAuthLogin", () => {
     expect(jwt.decode(result.sessionToken)).toMatchObject({ role: "TUTOR" });
   });
 
+  it("issues distinct session IDs for two sign-ins even within the same second", async () => {
+    prisma.oAuthIdentity.findUnique.mockResolvedValue({ user: { userId: "tutor", role: "TUTOR", displayName: "Tutor", isActive: true } });
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    try {
+      const [a, b] = await Promise.all([tutorLogin(), tutorLogin()]);
+      const first = jwt.decode(a.sessionToken) as jwt.JwtPayload;
+      const second = jwt.decode(b.sessionToken) as jwt.JwtPayload;
+      expect(first.iat).toBe(second.iat);
+      expect(first.jti).toEqual(expect.any(String));
+      expect(first.jti).not.toBe(second.jti);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it.each([true, false])("upgrades a prior student on tutor signup (linked identity: %s)", async (linked) => {
     const user = { userId: "prior-student", role: "STUDENT", displayName: "Tutor", email: "tutor@example.com", isActive: true };
     prisma.oAuthIdentity.findUnique.mockResolvedValue(linked ? { user } : null);

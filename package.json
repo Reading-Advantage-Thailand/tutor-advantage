@@ -10,11 +10,11 @@
   "scripts": {
     "build:packages": "npm run build -w @tutor-advantage/shared-config && npm run build -w @tutor-advantage/database",
     "prebuild": "npm run build:packages",
-    "build": "npm run build -w student-liff && npm run build -w tutor-pwa && npm run build -w admin-console",
+    "build": "npm run build -w student-liff && npm run build -w tutor-pwa && npm run build -w admin-console && npm run build -w storytime",
     "build:services": "npm run build:packages && concurrently \"npm run build -w identity-service\" \"npm run build -w learning-service\" \"npm run build -w finance-mlm-service\"",
-    "lint": "npm run lint -w student-liff && npm run lint -w tutor-pwa && npm run lint -w admin-console",
+    "lint": "npm run lint -w student-liff && npm run lint -w tutor-pwa && npm run lint -w admin-console && npm run lint -w storytime",
     "dev:services": "concurrently \"npm run dev -w identity-service\" \"npm run dev -w learning-service\" \"npm run dev -w finance-mlm-service\"",
-    "dev": "concurrently -n \"services,student-liff,ngrok,tutor-pwa,admin-console\" -c \"magenta,green,blue,cyan,yellow,red\" \"npm run dev:services\" \"npm run dev -w student-liff\" \"ngrok http 3004\" \"npm run dev -w tutor-pwa\" \"npm run dev -w admin-console\"",
+    "dev": "concurrently -n \"services,student-liff,ngrok,tutor-pwa,admin-console,storytime\" -c \"magenta,green,blue,cyan,yellow,red\" \"npm run dev:services\" \"npm run dev -w student-liff\" \"ngrok http 3004\" \"npm run dev -w tutor-pwa\" \"npm run dev -w admin-console\" \"npm run dev -w storytime\"",
     "pretest": "npm run build:packages",
     "test": "vitest run",
     "pretest:coverage": "npm run build:packages",
@@ -28,6 +28,8 @@
   },
   "devDependencies": {
     "@types/supertest": "^6.0.3",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
     "@vitest/coverage-v8": "^4.1.6",
     "concurrently": "^9.2.1",
     "jsdom": "^29.1.1",
@@ -35,6 +37,12 @@
     "ts-node-dev": "^2.0.0",
     "vitest": "^4.1.6",
     "yaml": "^2.9.0"
+  },
+  "overrides": {
+    "next@15.5.29": {
+      "postcss": "8.5.34",
+      "sharp": "0.35.6"
+    }
   },
   "engines": {
     "node": ">=22.23.4 <23"

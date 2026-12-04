@@ -13,6 +13,7 @@ export interface ClassBookCycle {
   packagePriceSatang?: number;
   accessStatus?: string;
   hasAccess: boolean;
+  saleAvailable?: boolean;
   sequence: number;
   status?: string;
   progress?: {
@@ -28,6 +29,7 @@ export interface ClassAccessSource {
   status: string;
   price: number;
   isEnrolled?: boolean;
+  saleAvailable?: boolean;
   enrollmentStatus?: string | null;
   activeBookCycleId?: string | null;
   bookCycles?: ClassBookCycle[];
@@ -46,13 +48,18 @@ export function pickDefaultCycleId(cls: Pick<ClassAccessSource, "bookCycles" | "
   return defaultCycle?.id || "";
 }
 
-/** The student's pick while it still exists in the class data, otherwise the default. */
+/** A selected cycle wins. Home links with only a book code open a paid cycle for that book. */
 export function resolveSelectedCycleId(
   cls: Pick<ClassAccessSource, "bookCycles" | "activeBookCycleId">,
   userSelectedId: string | null,
+  requestedBookCode?: string,
 ): string {
   if (userSelectedId !== null && (cls.bookCycles ?? []).some((cycle) => cycle.id === userSelectedId)) {
     return userSelectedId;
+  }
+  if (requestedBookCode) {
+    const matchingBook = cls.bookCycles?.find(cycle => cycle.hasAccess && cycle.bookCode === requestedBookCode);
+    if (matchingBook) return matchingBook.id;
   }
   return pickDefaultCycleId(cls);
 }
@@ -76,7 +83,7 @@ export interface ClassAccess {
 export function deriveClassAccess(cls: ClassAccessSource, selectedCycleId: string): ClassAccess {
   const canReview = Boolean(cls.isEnrolled && cls.status === "closed");
   const activeCycle = cls.bookCycles?.find((cycle) => cycle.id === cls.activeBookCycleId);
-  const needsUpgrade = Boolean(cls.isEnrolled && activeCycle && !activeCycle.hasAccess);
+  const needsUpgrade = Boolean(cls.isEnrolled && activeCycle && activeCycle.saleAvailable !== false && !activeCycle.hasAccess);
   const selectedCycle = cls.bookCycles?.find((cycle) => cycle.id === selectedCycleId);
   const canReadSelectedCycle = Boolean(cls.isEnrolled && (!selectedCycle || selectedCycle.hasAccess));
   const selectedCycleLocked = Boolean(selectedCycle && !selectedCycle.hasAccess);

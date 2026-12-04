@@ -11,6 +11,7 @@ type Role = "student" | "tutor";
 type Db = Prisma.TransactionClient;
 interface Target { week: number; locale: "th" | "en"; part?: Part; day?: number }
 type Context = Awaited<ReturnType<typeof authorize>>;
+interface SourceSession { digest: string; expiresAt: Date }
 const codeLifetime = 60_000;
 const grantLifetime = 4 * 60 * 60 * 1000;
 
@@ -70,10 +71,11 @@ function invalidGrant(): never {
 }
 
 function enrolledInCycle(classId: string, cycleId: string, base: boolean, studentUserId?: string): Prisma.EnrollmentWhereInput {
+  const paid = { packageAccess: { some: { classBookCycleId: cycleId, status: "ACTIVE", studentUserId } } };
   return {
-    classId, status: "ACTIVE",
-    studentUserId,
-    ...(base ? {} : { packageAccess: { some: { classBookCycleId: cycleId, status: "ACTIVE", studentUserId } } }),
+    classId, status: "ACTIVE", studentUserId,
+    // Older first-book enrollments had no package row. An explicit row always governs access.
+    ...(base ? { OR: [paid, { packageAccess: { none: { classBookCycleId: cycleId } } }] } : paid),
   };
 }
 
@@ -129,7 +131,7 @@ async function learnerProgress(db: Db, context: Context) {
     } },
   });
   const studentIds = enrolled.filter(row =>
-    context.base || row.packageAccess.some(access => access.studentUserId === row.studentUserId),
+    row.packageAccess.length === 0 || row.packageAccess.some(access => access.studentUserId === row.studentUserId),
   ).map(row => row.studentUserId);
   const users = await db.user.findMany({
     where: { userId: { in: studentIds }, isActive: true, role: "STUDENT" },
@@ -184,17 +186,31 @@ export function markStorytimeTaught(userId: string, cycleId: string, week: numbe
   });
 }
 
-export function createStorytimeLaunch(userId: string, cycleId: string, target: Target) {
+export function createStorytimeLaunch(userId: string, cycleId: string, target: Target, source: SourceSession | undefined) {
   return transaction(async db => {
+    if (!source || source.expiresAt.getTime() <= Date.now()) invalidGrant();
     const context = await authorize(db, userId, cycleId);
     const code = randomBytes(32).toString("base64url");
     const now = new Date();
     await db.storytimeGrant.deleteMany({ where: { expiresAt: { lte: now } } });
-    const expiresAt = new Date(now.getTime() + codeLifetime);
+    await db.storytimeSession.deleteMany({ where: { expiresAt: { lte: now } } });
+    await db.storytimeSession.createMany({ data: [source], skipDuplicates: true });
+    const session = await db.storytimeSession.findUniqueOrThrow({ where: { digest: source.digest } });
+    if (session.revoked || session.expiresAt <= now) invalidGrant();
+    const expiresAt = new Date(Math.min(now.getTime() + codeLifetime, session.expiresAt.getTime()));
     await db.storytimeGrant.create({ data: {
-      codeDigest: digest(code), userId, cycleId, role: context.role, ...target, codeExpiresAt: expiresAt, expiresAt,
+      codeDigest: digest(code), sessionDigest: session.digest, userId, cycleId, role: context.role, ...target, codeExpiresAt: expiresAt, expiresAt,
     } });
-    return { code, expiresIn: codeLifetime / 1000 };
+    return { code, expiresIn: Math.ceil((expiresAt.getTime() - now.getTime()) / 1000) };
+  });
+}
+
+export function revokeStorytimeSession(source: SourceSession) {
+  return transaction(async db => {
+    await db.storytimeSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+    await db.storytimeSession.upsert({
+      where: { digest: source.digest }, create: { ...source, revoked: true }, update: { revoked: true },
+    });
   });
 }
 
@@ -203,13 +219,14 @@ export function redeemStorytimeLaunch(code: unknown) {
   return transaction(async db => {
     const grant = randomBytes(32).toString("base64url");
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + grantLifetime);
+    const record = await db.storytimeGrant.findUnique({ where: { codeDigest }, include: { session: true } });
+    if (!record?.session || record.session.revoked || record.session.expiresAt <= now) invalidGrant();
+    const expiresAt = new Date(Math.min(now.getTime() + grantLifetime, record.session.expiresAt.getTime()));
     const claimed = await db.storytimeGrant.updateMany({
       where: { codeDigest, grantDigest: null, codeExpiresAt: { gt: now } },
       data: { grantDigest: digest(grant), expiresAt },
     });
     if (claimed.count !== 1) invalidGrant();
-    const record = await db.storytimeGrant.findUniqueOrThrow({ where: { codeDigest } });
     const context = await authorize(db, record.userId, record.cycleId, record.role);
     return { grant, ...scope(context), week: record.week, locale: record.locale,
       ...(record.part ? { part: record.part } : {}), ...(record.day ? { day: record.day } : {}), expiresAt: expiresAt.toISOString() };
@@ -217,8 +234,10 @@ export function redeemStorytimeLaunch(code: unknown) {
 }
 
 async function authorizedGrant(db: Db, grant: unknown) {
-  const record = await db.storytimeGrant.findUnique({ where: { grantDigest: tokenDigest(grant) } });
-  if (!record || record.expiresAt.getTime() <= Date.now()) invalidGrant();
+  const record = await db.storytimeGrant.findUnique({
+    where: { grantDigest: tokenDigest(grant) }, include: { session: { select: { revoked: true } } },
+  });
+  if (!record?.session || record.session.revoked || record.expiresAt.getTime() <= Date.now()) invalidGrant();
   return { context: await authorize(db, record.userId, record.cycleId, record.role), expiresAt: record.expiresAt.toISOString() };
 }
 

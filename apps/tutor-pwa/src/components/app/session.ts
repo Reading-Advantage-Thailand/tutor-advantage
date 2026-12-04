@@ -1,6 +1,7 @@
 "use client";
 
 import { clearResourceCache } from "@/lib/cachedResource";
+import { submitTutorLogout } from "@tutor-advantage/shared-config/dist/tutorLogoutForm";
 
 /** Service-worker runtime caches that can hold per-tutor pages/data (see sw.ts / defaultCache). */
 const PER_USER_CACHES = ["pages", "pages-rsc", "pages-rsc-prefetch", "apis", "next-data", "others"];
@@ -19,10 +20,5 @@ export async function logout(): Promise<void> {
   } catch {
     // Cache Storage unavailable (private mode): nothing to clear.
   }
-  try {
-    await fetch("/api/auth/logout", { method: "POST" });
-  } catch {
-    // Navigate anyway; middleware re-validates the session.
-  }
-  window.location.href = "/";
+  submitTutorLogout();
 }

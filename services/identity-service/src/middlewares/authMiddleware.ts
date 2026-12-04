@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { prisma } from "@tutor-advantage/database";
-import { getJwtSecret } from "@tutor-advantage/shared-config";
+import { getJwtSecret, isTutorWebSession } from "@tutor-advantage/shared-config";
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -48,8 +48,8 @@ export async function authMiddleware(
 
   let decoded: { userId: string };
   try {
-    const verified = jwt.verify(token, getJwtSecret()) as { userId?: unknown };
-    if (typeof verified.userId !== "string" || !verified.userId) throw new Error("INVALID_SUBJECT");
+    const verified = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] });
+    if (!isTutorWebSession(verified)) throw new Error("INVALID_WEB_SESSION");
     decoded = { userId: verified.userId };
   } catch {
     return res.status(401).json({

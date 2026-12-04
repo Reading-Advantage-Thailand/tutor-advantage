@@ -92,6 +92,20 @@ describe("learning authMiddleware", () => {
     });
     expect(next).not.toHaveBeenCalled();
   });
+
+  it("accepts web sessions for REST and reserves lesson credentials for the socket", async () => {
+    const oldWeb = jwt.sign({ userId: "user-1" }, getJwtSecret(), { expiresIn: "7d" });
+    const req = { headers: { authorization: `Bearer ${oldWeb}` } } as AuthenticatedRequest;
+    await authMiddleware(req, response() as never, vi.fn());
+    expect(req.tutorSession?.digest).toMatch(/^[a-f0-9]{64}$/);
+    expect(req.tutorSession?.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    const lessonToken = jwt.sign({ userId: "user-1", tokenType: "lesson-socket" }, getJwtSecret(), { audience: "lesson-socket", expiresIn: "5m" });
+    const res = response();
+    const next = vi.fn();
+    await authMiddleware({ headers: { authorization: `Bearer ${lessonToken}` } } as AuthenticatedRequest, res as never, next);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
 });
 
 describe("requireRoles", () => {

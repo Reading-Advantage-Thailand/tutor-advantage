@@ -30,6 +30,25 @@ it("passes only the short-lived code to the configured host by browser POST", as
   expect(result.headers.get("Content-Security-Policy")).toContain("form-action https://stories.example;");
   expect(result.headers.get("Cache-Control")).toBe("no-store");
   expect(result.headers.get("Referrer-Policy")).toBe("strict-origin");
+  expect(result.headers.get("Set-Cookie")).toContain("storytime-opened-student=1; Path=/api;");
+});
+
+it("only issues codes for small URL-encoded forms redirected through trusted transports", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("STORYTIME_APP_ORIGIN", "https://stories.example");
+  const fetchApi = vi.fn();
+  vi.stubGlobal("fetch", fetchApi);
+  expect((await storytimeHandoff(form("http://student.example"), "session", "https://learning.example")).status).toBe(403);
+  expect((await storytimeHandoff(form(), "session", "http://learning.example")).status).toBe(503);
+  for (const [body, type, status] of [
+    ["", "multipart/form-data", 415],
+    ["field=" + "a".repeat(1024), "application/x-www-form-urlencoded", 413],
+  ] as const) {
+    const request = new Request(form().url, { method: "POST",
+      headers: { host: "student.example", origin: appOrigin, "content-type": type }, body });
+    expect((await storytimeHandoff(request, "session", "https://learning.example")).status).toBe(status);
+  }
+  expect(fetchApi).not.toHaveBeenCalled();
 });
 
 it("keeps the default Thai launch URL and opaque POST body", async () => {

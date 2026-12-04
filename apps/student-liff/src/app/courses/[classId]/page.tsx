@@ -95,7 +95,7 @@ export default async function CoursePage({ params }: { params: Promise<{ classId
           <h1 className="t-title-l text-balance text-fg">{course.name}</h1>
           <div className="mt-3 flex flex-wrap gap-2">
             <Chip tone="paper" size="md" icon={GraduationCap}>
-              {course.program} · {course.cefr}
+              {course.program}{course.cefr && ` · ${course.cefr}`}
             </Chip>
             <Chip tone="paper" size="md" icon={BookOpen}>
               {course.book}
@@ -115,11 +115,13 @@ export default async function CoursePage({ params }: { params: Promise<{ classId
           <p className="t-body">
             {keepThaiWords("คลาสภาษาอังกฤษกับติวเตอร์ ใช้หนังสือ ")}
             {course.book}
-            {keepThaiWords(` มีบทอ่าน ${course.articleCount} เรื่อง พร้อม Reading Materials และ Assignments ผ่าน Student LIFF Portal`)}
+            {keepThaiWords(course.storytimeUnit
+              ? ` เรียนสัปดาห์ที่ ${course.storytimeUnit.firstWeek}–${course.storytimeUnit.lastWeek} รวม ${course.storytimeUnit.dailyPlans} แผนการสอน แผนละ ${course.storytimeUnit.minutesPerPlan} นาที รวมสัปดาห์ทบทวน`
+              : ` มีบทอ่าน ${course.articleCount} เรื่อง พร้อม Reading Materials และ Assignments ผ่าน Student LIFF Portal`)}
           </p>
           {course.lessonTitles?.length ? (
             <div className="mt-4">
-              <h2 className="t-title-s text-fg">บทเรียนในหนังสือ</h2>
+              <h2 className="t-title-s text-fg">{course.storytimeUnit ? "หัวข้อรายสัปดาห์" : "บทเรียนในหนังสือ"}</h2>
               <ol className="mt-2 rounded-lg bg-surface-muted px-3.5 py-2.5 sm:columns-2 sm:gap-6">
                 {course.lessonTitles.map((title, index) => (
                   <li key={index} className="flex break-inside-avoid items-baseline gap-3 py-1">

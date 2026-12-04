@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
 import { BookOpenText, CreditCard, Play, Video } from "lucide-react";
 import { Chip, IconTile, ProgressBar } from "@/components/mobile";
 import { buttonVariants } from "@/components/ui/button";
@@ -44,6 +45,7 @@ function ProgressRow({ progress }: { progress: number }) {
 export function NextUpCard({ enrollment, kind, needsPayment }: NextUpCardProps) {
   const tutorLine = `${t("dashboard.tutorPrefix")} ${enrollment.tutorName}`;
   const progress = Math.round(enrollment.progress || 0);
+  const storytime = isStorytimeBook(enrollment.bookCode);
 
   if (kind === "live") {
     return (
@@ -60,13 +62,13 @@ export function NextUpCard({ enrollment, kind, needsPayment }: NextUpCardProps) 
             <p className="t-body-s truncate text-fg-muted">{tutorLine}</p>
           </div>
         </div>
-        <ProgressRow progress={progress} />
+        {!storytime && <ProgressRow progress={progress} />}
         <Link
           href={buildEnrollmentHref(enrollment)}
           className={cn(buttonVariants({ variant: needsPayment ? "warning" : "brand", size: "cta-lg" }), "mt-[18px] w-full")}
         >
-          {needsPayment ? <CreditCard aria-hidden="true" /> : <Video aria-hidden="true" />}
-          {needsPayment ? t("dashboard.pendingPaymentCta") : t("dashboard.joinLiveCta")}
+          {needsPayment ? <CreditCard aria-hidden="true" /> : storytime ? <BookOpenText aria-hidden="true" /> : <Video aria-hidden="true" />}
+          {needsPayment ? t("dashboard.pendingPaymentCta") : storytime ? "เปิดกิจกรรม Storytime" : t("dashboard.joinLiveCta")}
         </Link>
       </section>
     );
@@ -88,8 +90,8 @@ export function NextUpCard({ enrollment, kind, needsPayment }: NextUpCardProps) 
           <p className="t-body-s truncate text-fg-muted">{tutorLine}</p>
         </div>
       </div>
-      <ProgressRow progress={progress} />
-      <Link href={CONTINUE_HREF} className={cn(buttonVariants({ variant: "brand", size: "cta-lg" }), "mt-[18px] w-full")}>
+      {!storytime && <ProgressRow progress={progress} />}
+      <Link href={storytime ? buildEnrollmentHref(enrollment) : CONTINUE_HREF} className={cn(buttonVariants({ variant: "brand", size: "cta-lg" }), "mt-[18px] w-full")}>
         <Play aria-hidden="true" />
         {t("dashboard.continueCta")}
       </Link>

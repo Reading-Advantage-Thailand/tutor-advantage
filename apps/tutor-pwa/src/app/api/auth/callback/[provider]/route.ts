@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { identityCallbackErrorCode } from "@/components/auth/login-error";
 import { signedClientIpHeaders } from "@/lib/clientIp";
+import { LEARNING_URL } from "@/lib/service-urls";
+import { retryTutorSignoutPage, revokeStorytimeSession, storytimeMarker } from "@tutor-advantage/shared-config/dist/storytimeSignout";
 
 function consumeOAuthCookies(response: NextResponse) {
   response.cookies.delete("tutor_terms_oauth_state");
@@ -109,6 +111,13 @@ export async function GET(
     if (!consent?.ok) {
       console.error("Tutor terms consent could not be saved", { status: consent?.status });
       return consumeOAuthCookies(NextResponse.redirect(new URL("/?error=consent_save_failed", publicBase)));
+    }
+
+    const previous = cookieStore.get("tutor_session")?.value;
+    if (previous && previous !== sessionToken && cookieStore.get(storytimeMarker("tutor")) &&
+        !await revokeStorytimeSession(previous, LEARNING_URL)) {
+      const retry = retryTutorSignoutPage();
+      return new NextResponse(retry.body, { headers: retry.headers });
     }
 
     // signedIn=1 lets the dashboard send a tutor with an admin-created class straight to its setup page.

@@ -7,6 +7,8 @@
  * "shareable" mean, and build exactly the same URLs.
  */
 
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
+
 export interface Enrollment {
   id?: string;
   cycleId?: string;
@@ -16,6 +18,7 @@ export interface Enrollment {
   nextSession: string;
   progress: number;
   bookName: string | null;
+  bookCode?: string | null;
   seriesCefr: string | null;
   isLive?: boolean;
   price?: number;
@@ -62,10 +65,14 @@ export function buildPaymentHref(enrollment: Pick<Enrollment, "id" | "cycleId">)
 
 /**
  * Where tapping a class goes: checkout for a pending class with an id,
- * the lesson lobby `/lesson/{id}` otherwise, `/classes` without an id.
+ * Storytime activities or the lesson lobby for an active class, `/classes` without an id.
  */
-export function buildEnrollmentHref(enrollment: Pick<Enrollment, "id" | "cycleId" | "status">): string {
+export function buildEnrollmentHref(enrollment: Pick<Enrollment, "id" | "cycleId" | "status" | "bookCode">): string {
   if (isPendingPayment(enrollment.status) && enrollment.id) return buildPaymentHref(enrollment);
+  if (enrollment.id && enrollment.bookCode && isStorytimeBook(enrollment.bookCode)) {
+    const book = new URLSearchParams(enrollment.cycleId ? { cycleId: enrollment.cycleId } : { bookCode: enrollment.bookCode });
+    return `/classes/${encodeURIComponent(enrollment.id)}?${book}#storytime-activities`;
+  }
   return enrollment.id ? `/lesson/${enrollment.id}` : "/classes";
 }
 

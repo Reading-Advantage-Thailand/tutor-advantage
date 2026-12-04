@@ -39,6 +39,7 @@ export interface EnrolledClassOption {
   seriesColor: string;
 }
 export interface BookCycleOption {
+  bookCode?: string | null;
   id: string;
   title: string;
   cefr: string;

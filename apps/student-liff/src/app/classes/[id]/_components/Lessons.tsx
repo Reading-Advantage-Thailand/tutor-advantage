@@ -17,6 +17,8 @@ import {
   Surface,
 } from "@/components/mobile";
 import { normalizeCefr } from "@/lib/cefr";
+import { isStorytimeBook, STORYTIME_UNIT_WEEK_TITLES } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
+import { StorytimeActivities } from "./StorytimeActivities";
 import { classifyClassLoadError, getArticleRowHref, getLessonListFooter, type ClassAccess } from "@/lib/classAccess";
 import { t } from "@/lib/i18n";
 import { thaiCopy } from "@/lib/thaiText";
@@ -201,17 +203,19 @@ export function LessonsSection({
 }) {
   const cycles = cls.bookCycles ?? [];
   const selected = access.selectedCycle;
-  const progress = access.canReadSelectedCycle ? selected?.progress : null;
+  const storytime = isStorytimeBook(selected?.bookCode ?? cls.bookCode);
+  const showActivities = Boolean(storytime && access.canReadSelectedCycle && selectedCycleId);
+  const progress = access.canReadSelectedCycle && !storytime ? selected?.progress : null;
   const showProgress = Boolean(progress && progress.totalArticles > 0);
 
   return (
     <section className="flex flex-col gap-3">
-      <SectionHeader
+      {!showActivities && <SectionHeader
         as="h3"
         title={t("classes.detail.lessonsTitle")}
         count={access.canReadSelectedCycle && articles.data ? articles.data.length : undefined}
         className="-mb-1"
-      />
+      />}
 
       {cycles.length > 1 ? (
         <div id="class-book-cycle">
@@ -249,7 +253,7 @@ export function LessonsSection({
           </div>
           <ProgressBar value={progress.percent} className="mt-3" />
         </Surface>
-      ) : selected?.title ? (
+      ) : selected?.title && (!showActivities || (cycles.length > 1 && selected.title !== cls.name)) ? (
         <p className="text-sm leading-[1.6] text-fg-muted">{selected.title}</p>
       ) : null}
 
@@ -258,8 +262,10 @@ export function LessonsSection({
           tone="warning"
           icon={Lock}
           title={t("classes.detail.cycleLockedTitle")}
-          description={t("classes.detail.cycleLockedDescription")}
+          description={selected?.saleAvailable === false ? "ยังไม่เปิดรับสมัครสำหรับหนังสือเล่มนี้" : t("classes.detail.cycleLockedDescription")}
         />
+      ) : showActivities ? (
+        <div id="storytime-activities" className="scroll-mt-20"><StorytimeActivities key={selectedCycleId} cycleId={selectedCycleId} /></div>
       ) : (
         <LessonsBody articles={articles} canRead={access.canReadSelectedCycle} />
       )}
@@ -281,6 +287,23 @@ export function CoursePreviewSection({
   /** False when the selected book is locked, so its lessons were never requested. */
   articlesRequested: boolean;
 }) {
+  if (isStorytimeBook(cls.bookCode)) {
+    return (
+      <section>
+        <SectionHeader as="h3" title="หัวข้อรายสัปดาห์" count={STORYTIME_UNIT_WEEK_TITLES.length} />
+        <Surface className="mt-1" padding="none">
+          <ol>
+            {STORYTIME_UNIT_WEEK_TITLES.map((title, index) => (
+              <li key={title} className="list-row t-body-s flex gap-3 px-4 py-2.5 text-fg">
+                <span className="text-fg-muted">สัปดาห์ที่ {index + 1}</span>
+                <span>{title}</span>
+              </li>
+            ))}
+          </ol>
+        </Surface>
+      </section>
+    );
+  }
   const loaded = articlesRequested ? articles.data : undefined;
   const rows: LessonRowArticle[] = loaded?.length
     ? loaded

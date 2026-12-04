@@ -1,5 +1,6 @@
 import { prisma } from "@tutor-advantage/database";
 import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
 import {
   CONSENT_STATUS_GRANTED,
   GUARDIAN_CONSENT_TYPE,
@@ -229,7 +230,7 @@ async function processLogin(
   const sessionToken = jwt.sign(
     { userId: user.userId, role: user.role },
     getJwtSecret(),
-    { expiresIn: "7d" },
+    { expiresIn: "7d", jwtid: randomUUID() },
   );
 
   const existingConsent =

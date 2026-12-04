@@ -1,10 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
+import express from "express";
+import jwt from "jsonwebtoken";
+import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { STORYTIME_BOOK_ID } from "@tutor-advantage/shared-config";
+import { getJwtSecret, STORYTIME_BOOK_ID } from "@tutor-advantage/shared-config";
 import { prisma, seedClass, seedStudent, seedTutor } from "./setup";
 import { addDays, bangkokDateKey } from "../../services/learning-service/src/services/bangkokTime";
+import { postStorytimeLogout } from "../../services/learning-service/src/controllers/storytimeController";
 import {
-  completeStorytimePart, createStorytimeLaunch, launchTarget, markStorytimeTaught,
+  completeStorytimePart, createStorytimeLaunch as createLaunch, launchTarget, markStorytimeTaught,
   redeemStorytimeLaunch, storytimeAccess, storytimeOverview,
 } from "../../services/learning-service/src/services/storytime";
 
@@ -13,6 +17,15 @@ describe.skipIf(process.env.SKIP_INTEGRATION_TESTS === "1")("Storytime cycle acc
   let baseClass: string, upgradeClass: string, base: string, upgrade: string, paidPackage: string;
   let otherBook: string, otherSeries: string;
   const target = launchTarget({ week: 1, locale: "en", part: "book" });
+  const sessionDigests: string[] = [];
+  function sourceSession(lifetime = 5 * 60 * 60 * 1000) {
+    const digest = createHash("sha256").update(randomUUID()).digest("hex");
+    sessionDigests.push(digest);
+    return { digest, expiresAt: new Date(Date.now() + lifetime) };
+  }
+  function createStorytimeLaunch(user: string, cycle: string, activity: ReturnType<typeof launchTarget>, source = sourceSession()) {
+    return createLaunch(user, cycle, activity, source);
+  }
 
   beforeAll(async () => {
     [tutor, outsider, student, otherStudent] = await Promise.all([seedTutor(), seedTutor(), seedStudent(), seedStudent()]);
@@ -44,6 +57,7 @@ describe.skipIf(process.env.SKIP_INTEGRATION_TESTS === "1")("Storytime cycle acc
   });
 
   afterAll(async () => {
+    await prisma.storytimeSession.deleteMany({ where: { digest: { in: sessionDigests } } });
     const classes = [baseClass, upgradeClass].filter(Boolean);
     await prisma.enrollmentPackage.deleteMany({ where: { enrollment: { classId: { in: classes } } } });
     await prisma.enrollment.deleteMany({ where: { classId: { in: classes } } });
@@ -97,6 +111,49 @@ describe.skipIf(process.env.SKIP_INTEGRATION_TESTS === "1")("Storytime cycle acc
     await Promise.all([markStorytimeTaught(tutor, base, 8, 4), markStorytimeTaught(tutor, base, 8, 4)]);
     expect(await storytimeOverview(tutor, base, 8)).toMatchObject({ kind: "review", reviewWeeks: [1, 2, 3, 4, 5, 6, 7], taughtDays: [4], taught: false });
     expect(await storytimeOverview(tutor, base)).toHaveProperty("currentWeek", 8);
+  });
+
+  it("honors explicit first-book package status for a learner and the tutor roster", async () => {
+    const enrollment = await prisma.enrollment.findFirstOrThrow({ where: { classId: baseClass, studentUserId: student } });
+    const before = await redeemStorytimeLaunch((await createStorytimeLaunch(student, base, target)).code);
+    const pkg = await prisma.enrollmentPackage.create({ data: {
+      enrollmentId: enrollment.enrollmentId, classBookCycleId: base, studentUserId: student, status: "CANCELLED",
+    } });
+    try {
+      await expect(storytimeAccess(before.grant)).rejects.toMatchObject({ status: 403 });
+      await expect(createStorytimeLaunch(student, base, target)).rejects.toMatchObject({ status: 403 });
+      await expect(completeStorytimePart(before.grant, 1, "song")).rejects.toMatchObject({ status: 403 });
+      expect(await storytimeOverview(tutor, base)).toMatchObject({ learners: [] });
+      await prisma.enrollmentPackage.update({ where: { enrollmentPackageId: pkg.enrollmentPackageId }, data: { status: "ACTIVE" } });
+      expect(await storytimeAccess(before.grant)).toMatchObject({ userId: student });
+    } finally {
+      await prisma.enrollmentPackage.delete({ where: { enrollmentPackageId: pkg.enrollmentPackageId } });
+    }
+  });
+
+  it("binds codes and grants to one sign-in, honors signout and caps them at source expiry", async () => {
+    const exp = Math.floor(Date.now() / 1000) + 30;
+    const token = jwt.sign({ userId: student, exp }, getJwtSecret(), { jwtid: randomUUID() });
+    const first = { digest: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(exp * 1000) };
+    sessionDigests.push(first.digest);
+    const second = sourceSession();
+    const pending = await createStorytimeLaunch(student, base, target, first);
+    expect(pending.expiresIn).toBeGreaterThan(0);
+    expect(pending.expiresIn).toBeLessThanOrEqual(30);
+    const active = await redeemStorytimeLaunch((await createStorytimeLaunch(student, base, target, first)).code);
+    expect(active.expiresAt).toBe(first.expiresAt.toISOString());
+    const independent = await redeemStorytimeLaunch((await createStorytimeLaunch(student, base, target, second)).code);
+    const app = express().post("/v1/storytime/logout", postStorytimeLogout);
+    await request(app).post("/v1/storytime/logout").auth(token, { type: "bearer" }).expect(204);
+    await request(app).post("/v1/storytime/logout").auth(token, { type: "bearer" }).expect(204);
+    await expect(createStorytimeLaunch(student, base, target, first)).rejects.toMatchObject({ status: 401 });
+    await expect(redeemStorytimeLaunch(pending.code)).rejects.toMatchObject({ status: 401 });
+    await expect(storytimeAccess(active.grant)).rejects.toMatchObject({ status: 401 });
+    await expect(completeStorytimePart(active.grant, 2, "song")).rejects.toMatchObject({ status: 401 });
+    expect(await storytimeAccess(independent.grant)).toMatchObject({ userId: student });
+    const legacy = await createStorytimeLaunch(student, base, target, second);
+    await prisma.storytimeGrant.update({ where: { codeDigest: createHash("sha256").update(legacy.code).digest("hex") }, data: { sessionDigest: null } });
+    await expect(redeemStorytimeLaunch(legacy.code)).rejects.toMatchObject({ status: 401 });
   });
 
   it("rejects expired codes and grants", async () => {

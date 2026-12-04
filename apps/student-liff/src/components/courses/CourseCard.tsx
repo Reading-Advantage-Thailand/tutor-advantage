@@ -28,11 +28,13 @@ export function CourseCard({ course, headingLevel: Heading = "h2" }: CourseCardP
     >
       <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-2", tone.solid)} />
       <LevelChip cefr={course.cefr} size="md" className="self-start">
-        {course.program} · {course.cefr}
+        {course.program}{course.cefr && ` · ${course.cefr}`}
       </LevelChip>
       <Heading className="t-title-l mt-2 text-balance">{course.name}</Heading>
       <p className="t-body-s text-fg-muted">
-        {course.book} · {course.articleCount} บทอ่าน
+        {course.book} · {course.storytimeUnit
+          ? `${course.storytimeUnit.lastWeek - course.storytimeUnit.firstWeek + 1} สัปดาห์`
+          : `${course.articleCount} บทอ่าน`}
       </p>
       {course.tutor ? <p className="t-body-s text-fg">ติวเตอร์: {course.tutor}</p> : null}
       <p className="t-body-s text-fg-muted">{course.schedule || "ติดต่อทีมงานเพื่อยืนยันตารางเรียน"}</p>

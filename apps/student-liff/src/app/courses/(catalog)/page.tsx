@@ -25,7 +25,7 @@ export default async function CoursesPage() {
       <AppBar title="คลาสเรียนที่เปิดขาย" backHref="/" backLabel="Tutor Advantage" />
       <div className="mx-auto w-full max-w-2xl px-4 pt-2 pb-[calc(24px+var(--safe-bottom))] text-fg">
         <p className="t-body-s text-fg-muted">
-          {thaiCopy("Reading Advantage และ Primary Advantage เรียนกับติวเตอร์ตามตารางของแต่ละคลาส ตรวจสอบรายละเอียดและยอดชำระได้ก่อนเข้าสู่ระบบ LINE")}
+          {thaiCopy("เรียนภาษาอังกฤษกับติวเตอร์ตามตารางของแต่ละคลาส ตรวจสอบรายละเอียดและยอดชำระได้ก่อนเข้าสู่ระบบ LINE")}
         </p>
         <div className="mt-5">
           {courses === null ? (

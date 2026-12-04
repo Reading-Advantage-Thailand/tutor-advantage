@@ -2,9 +2,10 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import express from "express";
 import request from "supertest";
+import jwt from "jsonwebtoken";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createOpenApiMiddleware, openApiValidationErrorHandler, requestIdMiddleware } from "@tutor-advantage/shared-config";
-import { postStorytimeRedeem, storytimeServiceGuard } from "./storytimeController";
+import { createOpenApiMiddleware, getJwtSecret, openApiValidationErrorHandler, requestIdMiddleware } from "@tutor-advantage/shared-config";
+import { postStorytimeLogout, postStorytimeRedeem, storytimeServiceGuard } from "./storytimeController";
 import { launchTarget } from "../services/storytime";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -14,6 +15,7 @@ function server() {
   app.use(express.json(), requestIdMiddleware);
   app.use(createOpenApiMiddleware(path.resolve("packages/contracts/openapi/learning.v1.yaml")));
   app.post("/v1/internal/storytime/redeem", storytimeServiceGuard, postStorytimeRedeem);
+  app.post("/v1/storytime/logout", postStorytimeLogout);
   app.use(openApiValidationErrorHandler);
   return app;
 }
@@ -22,6 +24,13 @@ const endpoint = "/v1/internal/storytime/redeem";
 const code = randomBytes(32).toString("base64url");
 
 describe("Storytime service boundary", () => {
+  it("reserves session revocation for explicit Tutor bearer credentials", async () => {
+    const session = jwt.sign({ userId: "test-user" }, getJwtSecret(), { expiresIn: "7d" });
+    const result = await request(server()).post("/v1/storytime/logout").set("Cookie", `student-session=${session}`);
+    expect(result.status).toBe(401);
+    expect(result.headers["cache-control"]).toBe("no-store");
+  });
+
   it("disables integration by default, including for a caller with the service credential", async () => {
     vi.stubEnv("STORYTIME_INTEGRATION_ENABLED", "");
     vi.stubEnv("STORYTIME_SERVICE_SECRET", "test-only-service");

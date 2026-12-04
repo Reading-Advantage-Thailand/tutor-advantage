@@ -1,0 +1,69 @@
+.bar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  margin-inline: calc(-1 * var(--st-page-pad, 16px));
+  padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 5px max(12px, env(safe-area-inset-left));
+  background: var(--sq-cream);
+  color: var(--st-ink);
+  border-bottom: 1px solid #d5bc96;
+}
+.back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--st-brown);
+  background: #f8e9d1;
+  touch-action: manipulation;
+}
+.back:hover, .back:active { background: #f0d7af; }
+.picker {
+  position: relative;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 10px;
+}
+.picker:hover { background: #faefdf; }
+.back:focus-visible, .picker:focus-within {
+  outline: 3px solid var(--st-brown);
+  outline-offset: 2px;
+}
+.context { color: #70573f; font-size: 0.875rem; line-height: 1.35; }
+.titleLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--st-brown);
+}
+.titleLine h1 {
+  font-family: var(--sq-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.titleLine svg { flex: none; }
+.picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  opacity: 0;
+  cursor: pointer;
+  color: var(--st-ink);
+  background: var(--sq-cream);
+  touch-action: manipulation;
+}

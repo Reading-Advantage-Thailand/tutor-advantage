@@ -26,6 +26,11 @@ function createRequest(path: string, token?: string, headers?: HeadersInit) {
 }
 
 describe("student LIFF middleware", () => {
+  it("keeps the class page security policy during a normal student session with debug parameters", async () => {
+    const response = await middleware(createRequest("/classes?debug_csp=off", await createSessionToken()));
+    expect(response.headers.get("content-security-policy")).toContain("form-action 'self'");
+    expect(response.headers.has("strict-transport-security")).toBe(true);
+  });
   it("allows the official Omise script and tokenization hosts without a wildcard", async () => {
     const response = await middleware(createRequest("/courses"));
     const csp = response.headers.get("content-security-policy") || "";

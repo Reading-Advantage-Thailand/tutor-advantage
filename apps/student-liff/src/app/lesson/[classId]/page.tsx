@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Bell, Check, DoorOpen, Hand, Hourglass, Lock, Play, Radio, SearchX, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { studentApi } from "@/lib/api";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
 import { useLiff } from "@/components/providers/LiffProvider";
 import { useLessonSocket } from "@/hooks/useLessonSocket";
 import { useLiveAssessment } from "@/hooks/useLiveAssessment";
@@ -123,6 +124,11 @@ function LessonLobby({ classId, onReconnect }: { classId: string; onReconnect: (
             setFetchingClass(false);
             return;
           }
+          const openingBook = data.class.bookCycles?.find((cycle: { id: string }) => cycle.id === data.class.activeBookCycleId);
+          if (isStorytimeBook(openingBook?.bookCode ?? data.class.bookCode)) {
+            router.replace(classHref + "#storytime-activities");
+            return;
+          }
           setClassInfo(data.class);
           setFetchingClass(false);
         })
@@ -132,7 +138,7 @@ function LessonLobby({ classId, onReconnect }: { classId: string; onReconnect: (
           setFetchingClass(false);
         });
     }
-  }, [liffReady, classId, reloadKey]);
+  }, [liffReady, classId, classHref, reloadKey, router]);
 
   // Handle auto-redirect when phase changes (Lesson Starts). replace, not push:
   // otherwise Android back from the lesson lands here and bounces straight back.

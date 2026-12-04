@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
 import { CalendarDays, ChevronRight, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Chip, type ChipTone } from "@/components/mobile";
@@ -47,12 +48,12 @@ function getRowChip(cls: ClassListItem): RowChip {
  * tile, so the schedule keeps its time instead of being clamped away.
  */
 export function ClassRow({ cls, onPressStart }: { cls: ClassListItem; onPressStart?: (classId: string) => void }) {
-  // Same "A1" fallback as formatLevelLabel so label and colour always agree.
+  const storytime = isStorytimeBook(cls.bookCode);
   const cefr = normalizeCefr(cls.cefr) ?? "A1";
-  const levelTone = levelToneClass[getLevelTone(cefr)];
+  const levelTone = levelToneClass[storytime ? "brand" : getLevelTone(cefr)];
   const chip = getRowChip(cls);
   const tutorText = `${t("classes.tutorPrefix")} ${cls.tutor}`;
-  const levelText = formatLevelLabel(cls.cefr, cls.level, t("classes.levelShort"));
+  const levelText = storytime ? `ระดับ ${cls.level}` : formatLevelLabel(cls.cefr, cls.level, t("classes.levelShort"));
 
   return (
     <Link
@@ -70,7 +71,7 @@ export function ClassRow({ cls, onPressStart }: { cls: ClassListItem; onPressSta
           levelTone.text,
         )}
       >
-        {cefr}
+        {storytime ? cls.level : cefr}
       </span>
       <span className="col-start-2 row-start-1 min-w-0">
         {/* A heading by role (the parent is a span inside the row link), so the list can be walked by heading. */}

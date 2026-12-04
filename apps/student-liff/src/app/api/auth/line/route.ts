@@ -3,7 +3,7 @@ import { decodeJwt } from "jose/jwt/decode";
 import { jwtVerify } from "jose/jwt/verify";
 import { signedClientIpHeaders } from "../../../../lib/clientIp";
 import { getJwtSecret } from "../../../../lib/security";
-import { IDENTITY_URL } from "../../../../lib/service-urls";
+import { IDENTITY_URL, LEARNING_URL } from "../../../../lib/service-urls";
 import {
   createLineSessionBinding,
   hasLineSessionBinding,
@@ -12,6 +12,8 @@ import {
   SIGNUP_CONSENT_COOKIE,
   signupConsentCookieOptions,
 } from "../../../../lib/signupConsent";
+import { isTutorWebSession } from "@tutor-advantage/shared-config/dist/securityConfig";
+import { revokeStorytimeSession, storytimeMarker } from "@tutor-advantage/shared-config/dist/storytimeSignout";
 
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60;
 const sessionCookieOptions = {
@@ -148,7 +150,9 @@ export async function POST(req: NextRequest) {
   }
 
   const data = await response.json();
-  const { sessionToken, user } = data;
+  let { sessionToken } = data;
+  const { user } = data;
+  let maxAge = SESSION_MAX_AGE;
   if (typeof sessionToken !== "string" || !sessionToken || typeof user?.id !== "string" || !user.id) {
     return NextResponse.json({ error: "No session token returned" }, { status: 500 });
   }
@@ -169,13 +173,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Failed to record terms acceptance" }, { status: 502 });
   }
 
-  // Keep the long-lived session out of JavaScript-visible response data.
+  const previous = req.cookies.get("student-session")?.value;
+  if (previous && previous !== sessionToken && req.cookies.has(storytimeMarker("student"))) {
+    // Keep the original, signed source session when the same student returns from Storytime.
+    const claims = await jwtVerify(previous, new TextEncoder().encode(getJwtSecret()), { algorithms: ["HS256"] })
+      .then(result => result.payload).catch(() => null);
+    const remaining = typeof claims?.exp === "number" ? claims.exp - Math.floor(Date.now() / 1000) : 0;
+    if (claims?.role === "STUDENT" && isTutorWebSession(claims) && user.role === "STUDENT" &&
+        claims.userId === user.id && remaining > 5 * 60) {
+      sessionToken = previous;
+      maxAge = Math.min(SESSION_MAX_AGE, remaining);
+    } else if (!await revokeStorytimeSession(previous, LEARNING_URL)) {
+      return NextResponse.json({ code: "STORYTIME_SIGNOUT_REQUIRED", error: "กรุณาออกจากบัญชีเดิมก่อนเข้าสู่ระบบอีกครั้ง" }, { status: 409 });
+    }
+  }
+
   const res = NextResponse.json({
     success: true,
     user,
     profile: { userId: user.id, displayName: user.name || "" },
   });
-  res.cookies.set("student-session", sessionToken, sessionCookieOptions);
+  res.cookies.set("student-session", sessionToken, { ...sessionCookieOptions, maxAge });
   res.cookies.set(
     LINE_SESSION_BINDING_COOKIE,
     createLineSessionBinding(sessionToken, lineSubject),

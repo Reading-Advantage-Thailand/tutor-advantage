@@ -2,7 +2,8 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { DoorOpen, SearchX } from "lucide-react";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
+import { ChevronDown, DoorOpen, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import AssessmentPanel from "@/components/AssessmentPanel";
 import { BottomActionBar, ErrorState, Notice, Screen, StatusScreen } from "@/components/mobile";
@@ -37,6 +38,7 @@ import type { ClassArticleDetail, ClassDetail, MyClassAttendance, TutorReview } 
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ cycleId?: string | string[]; bookCode?: string | string[] }>;
 }
 
 function PriceBlock({ label, price }: { label: string; price: number }) {
@@ -83,8 +85,9 @@ function PrimaryActionBar({ action }: { action: ClassPrimaryAction }) {
   );
 }
 
-export default function ClassDetailPage({ params }: PageProps) {
+export default function ClassDetailPage({ params, searchParams }: PageProps) {
   const { id } = use(params);
+  const { cycleId: requestedCycle, bookCode } = use(searchParams);
   const { liff, isReady, error: liffError, profile } = useLiff();
   const userId = profile?.userId;
   const [userSelectedCycleId, setUserSelectedCycleId] = useState<string | null>(null);
@@ -96,11 +99,15 @@ export default function ClassDetailPage({ params }: PageProps) {
     { enabled: isReady },
   );
   const cls = detail.data?.class ?? null;
-  const selectedCycleId = cls ? resolveSelectedCycleId(cls, userSelectedCycleId) : "";
+  const initialCycle = typeof requestedCycle === "string" ? requestedCycle : null;
+  const selectedCycleId = cls
+    ? resolveSelectedCycleId(cls, userSelectedCycleId ?? initialCycle, typeof bookCode === "string" ? bookCode : undefined)
+    : "";
   const access = cls ? deriveClassAccess(cls, selectedCycleId) : null;
 
   // Lessons of the selected book; a locked book is never requested (as before).
-  const articlesRequested = Boolean(cls && access && !access.selectedCycleLocked);
+  const isStorytime = isStorytimeBook(access?.selectedCycle?.bookCode ?? cls?.bookCode);
+  const articlesRequested = Boolean(cls && access && !access.selectedCycleLocked && !isStorytime);
   const articlesResource = useCachedResource<ClassArticleDetail[]>(
     userId && articlesRequested ? classArticlesResourceKey(userId, id, selectedCycleId) : null,
     () => fetchClassArticles(id, selectedCycleId),
@@ -199,17 +206,33 @@ export default function ClassDetailPage({ params }: PageProps) {
 
   const primaryAction = getClassPrimaryAction(cls, access);
   const openCalendar = () => setCalendarOpen(true);
-  const tone = classLevelTone(cls.cefr);
+  const showStorytime = Boolean(isStorytime && selectedCycleId && access.canReadSelectedCycle);
+  const tone = showStorytime || isStorytimeBook(cls.bookCode) ? "brand" : classLevelTone(cls.cefr);
+  const lessons = (
+    <LessonsSection
+      cls={cls}
+      access={access}
+      selectedCycleId={selectedCycleId}
+      onSelectCycle={setUserSelectedCycleId}
+      articles={articles}
+    />
+  );
+  const classDetails = (
+    <>
+      <AttendanceSection attendance={attendance} />
+      <TutorSection cls={cls} />
+    </>
+  );
 
   return (
     <Screen>
       <ClassDetailAppBar onShare={handleShare} tone={tone} />
-      <ClassHero cls={cls} tone={tone} />
+      <ClassHero cls={cls} tone={tone} compact={showStorytime} />
 
-      {/* Order (patterns.md S5): what the student came to do first (next session, lessons), then status, then browsing. */}
       <HeroOverlap>
         {cls.isEnrolled ? (
           <>
+            {showStorytime && lessons}
             {access.canReview ? (
               <ReviewCard
                 classId={id}
@@ -229,25 +252,25 @@ export default function ClassDetailPage({ params }: PageProps) {
 
             <NextSessionCard cls={cls} onAddToCalendar={openCalendar} />
 
-            <LessonsSection
-              cls={cls}
-              access={access}
-              selectedCycleId={selectedCycleId}
-              onSelectCycle={setUserSelectedCycleId}
-              articles={articles}
-            />
+            {!showStorytime && lessons}
 
-            {selectedCycleId && access.canReadSelectedCycle ? (
+            {selectedCycleId && access.canReadSelectedCycle && !isStorytime ? (
               <AssessmentPanel key={selectedCycleId} cycleId={selectedCycleId} classId={id} />
             ) : null}
 
-            <AttendanceSection attendance={attendance} />
-
-            <TutorSection cls={cls} />
+            {showStorytime ? (
+              <details className="group border-t border-hairline">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-2 text-sm font-semibold text-fg-muted [&::-webkit-details-marker]:hidden">
+                  ประวัติการเข้าเรียนและข้อมูลครู
+                  <ChevronDown aria-hidden="true" className="size-5 shrink-0 group-open:rotate-180" />
+                </summary>
+                <div className="flex flex-col gap-5 pt-2">{classDetails}</div>
+              </details>
+            ) : classDetails}
           </>
         ) : (
           <>
-            {cls.enrollmentStatus === "PENDING_PAYMENT" ? (
+            {cls.enrollmentStatus === "PENDING_PAYMENT" && cls.saleAvailable !== false ? (
               <Notice
                 tone="info"
                 title={t("classes.detail.pendingPaymentTitle")}
@@ -263,7 +286,10 @@ export default function ClassDetailPage({ params }: PageProps) {
         )}
       </HeroOverlap>
 
-      <PrimaryActionBar action={primaryAction} />
+      {!(showStorytime && primaryAction.kind === "enter") && (cls.isEnrolled || cls.saleAvailable !== false) &&
+        !(access.selectedCycleLocked && access.selectedCycle?.saleAvailable === false) ? (
+        <PrimaryActionBar action={primaryAction} />
+      ) : null}
       <CalendarSheet cls={cls} liff={liff} open={calendarOpen} onOpenChange={setCalendarOpen} />
     </Screen>
   );

@@ -1,0 +1,992 @@
+/*
+ * The look of Storytime, option 1 "Storybook Quest" (track storytime_look_20261107, Phase 2,
+ * spec FR-2). A painted place sits behind every week screen, a hero window (the frame) holds the
+ * logo, the level and week label, and the title plaque, and the cards and buttons take the bevel
+ * of the logo tones. The study CSS is the source; the changes of the port are: the art and the logo
+ * come from `app/look/` through relative url() (never a root-absolute path, M30), the place is
+ * carried by `data-place` and `data-hero` on `main` (Q36, no `:has()`), the hero is chosen by
+ * `header[data-hero]` (Q24), and no rule selects by Tailwind class text (Q30).
+ *
+ * Scope (test strategy P2.9): the rules for `html`, `body`, and `main > a` are the only ones
+ * that reach the sign-in, join, teacher, and 404 pages; they set tokens and the 48 px link floor
+ * only. Every other rule attaches to hooks that only the week pages render. No rule gives a
+ * read-along word a layout width (AC-1.9), no rule sets an upper-case transform (AC-1.3), and
+ * every motion rule sits under `prefers-reduced-motion: no-preference` (AC-2.3).
+ */
+
+/* ---- Tokens. ---- */
+:root {
+  /* The two tones of the Storytime Advantage logo (spec FR-4, Q43). */
+  --st-amber: #fcd34d;
+  --st-brown: #92400e;
+  /* The brown ink of the reading text and the parent print (finding P-2, PM 2026-11-10). The
+   * ink measures 14.8:1 on cream #fffaf0 and 12.3:1 on the pale amber band #fde68a. */
+  --st-ink: #3b1d0a;
+  /* The softer brown of the secondary text (9.0:1 on cream). */
+  --st-ink-soft: #6b3a14;
+  --sq-cream: #fffaf0;
+  --sq-chip-text: #ffd76a;
+  --sq-display: var(--font-display-latin), var(--font-display-thai), var(--font-sarabun), ui-sans-serif, system-ui, sans-serif;
+  --sq-shadow: 0 6px 0 rgba(40, 20, 6, 0.38);
+}
+
+/* ---- Ground and face tokens (the only rules that reach the sign-in, join, teacher, and 404
+ * pages, besides the link floor and the focus ring below). ---- */
+html {
+  background: #6b3a14;
+}
+body {
+  background: var(--sq-cream);
+  color: var(--st-ink);
+  min-height: 100dvh;
+}
+/* The two-tone focus ring reaches 3:1 on brown, amber, and cream (finding A2-F3). The ring is
+ * `!important`, so a control rule that sets a box shadow can not hide it. */
+:is(a, button, [tabindex]):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--st-brown) !important;
+}
+
+/* The tap floor of a plain link that a page renders as a direct child of `main` (the sign-in
+ * "how to join" link, the teacher link, and the 404 open-week link). The sign-in page is owned
+ * by the login track, so the floor comes from this shared rule, not from an edit of that page
+ * (PM decision, 2026-11-08). */
+main > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+/* ---- The week page column and its painted ground. ---- */
+main[data-place] {
+  isolation: isolate;
+  /* The page padding. A box that reaches both screen edges (the phone song stage) adds this
+   * value to its width and takes it back on both sides. */
+  --st-page-pad: 16px;
+  padding: 0 var(--st-page-pad) 36px;
+  gap: 20px;
+  color: var(--st-ink);
+}
+/* The place: the painted scene of the page, fixed behind it, soft focus. The layer sits inside
+ * the isolated stacking context of `main`, so it paints above the body ground and below the
+ * content, and the body keeps its cream ground for the pages that render no place. */
+main[data-place]::before {
+  content: "";
+  position: fixed;
+  inset: -12px;
+  z-index: -1;
+  background-color: #2b6a3a;
+  background-position: 50% 20%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  filter: blur(6px) saturate(1.05);
+}
+/* The brown vignette over the place, so the text ground stays even. */
+main[data-place]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 18%, color-mix(in srgb, var(--st-brown) 0%, transparent) 30%,
+      color-mix(in srgb, var(--st-brown) 60%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--st-brown) 12%, transparent),
+      color-mix(in srgb, var(--st-brown) 40%, transparent));
+}
+/* The place of each part (the study crops). The song shares the meadow ground with the home
+ * view, at a lower position. */
+main[data-place="grove"]::before { background-position: 50% 50%; }
+main[data-place="trail"]::before { background-position: 50% 50%; }
+main[data-place="meadow"][data-hero="meadow"]::before { background-position: 50% 90%; }
+
+/* ---- The hero window: the level and week label on top, the logo and the title plaque on the
+ * lower edge (the frame of `app/[locale]/frame.tsx`). ---- */
+header[data-hero] {
+  position: relative;
+  container-type: inline-size;
+  margin: 0 -16px 36px;
+  background-color: #2b6a3a;
+  background-repeat: no-repeat;
+  border-bottom: 5px solid var(--st-amber);
+  border-radius: 0 0 30px 30px;
+  box-shadow: 0 8px 0 rgba(40, 20, 6, 0.4), 0 16px 28px rgba(0, 0, 0, 0.4);
+}
+/* The hero picture of each part (the hero window draws a second crop of the place art). */
+main[data-hero="path"] > header { background-position: 50% 34%; background-size: cover; }
+main[data-hero="oak"] > header { background-position: 93% 43%; background-size: 190% auto; }
+main[data-hero="meadow"] > header { background-position: 62% 12%; background-size: cover; }
+main[data-place="trail"][data-hero="path"] > header { background-position: 18% 72%; background-size: 210% auto; }
+
+/* The cover variant: the tall window of the home view and the song. 280 CSS px keeps the
+ * active lyric line of the song inside the first phone view with the 220 px cover card
+ * (AC-2.6, measured: the line bottom sits at 832 px of the 844 px view). */
+header[data-hero="cover"] {
+  height: 280px;
+}
+/* The band variant: the slim window of the book and the decodable page (AC-2.7, task 2.3b:
+ * 96 CSS px below 640 px of width, so the arrows show in the first view). */
+header[data-hero="band"] {
+  height: 96px;
+  margin-bottom: 30px;
+}
+
+/* The level and week label (council round 1, task 2.3e; Phase 2b, AC-4.2): the one readable copy
+ * of the route text, in its own box above the plaque. 14 CSS px is the floor for a label. */
+[data-level-week] {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  box-sizing: border-box;
+  z-index: 1;
+  margin: 0;
+  padding: 1px 14px;
+  font-family: var(--sq-display);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(58, 24, 4, 0.6);
+  background-color: var(--st-brown);
+  border-radius: 999px;
+}
+
+/* The Storytime Advantage logo replaces the sprout crest (spec FR-4, AC-4.3, Q44). It sits at the
+ * top left, beside the level and week label, and away from the plaque (remediation r1, finding
+ * F-1: the old bottom-center spot covered the title). Its height is 48 CSS px or more. */
+header[data-hero] [data-logo] {
+  position: absolute;
+  left: 16px;
+  top: 8px;
+  display: block;
+  width: 48px;
+  height: 48px;
+  z-index: 2;
+  border-radius: 10px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgba(58, 24, 4, 0.35));
+}
+header[data-hero="band"] [data-logo] {
+  top: 8px;
+  width: 48px;
+  height: 48px;
+}
+
+/* The title plaque: the week title on an amber plaque with a brown edge. The frame hands the title
+ * length to the CSS (`--title-chars`), and the font follows the plaque width, so every shipped
+ * title (6 to 13 characters) stays on one line. A 60-character title stops at the 24 px floor and
+ * wraps there. The height follows the font: line-height 1.25 and no vertical padding, so the font
+ * is 80 % of the line box and the title is centered on both axes (spec FR-4 (d), AC-4.6,
+ * remediation r1, finding F-2). */
+header[data-hero] > h1 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -34px;
+  margin: 0 auto;
+  width: fit-content;
+  min-width: 0;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 16px;
+  font-family: var(--sq-display);
+  /* The frame hands the title length in --title-chars, so the font follows the plaque width
+   * (finding F-2b). The 72 px cap keeps the cover plaque inside its hero. */
+  font-size: clamp(24px, calc((100cqi - 64px) / (var(--title-chars) * 0.68)), 72px);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--st-brown);
+  text-align: center;
+  white-space: normal;
+  text-shadow: none;
+  background-color: var(--st-amber);
+  /* A ring, not a border: the box height stays one line box per line, so the font stays 80 % of
+   * the plaque height (AC-4.6, finding F-2). */
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px var(--st-brown), var(--sq-shadow);
+}
+/* The band plaque is slimmer: it fits the font from --title-chars with the 20 px floor and the
+ * 44 px cap (finding A2-F2). */
+header[data-hero="band"] > h1 {
+  min-height: 26px;
+  bottom: -28px;
+  padding: 0 16px;
+  font-size: clamp(20px, calc((100cqi - 48px) / (var(--title-chars) * 0.68)), 44px);
+}
+
+/* ---- Section titles. ---- */
+main[data-place] h2 {
+  margin: 0;
+  font-family: var(--sq-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--sq-chip-text);
+}
+/* The "choose a part" heading: an amber pill with a brown label. */
+main[data-place] > section[aria-label]:first-of-type > h2 {
+  display: inline-block;
+  padding: 3px 20px 5px;
+  color: var(--st-brown);
+  background: var(--st-amber);
+  border: 3px solid var(--st-brown);
+  border-radius: 999px;
+  box-shadow: 0 4px 0 rgba(58, 24, 4, 0.38);
+}
+main[data-place] h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--sq-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--st-brown);
+}
+main[data-place] h3::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg, #fde68a, var(--st-amber));
+  border: 1.5px solid var(--st-brown);
+  rotate: 45deg;
+}
+
+/* ---- Cream panels with a brown frame, an amber ring, and a stitched inner ring. ---- */
+main[data-place] > section[aria-label] + section[aria-label] {
+  position: relative;
+  gap: 16px;
+  padding: 22px 18px 24px;
+  background: var(--sq-cream);
+  border: 4px solid var(--st-brown);
+  border-radius: 24px;
+  box-shadow: 0 0 0 3px var(--st-amber), 0 10px 0 3px rgba(58, 24, 4, 0.32);
+  color: var(--st-brown);
+}
+main[data-place] > section[aria-label] + section[aria-label]::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 2px dashed rgba(146, 64, 14, 0.4);
+  border-radius: 17px;
+  pointer-events: none;
+}
+main[data-place] > section[aria-label] + section[aria-label] > h2 {
+  align-self: flex-start;
+  padding: 3px 22px 5px;
+  font-size: 22px;
+  color: #fff;
+  text-shadow: none;
+  background-color: var(--st-brown);
+  border: 3px solid var(--st-amber);
+  border-radius: 12px;
+  box-shadow: none;
+}
+main[data-place] > section[aria-label] + section[aria-label] p {
+  font-size: 18px;
+  line-height: 1.8;
+  color: var(--st-ink);
+}
+/* The sound-of-week line of the home panel keeps the display face (the study look). */
+main[data-place] > section[aria-label] + section[aria-label] p[lang="en"] {
+  font-family: var(--sq-display);
+  font-size: 25px;
+  font-weight: 600;
+  color: var(--st-ink);
+}
+main[data-place] > section[aria-label] + section[aria-label] ul li span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 2px 22px 4px;
+  font-family: var(--sq-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--st-brown);
+  background: var(--st-amber);
+  border: 3px solid var(--st-brown);
+  border-radius: 999px;
+  box-shadow: 0 4px 0 rgba(58, 24, 4, 0.38);
+}
+
+/* ---- Entry tiles: brown plaques with a round picture in an amber ring. ---- */
+main[data-place] ul[data-week-tiles] {
+  gap: 16px;
+}
+main[data-place] ul[data-week-tiles] a {
+  min-height: 92px;
+  gap: 16px;
+  padding: 10px 14px 10px 12px;
+  background-color: var(--st-brown);
+  background-image: none;
+  border: 4px solid var(--st-amber);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 3px var(--st-amber), var(--sq-shadow);
+  color: #fff;
+  text-decoration: none;
+}
+main[data-place] ul[data-week-tiles] a img {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border: 4px solid var(--st-amber);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--st-brown), 0 4px 0 3px rgba(58, 24, 4, 0.3);
+  object-fit: cover;
+  background: var(--sq-cream);
+}
+main[data-place] ul[data-week-tiles] a span {
+  font-family: var(--sq-display);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(58, 24, 4, 0.55);
+}
+main[data-place] ul[data-week-tiles] a::after {
+  content: "";
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 3px solid var(--st-brown);
+  background: var(--st-amber) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 5l7 7-7 7' fill='none' stroke='%2392400e' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 22px no-repeat;
+}
+/* The done card (council round 3, task 2.3g): a 32 CSS px amber badge with a brown check sits
+ * where the chevron was, and the chevron goes. The label stays as text for screen readers. */
+main[data-place] ul[data-week-tiles] li {
+  position: relative;
+}
+main[data-place] ul[data-week-tiles] li:has([data-done-badge]) a::after {
+  display: none;
+}
+[data-done-badge] {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--st-brown);
+  background-color: var(--st-amber);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--st-brown);
+  pointer-events: none;
+}
+main[data-place] ul[data-week-tiles] a:active {
+  translate: 0 3px;
+  box-shadow: inset 0 0 0 3px var(--st-amber), 0 3px 0 rgba(58, 24, 4, 0.38);
+}
+
+/* ---- Recorded sound players: a soft pill. ---- */
+main[data-place] audio {
+  border-radius: 999px;
+  border: 3px solid var(--st-brown);
+  background: var(--sq-cream);
+}
+
+/* The recorded speaker button of the week page (council round 3, task 2.3g): the native audio
+ * controls are gone, so the button keeps the 64 px target the audio element had. */
+main[data-place] [data-speaker] > button {
+  min-height: 64px;
+  min-width: 64px;
+}
+
+/* ---- Buttons: brown plaques with an amber edge (spec FR-4, Q43). ---- */
+main[data-place] button {
+  min-height: 52px;
+  min-width: 52px;
+  padding: 4px 18px 6px;
+  font-family: var(--sq-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(58, 24, 4, 0.55);
+  background-color: var(--st-brown);
+  background-image: none;
+  border: 3px solid var(--st-amber);
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 2px rgba(58, 24, 4, 0.5), 0 5px 0 rgba(58, 24, 4, 0.42);
+}
+main[data-place] button:disabled {
+  opacity: 0.5;
+  box-shadow: inset 0 0 0 2px rgba(58, 24, 4, 0.5), 0 3px 0 rgba(58, 24, 4, 0.42);
+}
+main[data-place] button:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: inset 0 0 0 2px rgba(58, 24, 4, 0.5), 0 2px 0 rgba(58, 24, 4, 0.42);
+}
+
+/* The reader mode buttons (Read it to me, My turn, Slow; council round 1, task 2.3e): an
+ * opaque cream fill and a brown label, 4.5 to 1 or more in contrast. Spec FR-4 (c), Daniel
+ * 2026-11-10: no blue chrome. The pressed state shows a pale amber fill. */
+[data-part="book"] button[data-mode-button] {
+  color: var(--st-brown);
+  text-shadow: none;
+  background-color: var(--sq-cream);
+  background-image: none;
+  box-shadow: inset 0 0 0 2px var(--st-brown);
+}
+[data-part="book"] button[aria-pressed="true"] {
+  background-color: #fde68a;
+}
+
+/* One amber action per screen, with a brown label: the song play button and the decodable sound
+ * button (spec FR-4, AC-4.4, Q43). */
+[data-part="song"] > div > button,
+[data-part="decodable"] > div > section[aria-label] button {
+  color: var(--st-brown);
+  text-shadow: none;
+  background-color: var(--st-amber);
+  background-image: none;
+  border-color: var(--st-brown);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6), 0 5px 0 rgba(58, 24, 4, 0.42);
+}
+[data-part="song"] > div > button {
+  min-height: 60px;
+  font-size: 24px;
+}
+/* The decodable sound button while it plays (council round 3, task 2.3g): `aria-pressed` is
+ * true, and the fill, the border, and the shadow differ from the idle amber. The Tailwind
+ * `aria-pressed:` class loses to the rule above on specificity, so the look lives here. This
+ * selector has more class weight (0,3,2) than the idle rule (0,2,3). */
+[data-part="decodable"] section[aria-label] button[aria-pressed="true"] {
+  background-color: #fde68a;
+  color: var(--st-brown);
+  background-image: none;
+  box-shadow: inset 0 0 0 3px var(--st-brown), 0 2px 0 rgba(58, 24, 4, 0.42);
+  translate: 0 3px;
+}
+
+/* ---- The reader: the picture in a framed window, the text column plain on cream. ---- */
+[data-page-number] > img,
+[data-part="decodable"] section > img {
+  border: 5px solid #fff;
+  border-radius: 20px;
+  box-shadow: 0 0 0 4px var(--st-brown), 0 0 0 7px var(--st-amber), 0 12px 0 7px rgba(58, 24, 4, 0.3);
+  margin: 6px 7px 14px;
+  width: calc(100% - 14px);
+}
+[data-part="book"] [data-page-content] > div,
+[data-part="decodable"] section[data-page-number] > p {
+  padding: 14px 16px;
+  background: var(--sq-cream);
+  border: 4px solid var(--st-brown);
+  border-radius: 20px;
+  box-shadow: 0 0 0 3px var(--st-amber), 0 8px 0 3px rgba(58, 24, 4, 0.3);
+  color: var(--st-ink);
+}
+[data-part="book"] [data-page-content] > div p {
+  margin-bottom: 0;
+  text-indent: 0;
+}
+/* The read-along sentence keeps the Sarabun reading face (P2.9); only its size grows. */
+[data-sentence] {
+  font-family: var(--font-sarabun), sans-serif;
+  font-size: 25px;
+  line-height: 1.7;
+}
+/* A tappable sentence is an inline span. Vertical padding grows its box to the 44 px floor
+ * without changing the line layout (AC-1.9, the tap-target row of the Phase 3 gate). */
+[data-sentence][role="button"] {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* The reader page counter (council round 3, task 2.3g): a cream pill with brown text, 4.5 to 1
+ * or more in contrast. Spec FR-4 (c), Daniel 2026-11-10: no blue chrome. */
+[data-page-count] {
+  padding: 2px 14px 3px;
+  font-family: var(--sq-display);
+  font-weight: 600;
+  color: var(--st-brown);
+  background-color: var(--sq-cream);
+  border: 2px solid var(--st-brown);
+  border-radius: 999px;
+}
+
+/* ---- The decodable: the sound tile, the page, the tricky words. ---- */
+[data-part="decodable"] > div > section[aria-label] {
+  position: relative;
+  padding: 14px 18px 18px;
+  background: var(--sq-cream);
+  border: 4px solid var(--st-brown);
+  border-radius: 22px;
+  box-shadow: 0 0 0 3px var(--st-amber), 0 8px 0 3px rgba(58, 24, 4, 0.3);
+}
+[data-part="decodable"] > div > section[aria-label]::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 2px dashed rgba(146, 64, 14, 0.4);
+  border-radius: 17px;
+  pointer-events: none;
+}
+[data-part="decodable"] > div > section[aria-label] p {
+  font-family: var(--sq-display);
+  font-weight: 600;
+  color: var(--st-brown);
+  line-height: 1.2;
+}
+[data-part="decodable"] > div > section[aria-label] p:first-of-type {
+  font-size: 64px;
+}
+/* The decodable word buttons keep the display face of the study (Q29) at the plain text
+ * values (no shadow, no transform).
+ * The 48 px box of a short word is the tap target of the capture rule. `decodable.tsx` sets a
+ * negative inline margin for a word narrower than 48 px, so the word box adds no visible gap
+ * and the words read with a normal word space (council round 1, task 2.3e). */
+/* A word gap of 0.25em or more on top of the plain space (council round 2, task 2.3f). The
+ * space between two word boxes is a text space, so the gap adds to it and opens no gap before a
+ * stop. */
+[data-part="decodable"] section[data-page-number] > p {
+  word-spacing: 0.25em;
+}
+[data-part="decodable"] section[data-page-number] > p button {
+  min-height: 48px;
+  min-width: 48px;
+  justify-content: center;
+  padding: 0;
+  font-family: var(--sq-display);
+  font-size: 34px;
+  font-weight: 600;
+  color: var(--st-ink);
+  text-shadow: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 10px;
+}
+[data-part="decodable"] div > section[aria-label]:last-child {
+  position: relative;
+  padding: 12px 14px 18px;
+  background: var(--sq-cream);
+  border: 4px solid var(--st-brown);
+  border-radius: 22px;
+  box-shadow: 0 0 0 3px var(--st-amber), 0 8px 0 3px rgba(58, 24, 4, 0.3);
+}
+[data-part="decodable"] div > section[aria-label]:last-child::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 2px dashed rgba(146, 64, 14, 0.4);
+  border-radius: 17px;
+  pointer-events: none;
+}
+[data-part="decodable"] div > section[aria-label]:last-child h2 {
+  font-size: 21px;
+  color: var(--st-brown);
+}
+[data-part="decodable"] div > section[aria-label]:last-child button {
+  min-height: 52px;
+  padding: 2px 22px 4px;
+  font-size: 26px;
+  color: #fff;
+  text-shadow: none;
+  background: var(--st-brown);
+  border: 3px solid var(--st-amber);
+  box-shadow: 0 4px 0 rgba(58, 24, 4, 0.38);
+  border-radius: 999px;
+}
+
+/* ---- The song: a framed stage, one amber play button, a plain lyric list. ---- */
+.song-stage video {
+  border: 5px solid #fff;
+  border-radius: 22px;
+  box-shadow: 0 0 0 4px var(--st-brown), 0 0 0 7px var(--st-amber), 0 12px 0 7px rgba(58, 24, 4, 0.3);
+}
+/* The phone song box (task 6.2, finding 3): the video fills the width of the screen in the 9:16
+ * shape of the phone file, so the child sees the whole song frame. The stage leaves the page
+ * padding on both sides, so the video reaches the screen edges. The height comes from the shape
+ * of the video and stops at 82 percent of the viewport, so the Play control and the active
+ * lyric line stay reachable. No pixel height is pinned. */
+.song-stage[data-phone="true"] {
+  width: calc(100% + 2 * var(--st-page-pad));
+  margin-left: calc(-1 * var(--st-page-pad));
+  margin-right: calc(-1 * var(--st-page-pad));
+  align-items: center;
+}
+.song-stage[data-phone="true"] video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  max-height: 82dvh;
+}
+[data-part="song"] ol {
+  gap: 0;
+  padding: 6px 8px;
+  background: var(--sq-cream);
+  border: 4px solid var(--st-brown);
+  border-radius: 22px;
+  box-shadow: 0 0 0 3px var(--st-amber), 0 8px 0 3px rgba(58, 24, 4, 0.3);
+}
+[data-part="song"] ol li {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border-bottom: 2px dashed #f3d9a4;
+}
+[data-part="song"] ol li:last-child {
+  border-bottom: 0;
+}
+[data-part="song"] ol li > span {
+  gap: 4px;
+}
+[data-part="song"] ol li > span > span:first-child {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--st-ink);
+}
+[data-part="song"] ol li > span > span:last-child {
+  width: fit-content;
+  padding: 0 12px 1px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--st-ink-soft);
+  background: #fef3c7;
+  border-radius: 999px;
+}
+/* The gesture chip (council round 2, task 2.3f): 16 px or more, an opaque pale amber fill, a
+ * brown label, 4.5 to 1 or more in contrast (spec FR-4 (c), Daniel 2026-11-10: brown text on
+ * amber). The chip keeps its own fill inside the active line too. */
+[data-part="song"] ol li > span > span[data-action-chip] {
+  font-size: 16px;
+  color: var(--st-brown);
+  background-color: #fef3c7;
+}
+[data-part="song"] ol li[aria-current="true"] {
+  background: #fde68a;
+  box-shadow: inset 8px 0 0 var(--st-brown);
+  padding-left: 22px;
+}
+[data-part="song"] ol li[aria-current="true"] > span > span:last-child {
+  background: #fff6d4;
+}
+
+/* ---- A read-along word (N1, Q27): the word box itself is 48 px tall (the capture tap rule
+ * reads the element rect), and the hit area grows further through the pseudo-element that the
+ * read-along passage positions. The word keeps no layout width, so the even word gap of
+ * AC-1.9 holds; a short word such as "I" keeps a narrow tap (the width part of N1 is a
+ * recorded non-goal). ---- */
+[data-word] {
+  display: inline-block;
+  min-height: 48px;
+}
+[data-word]::before {
+  top: -12px;
+  bottom: -12px;
+}
+
+/* The touch marker of a clip word (N2, Q28): a dotted underline that needs no hover, because a
+ * phone has none. A word with no clip carries no `tabindex`, so it shows no marker. This is the
+ * only text decoration that the plain-text rule allows on the read-along text (AC-2.3, T4). */
+[data-word][tabindex] {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
+/* ---- Motion: everything that moves sits under `prefers-reduced-motion: no-preference`
+ * (AC-2.3). The active lyric line glows. Under reduced motion the
+ * read-along words and sentences report no transition property (the `motion-reduce` class of
+ * the passage), so the browser gate reads no running motion. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sq-glow {
+    from { box-shadow: inset 8px 0 0 var(--st-brown), 0 0 0 0 rgba(252, 211, 77, 0); }
+    to { box-shadow: inset 8px 0 0 var(--st-brown), 0 0 14px 3px rgba(252, 211, 77, 0.7); }
+  }
+  [data-part="song"] ol li[aria-current="true"] {
+    animation: sq-glow 1.4s ease-in-out infinite alternate;
+  }
+}
+
+/* ---- The painted files: the portrait ground on a portrait screen, the landscape ground on a
+ * landscape screen (A2). The ground shows at blur(6px), so it draws its own small files
+ * (task 3.2, PM decision 2026-11-18). The sharp hero window keeps the shipped place pictures. ---- */
+@media (orientation: portrait) {
+  main[data-place="meadow"]::before { background-image: url("look/places/ground-meadow.webp"); }
+  main[data-place="grove"]::before { background-image: url("look/places/ground-grove.webp"); }
+  main[data-place="trail"]::before { background-image: url("look/places/ground-trail.webp"); }
+  main[data-hero="path"] > header { background-image: url("look/places/path-p.webp"); }
+  main[data-hero="oak"] > header { background-image: url("look/places/oak-p.webp"); }
+  main[data-hero="meadow"] > header { background-image: url("look/places/meadow-p.webp"); }
+}
+@media (orientation: landscape) {
+  main[data-place="meadow"]::before { background-image: url("look/places/ground-meadow-land.webp"); }
+  main[data-place="grove"]::before { background-image: url("look/places/ground-grove-land.webp"); }
+  main[data-place="trail"]::before { background-image: url("look/places/ground-trail-land.webp"); }
+  main[data-hero="path"] > header { background-image: url("look/places/path-d.webp"); }
+  main[data-hero="oak"] > header { background-image: url("look/places/oak-d.webp"); }
+  main[data-hero="meadow"] > header { background-image: url("look/places/meadow-d.webp"); }
+}
+
+/* ---- Wider screens. ---- */
+@media (min-width: 640px) {
+  main[data-place] {
+    --st-page-pad: 24px;
+    padding-inline: var(--st-page-pad);
+  }
+  header[data-hero] {
+    margin-inline: -24px;
+  }
+  header[data-hero="cover"] {
+    height: 340px;
+  }
+  header[data-hero="band"] {
+    height: 120px;
+  }
+  main[data-hero="path"] > header { background-position: 50% 27%; }
+  main[data-hero="oak"] > header { background-position: 93% 47%; }
+}
+
+/* A child arriving from Tutor has already picked the activity. Keep the book, its
+ * sentence and the playback controls together on a portrait phone. */
+@media (max-width: 639px) and (orientation: portrait) {
+  main[data-tutor-activity] {
+    gap: 12px;
+  }
+  main[data-tutor-activity="decodable"] [data-page-number] > img {
+    align-self: center;
+    width: auto;
+    max-width: calc(100% - 14px);
+    max-height: min(36svh, 19rem);
+    object-fit: contain;
+  }
+  main[data-tutor-activity="song"] .song-stage[data-phone="true"] video {
+    width: min(100%, calc(54svh * 9 / 16));
+    height: auto;
+    max-height: 54svh;
+    object-fit: contain;
+  }
+}
+
+@media (min-width: 32rem) and (orientation: landscape) {
+  main[data-tutor-activity="book"] {
+    max-width: 58rem;
+  }
+}
+
+/* A tall screen also caps the page picture, so the audio button row of the reader stays above
+ * the fold at 1024 x 768 with the English button labels (AC-2.8; measured: the row bottom
+ * moves from 796.5 px to 751 px). The cap does not apply to a landscape phone, which keeps
+ * its own smaller cap from the page classes. */
+@media (min-width: 640px) and (min-height: 501px) {
+  [data-page-number] > img,
+  [data-part="decodable"] section > img {
+    max-height: 340px;
+  }
+}
+
+/* ---- A landscape phone: a slim hero, the bar at the left, the plaque at the right. The
+ * band is 64 px (Q26 allows the study value 84 px or less), because every child control of
+ * the at-home screens, and the sign-out button on the reader, must end inside the 390 px
+ * fold of 844x390 (the login-track browser gate reads them). ---- */
+@media (max-height: 500px) {
+  header[data-hero] {
+    height: 64px;
+    margin-bottom: 16px;
+    border-radius: 0 0 22px 22px;
+  }
+  [data-level-week] {
+    left: 72px;
+    translate: none;
+    top: 18px;
+  }
+  /* The plaque grows with the wrapped title: a fixed height cut a 60-character title by 20 px
+   * (UX finding F1, task 2.3h). A one-line title still measures the same 40 px. The plaque stays
+   * absolute, so it never grows the hero band. The block sets its own fitted size from
+   * --title-chars (remediation r2, F-2b and F-3b). */
+  header[data-hero] > h1 {
+    left: auto;
+    right: 22px;
+    margin: 0;
+    min-width: 0;
+    min-height: 40px;
+    height: auto;
+    bottom: -16px;
+    padding: 0 18px 2px;
+    font-size: clamp(20px, calc((100cqi - 48px) / (var(--title-chars) * 0.68)), 32px);
+  }
+  main[data-place] {
+    gap: 12px;
+  }
+  main[data-place] ul[data-week-tiles] a {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+    padding: 10px;
+    gap: 8px;
+    text-align: center;
+  }
+  main[data-place] ul[data-week-tiles] a::after {
+    display: none;
+  }
+  [data-done-badge] {
+    top: 8px;
+    right: 8px;
+    translate: none;
+  }
+  main[data-place] ul[data-week-tiles] a span {
+    font-size: 22px;
+  }
+  main[data-place] > section[aria-label] + section[aria-label] {
+    padding: 10px 12px 12px;
+  }
+  /* The reader column and its page picture. */
+  [data-part="book"] > div {
+    gap: 8px;
+  }
+  [data-part="book"] [data-page-content] > div {
+    padding: 6px 10px;
+  }
+  [data-page-number] > img,
+  [data-part="decodable"] section > img {
+    margin: 2px 4px 6px;
+    width: calc(100% - 8px);
+    max-height: 110px;
+  }
+  /* The dashed frames hold 12 px of padding (council round 3, task 2.3g). The decodable picture
+   * gives back the height, so every tricky-word chip stays inside the 390 px fold. */
+  [data-part="decodable"] section > img {
+    max-height: 84px;
+  }
+  /* The decodable: a slim sound tile, a slim sentence card, a slim tricky card. Every
+   * control keeps its 48 px tap floor; only the type and the padding shrink. */
+  [data-part="decodable"] > div > section[aria-label] {
+    padding: 14px;
+  }
+  [data-part="decodable"] > div > section[aria-label]::before,
+  [data-part="decodable"] div > section[aria-label]:last-child::before {
+    inset: 2px;
+  }
+  [data-part="decodable"] > div > section[aria-label] p:first-of-type {
+    font-size: 28px;
+  }
+  [data-part="decodable"] section[data-page-number] > p {
+    padding: 6px 10px;
+  }
+  [data-part="decodable"] section[data-page-number] > p button {
+    font-size: 26px;
+  }
+  [data-part="decodable"] div > section[aria-label]:last-child {
+    padding: 14px;
+  }
+  [data-part="decodable"] div > section[aria-label]:last-child h2 {
+    font-size: 16px;
+  }
+  [data-part="decodable"] div > section[aria-label]:last-child button {
+    min-height: 48px;
+    font-size: 20px;
+    padding-inline: 10px;
+  }
+  /* The decodable of a short screen (task 6.2, round 3): the page arrows, the sentence button,
+   * and the tricky words share one row, and every control must end inside the fold. The gap of
+   * the part shrinks, and the labels of the row keep a slimmer padding and a smaller font, so
+   * the arrows and the tricky words stay on one line. */
+  [data-part="decodable"] > div {
+    gap: 8px;
+  }
+  [data-part="decodable"] > div > div > button,
+  [data-part="decodable"] > div > div > div > button,
+  [data-part="decodable"] div > section[aria-label]:last-child button {
+    /* 48 px, not 44 px: the capture rows hold a 48 px tap floor (`tap_under_48`), and the 44 px
+     * arrows failed 2 landscape capture rows (gate repair, task 6.2 round 7). */
+    min-width: 48px;
+    padding-inline: 8px;
+    font-size: 16px;
+  }
+}
+
+/* The play mark of the song poster (task 6.2, round 3): a big amber disc with the play
+ * triangle, so a child sees the mark on the poster before the song starts. The mark sits over
+ * the video, and the house button style would make it a small brown plaque, so the rule sets
+ * the size, the fill, and the ring of the mark.
+ * Round 6, finding N2 (PM 2026-11-14): the centred mark covered the title of the poster. The
+ * mark now sits above the title band, in the picture area between the logo and the title: the
+ * bottom edge of the box rests at 38 percent of the video box from the top (`bottom: 62%`), and
+ * the box stays 60 px, so the title is readable at 390x844, 844x390, and 1440x900. The box
+ * shadows paint 4 px past the ring and 6 px more down, so the box keeps more than 10 px of air
+ * over the band top (the poster title is 43 percent from the top on the wide poster and 41
+ * percent on the phone poster). The mark keeps the horizontal centring through
+ * `translate: -50% 0`, so the house press rule cannot slide it. */
+main[data-place] button[data-play-mark] {
+  min-width: 60px;
+  min-height: 60px;
+  padding: 0;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--st-brown);
+  text-shadow: none;
+  background-color: var(--st-amber);
+  border: 4px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 0 0 4px var(--st-brown), 0 6px 0 4px rgba(58, 24, 4, 0.35);
+  left: 50%;
+  bottom: 62%;
+  translate: -50% 0;
+}
+
+/* The press of the mark (task 6.2, round 4, finding B1): the house :active rule sets
+ * `translate: 0 3px`, and that would replace the own translate of the mark, so a mouse press
+ * moves the mark off the pointer and the release lands on the video. The pressed state keeps
+ * the translate of the mark, so the centre does not move, and the press shows in the drop
+ * shadow instead. Round 6: the translate is now `-50% 0`, in step with the place above the
+ * title band. */
+main[data-place] button[data-play-mark]:active:not(:disabled) {
+  translate: -50% 0;
+  box-shadow: 0 0 0 4px var(--st-brown), 0 3px 0 4px rgba(58, 24, 4, 0.35);
+}
+
+/* ---- A landscape screen below 500 px of height: the song video fills the height of the
+ * viewport (task 6.2, finding 3), so the child sees the whole song frame. The play control
+ * sits beside the video, so every child control still ends inside the fold (findings F280 and
+ * F360). The video keeps its 16:9 shape, and the lyric list moves under the row. The
+ * orientation clause is load bearing: a short portrait viewport keeps the portrait phone box
+ * (finding F330). ---- */
+@media (max-height: 500px) and (orientation: landscape) {
+  .song-part {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    column-gap: 16px;
+  }
+  .song-part > .song-stage {
+    grid-area: 1 / 1;
+  }
+  /* The Play button (N1 of the browser check of 2026-11-13): the label of the button stays on
+   * one line, and the button takes the width of that line, so the label never passes the border
+   * of the button. The label of the Thai button is the longest one, and the smaller font keeps
+   * the button beside the video inside the fold. */
+  [data-part="song"] > div > button {
+    grid-area: 1 / 2;
+    width: max-content;
+    white-space: nowrap;
+    padding-inline: 10px;
+    font-size: 20px;
+  }
+  .song-part > ol {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .song-stage video {
+    width: calc(100dvh * 16 / 9);
+    height: 100dvh;
+    max-height: none;
+    max-width: none;
+  }
+}

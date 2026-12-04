@@ -70,6 +70,13 @@ describe("buildEnrollmentHref", () => {
     );
   });
 
+  it("opens Storytime activities for active learners and checkout for pending learners", () => {
+    const bookCode = "Storytime Level 2 Unit 1";
+    expect(buildEnrollmentHref(enrollment({ bookCode }))).toBe("/classes/class-1?bookCode=Storytime+Level+2+Unit+1#storytime-activities");
+    expect(buildEnrollmentHref(enrollment({ bookCode, cycleId: "y1" }))).toBe("/classes/class-1?cycleId=y1#storytime-activities");
+    expect(buildEnrollmentHref(enrollment({ bookCode, status: "pending", cycleId: "y1" }))).toBe("/payment?classId=class-1&cycleId=y1");
+  });
+
   it("sends an active class to its lesson lobby", () => {
     expect(buildEnrollmentHref(enrollment())).toBe("/lesson/class-1");
   });

@@ -2,6 +2,15 @@ const DEVELOPMENT_JWT_SECRET = "secret-for-dev-only-change-me";
 
 type SecurityEnvironment = Record<string, string | undefined>;
 
+/** Apply after signature verification to distinguish the two HTTP sign-in issuers from lesson credentials. */
+export function isTutorWebSession(claims: unknown): claims is { userId: string; exp?: number } {
+  if (!claims || typeof claims !== "object" || !("userId" in claims) ||
+      typeof claims.userId !== "string" || !claims.userId || "tokenType" in claims) return false;
+  if (!("aud" in claims)) return !("iss" in claims);
+  return claims.aud === "tutor-advantage-admin" && "iss" in claims && claims.iss === "admin-console" &&
+    "role" in claims && (claims.role === "ADMIN" || claims.role === "FINANCE_CHECKER");
+}
+
 export function getJwtSecret(
   env: SecurityEnvironment = process.env,
 ): string {

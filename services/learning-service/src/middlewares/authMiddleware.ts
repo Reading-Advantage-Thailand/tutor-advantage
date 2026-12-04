@@ -1,14 +1,35 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { prisma } from "@tutor-advantage/database";
-import { getJwtSecret } from "@tutor-advantage/shared-config";
+import { createHash } from "node:crypto";
+import { getJwtSecret, isTutorWebSession, sessionTokenFromHeaders } from "@tutor-advantage/shared-config";
 
 export interface AuthenticatedRequest extends Request {
   id: string;
+  tutorSession?: { digest: string; expiresAt: Date };
   user?: {
     userId: string;
     role: string;
   };
+}
+
+/** Reads credentials issued for the Tutor web apps. The lesson socket has its own audience. */
+export function readTutorSession(req: Request) {
+  const token = sessionTokenFromHeaders(req.headers);
+  if (!token) return null;
+  try {
+    const claims = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] });
+    if (!isTutorWebSession(claims)) return null;
+    return {
+      userId: claims.userId,
+      session: !("aud" in claims) && typeof claims.exp === "number" ? {
+        digest: createHash("sha256").update(token).digest("hex"),
+        expiresAt: new Date(claims.exp * 1000),
+      } : undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function authMiddleware(
@@ -16,43 +37,8 @@ export async function authMiddleware(
   res: Response,
   next: NextFunction,
 ) {
-  const authHeader = req.headers.authorization;
-  let token: string | undefined;
-  if (authHeader !== undefined) {
-    if (!authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Missing or invalid Authorization header",
-          requestId: req.id,
-        },
-      });
-    }
-    token = authHeader.slice("Bearer ".length).trim();
-  } else {
-    const cookies = req.headers.cookie?.split(";").map((part) => part.trim()) || [];
-    const sessionCookie = cookies.find((part) =>
-      part.startsWith("student-session=") || part.startsWith("tutor_session="),
-    );
-    token = sessionCookie?.slice(sessionCookie.indexOf("=") + 1);
-  }
-
-  if (!token) {
-    return res.status(401).json({
-      error: {
-        code: "UNAUTHORIZED",
-        message: "Missing or invalid Authorization header",
-        requestId: req.id,
-      },
-    });
-  }
-
-  let decoded: { userId: string };
-  try {
-    const verified = jwt.verify(token, getJwtSecret()) as { userId?: unknown };
-    if (typeof verified.userId !== "string" || !verified.userId) throw new Error("INVALID_SUBJECT");
-    decoded = { userId: verified.userId };
-  } catch {
+  const decoded = readTutorSession(req);
+  if (!decoded) {
     return res.status(401).json({
       error: {
         code: "UNAUTHORIZED",
@@ -101,6 +87,7 @@ export async function authMiddleware(
   // JWT role claims are stale after an admin changes a user's role. Always use
   // the current database role for authorization decisions.
   req.user = { userId: currentUser.userId, role: currentUser.role };
+  req.tutorSession = decoded.session;
   return next();
 }
 

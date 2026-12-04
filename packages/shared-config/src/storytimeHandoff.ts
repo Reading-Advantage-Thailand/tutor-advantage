@@ -1,5 +1,16 @@
 /** Server-only form handoff. Only the short-lived code crosses into the Storytime origin. */
 import { randomBytes } from "node:crypto";
+import { isSameOriginPost, trustedStorytimeUrl } from "./storytimeOrigins";
+import { storytimeMarker } from "./storytimeSignout";
+
+import { readBoundedText } from "./boundedBody";
+
+// Launch has only a book-cycle UUID and short activity selections.
+async function readLaunchForm(request: Request) {
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") return 415;
+  const body = await readBoundedText(request, 1024);
+  return typeof body === "string" ? new URLSearchParams(body) : body;
+}
 
 const messages = {
   th: {
@@ -21,15 +32,11 @@ export async function storytimeHandoff(
 ) {
   const headers = { "Cache-Control": "no-store", "Referrer-Policy": "strict-origin", "X-Content-Type-Options": "nosniff" };
 
-  const origin = request.headers.get("origin");
-  // A same-origin HTML form POST always carries Origin. The public host may be
-  // different from the service URL behind the Cloud Run custom domain.
-  const host = request.headers.get("host");
-  if (!origin || !host || !["https://" + host, "http://" + host].includes(origin)) {
+  if (!isSameOriginPost(request)) {
     return new Response("กรุณาเปิดกิจกรรมจากหน้าคลาส Tutor", { status: 403, headers });
   }
-  const fields = await request.formData().catch(() => null);
-  const locale = fields?.get("locale") === "en" ? "en" : "th";
+  const fields = await readLaunchForm(request);
+  const locale = typeof fields !== "number" && fields.get("locale") === "en" ? "en" : "th";
   const copy = messages[locale];
   const nonce = randomBytes(16).toString("base64");
   function fail(status: number) {
@@ -51,15 +58,10 @@ export async function storytimeHandoff(
     });
   }
   if (!token) return fail(401);
-  if (!fields) return fail(400);
-  let appUrl: URL;
-  try { appUrl = new URL(process.env.STORYTIME_APP_ORIGIN ?? ""); }
-  catch { return fail(503); }
-  const local = process.env.NODE_ENV !== "production" && ["localhost", "127.0.0.1"].includes(appUrl.hostname);
-  if (appUrl.protocol !== "https:" && !(local && appUrl.protocol === "http:")) return fail(503);
-  if (appUrl.username || appUrl.password || appUrl.pathname !== "/" || appUrl.search || appUrl.hash) {
-    return fail(503);
-  }
+  if (typeof fields === "number") return fail(fields);
+  const appUrl = trustedStorytimeUrl(process.env.STORYTIME_APP_ORIGIN ?? "", true);
+  const service = trustedStorytimeUrl(learningUrl, false);
+  if (!appUrl || !service) return fail(503);
 
   const cycle = String(fields.get("cycleId") ?? "");
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(cycle)) return fail(400);
@@ -70,7 +72,7 @@ export async function storytimeHandoff(
   const target = { week: Number(fields.get("week")), locale, ...(day && { day: Number(day) }), ...(part && { part }) };
   let response: Response;
   try {
-    response = await fetch(learningUrl + "/v1/book-cycles/" + cycle + "/storytime/launch", {
+    response = await fetch(service.href.replace(/\/$/, "") + "/v1/book-cycles/" + cycle + "/storytime/launch", {
       method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(target),
     });
@@ -81,6 +83,7 @@ export async function storytimeHandoff(
   const action = appUrl.origin + "/api/tutor/launch" + (locale === "en" ? "?locale=en" : "");
   return new Response(`<!doctype html><html lang="${locale}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${copy.open}</title><form action="${action}" method="post"><input type="hidden" name="code" value="${code}"><button>${copy.open}</button></form><script nonce="${nonce}">document.forms[0].submit()</script></html>`, {
     headers: { ...headers, "Content-Type": "text/html; charset=utf-8",
+      "Set-Cookie": `${storytimeMarker(role)}=1; Path=/api; Max-Age=14460; HttpOnly; SameSite=Lax${request.headers.get("origin")?.startsWith("https://") ? "; Secure" : ""}`,
       "Content-Security-Policy": `default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action ${appUrl.origin}; script-src 'nonce-${nonce}'` },
   });
 }

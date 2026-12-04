@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
 import { BookOpen, ChevronRight, Search } from "lucide-react";
 import { Chip, IconTile, SectionHeader } from "@/components/mobile";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,7 +32,9 @@ function ClassCard({ enrollment }: { enrollment: Enrollment }) {
         <span className="t-row block line-clamp-2 text-balance text-fg">{noOrphan(enrollment.name)}</span>
         <span className="t-body-s block truncate text-fg-muted">{meta}</span>
       </span>
-      <span className="shrink-0 text-sm leading-[1.4] font-semibold text-brand-fg tabular-nums">{progress}%</span>
+      {!isStorytimeBook(enrollment.bookCode) && (
+        <span className="shrink-0 text-sm leading-[1.4] font-semibold text-brand-fg tabular-nums">{progress}%</span>
+      )}
       <ChevronRight aria-hidden="true" className="-ml-1 size-5 shrink-0 text-fg-subtle" />
     </Link>
   );

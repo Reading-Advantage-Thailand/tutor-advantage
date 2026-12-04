@@ -30,7 +30,7 @@ const LIFF_BOOTSTRAP_PARAMS = [
 
 function withSecurityHeaders(response: NextResponse, request?: NextRequest) {
   // Temporary: skip CSP when ?debug_csp=off to diagnose LIFF init failures
-  if (request?.nextUrl.searchParams.get("debug_csp") === "off") {
+  if (process.env.NODE_ENV === "development" && request?.nextUrl.searchParams.get("debug_csp") === "off") {
     response.headers.set("X-Content-Type-Options", "nosniff");
     response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     return response;

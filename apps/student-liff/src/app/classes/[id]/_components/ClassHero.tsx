@@ -1,4 +1,5 @@
 import { CheckCircle2, GraduationCap, Users } from "lucide-react";
+import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
 import { Chip, UserAvatar } from "@/components/mobile";
 import { formatLevelLabel, type CefrTone } from "@/lib/cefr";
 import { getSeatInfo } from "@/lib/classAccess";
@@ -12,7 +13,17 @@ import type { ClassDetail } from "./types";
  * and level chips, the class name, the tutor line and the book. It continues
  * the tinted app bar above it; the first card below overlaps its bottom.
  */
-export function ClassHero({ cls, tone }: { cls: ClassDetail; tone: CefrTone }) {
+export function ClassHero({ cls, tone, compact = false }: { cls: ClassDetail; tone: CefrTone; compact?: boolean }) {
+  if (compact) {
+    return (
+      <ToneHero tone={tone} aria-labelledby="class-hero-title" className="pb-11">
+        <h2 id="class-hero-title" className="t-title-l text-balance break-words">
+          {noOrphan(cls.name)}
+        </h2>
+        {cls.tutor.name ? <p className="mt-1 text-sm leading-relaxed text-fg-muted">สอนโดย {cls.tutor.name}</p> : null}
+      </ToneHero>
+    );
+  }
   const { seatsLeft, urgent } = getSeatInfo(cls.students, cls.maxStudents);
   const hours =
     cls.totalHours && cls.totalHours > 0
@@ -28,7 +39,7 @@ export function ClassHero({ cls, tone }: { cls: ClassDetail; tone: CefrTone }) {
           </Chip>
         ) : null}
         <Chip tone="paper" size="md" icon={GraduationCap}>
-          {formatLevelLabel(cls.cefr, cls.level, t("classes.levelShort"))}
+          {isStorytimeBook(cls.bookCode) ? `ระดับ ${cls.level}` : formatLevelLabel(cls.cefr, cls.level, t("classes.levelShort"))}
         </Chip>
         {cls.isEnrolled ? null : (
           <Chip tone={urgent ? "warning" : "paper"} size="md" icon={Users}>

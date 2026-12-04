@@ -52,6 +52,18 @@ describe("pickDefaultCycleId", () => {
 });
 
 describe("resolveSelectedCycleId", () => {
+  it("opens the featured paid book in a mixed class and preserves later manual choices", () => {
+    const bookCode = "Storytime Level 2 Unit 1";
+    const cls = { bookCycles: [
+      { ...cycle("pending", 1, false), bookCode },
+      { ...cycle("story", 2, true), bookCode },
+      { ...cycle("reading", 3, true), bookCode: "Reading A1" },
+    ] };
+    expect(resolveSelectedCycleId(cls, null, bookCode)).toBe("story");
+    expect(resolveSelectedCycleId(cls, "reading", bookCode)).toBe("reading");
+    expect(resolveSelectedCycleId(cls, null, "missing")).toBe("reading");
+  });
+
   it("keeps a valid user pick and ignores a stale one", () => {
     expect(resolveSelectedCycleId(base, "c1")).toBe("c1");
     expect(resolveSelectedCycleId(base, "gone")).toBe("c2");
@@ -83,6 +95,15 @@ describe("deriveClassAccess", () => {
   it("lets an enrolled student read when the class has no cycles", () => {
     const access = deriveClassAccess({ ...base, isEnrolled: true, bookCycles: undefined, activeBookCycleId: null }, "");
     expect(access).toMatchObject({ canReadSelectedCycle: true, selectedCycleLocked: false, needsUpgrade: false, footerPrice: 1990 });
+  });
+
+  it("keeps paid access while a closed sale hides the unpaid upgrade", () => {
+    const cls = { ...base, isEnrolled: true, saleAvailable: false, bookCycles: [
+      { ...cycle("c1", 1, true), saleAvailable: false },
+      { ...cycle("c2", 2, false), saleAvailable: false },
+    ] };
+    expect(deriveClassAccess(cls, "c1")).toMatchObject({ needsUpgrade: false, canReadSelectedCycle: true });
+    expect(deriveClassAccess(cls, "c2")).toMatchObject({ needsUpgrade: false, canReadSelectedCycle: false });
   });
 
   it("allows reviews only for enrolled students of closed classes", () => {

@@ -7,6 +7,10 @@ export interface PublicCourse {
   program: string;
   cefr: string;
   articleCount: number;
+  storytimeUnit?: {
+    level: number; unit: number; firstWeek: number; lastWeek: number;
+    dailyPlans: number; minutesPerPlan: number;
+  };
   lessonTitles: string[];
   tutor: string | null;
   packagePriceSatang: number;

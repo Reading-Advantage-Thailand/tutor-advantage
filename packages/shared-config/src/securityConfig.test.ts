@@ -5,8 +5,22 @@ import {
   getAllowedOrigins,
   getJwtSecret,
   isOriginAllowed,
+  isTutorWebSession,
   trustProxySetting,
 } from "./securityConfig";
+
+describe("Tutor HTTP session purposes", () => {
+  it("supports the student, tutor and admin-console sign-in formats", () => {
+    expect(isTutorWebSession({ userId: "u", role: "STUDENT" })).toBe(true);
+    for (const role of ["ADMIN", "FINANCE_CHECKER"]) {
+      const admin = { userId: "u", role, iss: "admin-console", aud: "tutor-advantage-admin" };
+      expect(isTutorWebSession(admin)).toBe(true);
+      expect(isTutorWebSession({ ...admin, iss: "other-service" })).toBe(false);
+    }
+    expect(isTutorWebSession({ userId: "u", tokenType: "lesson-socket" })).toBe(false);
+    expect(isTutorWebSession({ userId: "u", aud: "lesson-socket" })).toBe(false);
+  });
+});
 
 describe("trust proxy setting", () => {
   it("trusts Cloud Run's single front-end hop unless told otherwise", () => {

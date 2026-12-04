@@ -1,9 +1,9 @@
 import type { Response, NextFunction, RequestHandler } from "express";
 import { isValidInternalKey } from "@tutor-advantage/shared-config";
-import { authMiddleware, type AuthenticatedRequest } from "../middlewares/authMiddleware";
+import { authMiddleware, readTutorSession, type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import {
   completeStorytimePart, createStorytimeLaunch, dayNumber, launchTarget, markStorytimeTaught,
-  redeemStorytimeLaunch, storytimeAccess, StorytimeError, storytimeOverview, weekNumber,
+  redeemStorytimeLaunch, revokeStorytimeSession, storytimeAccess, StorytimeError, storytimeOverview, weekNumber,
 } from "../services/storytime";
 
 function fail(req: AuthenticatedRequest, res: Response, status: number, code: string, message: string) {
@@ -50,7 +50,22 @@ export const getStorytimeWeek = action(req =>
 export const putStorytimeDay = action(req =>
   markStorytimeTaught(req.user!.userId, req.params.cycleId, weekNumber(Number(req.params.week)), dayNumber(Number(req.params.day))));
 export const postStorytimeLaunch = action(req =>
-  createStorytimeLaunch(req.user!.userId, req.params.cycleId, launchTarget(req.body ?? {})));
+  createStorytimeLaunch(req.user!.userId, req.params.cycleId, launchTarget(req.body ?? {}), req.tutorSession));
+export const postStorytimeLogout: RequestHandler = async (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  // Each frontend forwards its current session explicitly after a same-origin signout.
+  const source = req.get("Authorization")?.startsWith("Bearer ") && readTutorSession(req)?.session;
+  if (!source) {
+    fail(req as AuthenticatedRequest, res, 401, "UNAUTHORIZED", "A valid Tutor session is required.");
+    return;
+  }
+  try {
+    await revokeStorytimeSession(source);
+    res.sendStatus(204);
+  } catch (error) {
+    next(error);
+  }
+};
 export const postStorytimeRedeem = action(req => redeemStorytimeLaunch(req.body.code));
 export const postStorytimeAccess = action(req => storytimeAccess(req.body.grant));
 export const postStorytimeComplete = action(req => completeStorytimePart(req.body.grant, req.body.week, req.body.part));

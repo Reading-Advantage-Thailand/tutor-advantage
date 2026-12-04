@@ -5,10 +5,12 @@ import liff from "@line/liff";
 import type { Liff } from "@line/liff";
 import { usePathname, useRouter } from "next/navigation";
 import { buildLoginForCurrentPage } from "../../app/(auth)/login/_components/loginRedirect";
+import { submitTutorLogout } from "@tutor-advantage/shared-config/dist/tutorLogoutForm";
 import { isPublicInformationPath } from "../../lib/publicCourses";
 // Relative (like AssessmentPanel) so vitest, whose "@" alias points at another app, can load this file.
 import { clearResourceCache } from "../../lib/cachedResource";
 import { markSessionReady, resetSessionProbe } from "../../lib/cookieUtils";
+import { clientDiagnostic } from "../../lib/clientDiagnostic";
 
 /**
  * Coarse category of a start-up failure, so screens can show friendly Thai
@@ -75,8 +77,11 @@ function getIdTokenExpiresAt(idToken: string): number | null {
   }
 }
 
-function clearStudentSessionCookie() {
-  fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+async function clearStudentSessionCookie() {
+  try {
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    return response.ok && !(await response.json()).storytimeSignoutUnconfirmed;
+  } catch { return false; }
 }
 
 // ── Telemetry ──────────────────────────────────────────────────────────────
@@ -91,9 +96,10 @@ const BREADCRUMB_STAGES = new Set([
   "auth_exchange_success",
 ]);
 
-/** NEXT_PUBLIC_LIFF_DEBUG=1, or a debug session URL (?li.origin=… / ?li.debug). */
+/** Operators can enable diagnostic events. Only development builds accept a debug query. */
 function isLiffDebugEnabled(): boolean {
   if (process.env.NEXT_PUBLIC_LIFF_DEBUG === "1") return true;
+  if (process.env.NODE_ENV !== "development") return false;
   try {
     const params = new URLSearchParams(window.location.search);
     return params.has("li.origin") || params.has("li.debug");
@@ -156,6 +162,7 @@ function classifyInitError(err: unknown, message: string): LiffErrorCode {
 
 type ExchangeOutcome =
   | { kind: "ok"; profile?: LiffProfile; resumed: boolean }
+  | { kind: "closeReader" }
   | { kind: "relogin" }
   | { kind: "consentRequired" }
   | { kind: "error"; message: string; code: LiffErrorCode };
@@ -179,7 +186,8 @@ async function exchangeIdToken(idToken: string, report: Reporter): Promise<Excha
       const message =
         (errorPayload as { error?: string }).error ||
         "Backend login failed";
-      report("auth_exchange_failed", message, { status: authRes.status, errorPayload });
+      report("auth_exchange_failed", message, { status: authRes.status });
+      if ((errorPayload as { code?: string }).code === "STORYTIME_SIGNOUT_REQUIRED") return { kind: "closeReader" };
       if ((errorPayload as { code?: string }).code === "LINE_ID_TOKEN_EXPIRED") {
         return { kind: "relogin" };
       }
@@ -234,19 +242,13 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
       const isBreadcrumb = BREADCRUMB_STAGES.has(stage);
       if (isBreadcrumb && !debugTelemetry) return;
       const msg = err instanceof Error ? err.message : String(err);
-      const stack = err instanceof Error ? err.stack?.slice(0, 500) : undefined;
-      sendTelemetry({
+      sendTelemetry(clientDiagnostic({
         stage,
-        level: isBreadcrumb ? "info" : "error",
-        message: msg,
-        stack,
-        url: window.location.href,
-        origin: window.location.origin,
-        userAgent: navigator.userAgent,
+        kind: isBreadcrumb ? undefined : classifyInitError(err, msg),
+        url: window.location.pathname,
         isInLine: navigator.userAgent.toLowerCase().includes(" line/"),
-        timestamp: new Date().toISOString(),
         ...extra,
-      });
+      }));
     };
 
     const fail = (message: string, code: LiffErrorCode) => {
@@ -254,10 +256,11 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
       setErrorCode(code);
     };
 
-    const relogin = () => {
-      clearStudentSessionCookie();
+    const relogin = async () => {
+      const cleared = await clearStudentSessionCookie();
       liff.logout();
-      liff.login({ redirectUri: window.location.href });
+      if (cleared) liff.login({ redirectUri: window.location.href });
+      else submitTutorLogout(true);
     };
 
     const init = async () => {
@@ -282,16 +285,13 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
           liff.use(new LiffMockPlugin());
         }
 
-        // LIFF Inspector — only load when ?li.origin= is present in the URL (debug sessions only)
-        // To activate: add ?li.origin=wss%3A%2F%2FNGROK_HOST to LIFF Endpoint URL in LINE Developers Console
-        // e.g. https://student-liff-1090865515742.asia-southeast1.run.app?li.origin=wss%3A%2F%2Fresource-pushpin-tabby.ngrok-free.dev
-        const liOrigin = new URLSearchParams(window.location.search).get("li.origin");
-        if (liOrigin) {
+        // Keep the remote inspector out of the production client bundle.
+        if (process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("li.origin")) {
           const { LIFFInspectorPlugin } = await import("@line/liff-inspector");
           liff.use(new LIFFInspectorPlugin());
         }
 
-        reportError("liff_init_start", "starting", { liffId, useMock });
+        reportError("liff_init_start", "starting", { useMock });
 
         // LIFF SDK fetches liffsdk.line-scdn.net/xlt/* for extensions and i18n
         // during init. This fails in LINE WebView on some devices. Proxy these
@@ -358,7 +358,7 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
           if (idToken) {
             const expiresAt = getIdTokenExpiresAt(idToken);
             if (expiresAt && Date.now() + ID_TOKEN_REFRESH_BUFFER_MS >= expiresAt) {
-              relogin();
+              await relogin();
               return;
             }
           }
@@ -392,8 +392,14 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
             if (!idToken) {
               reportError("no_id_token", "LINE did not return an ID token");
               fail("LINE did not return an ID token", "auth");
+            } else if (exchange?.kind === "closeReader") {
+              clearResourceCache(undefined, { revalidate: false });
+              resetSessionProbe();
+              setProfile(null);
+              submitTutorLogout();
+              return;
             } else if (exchange?.kind === "relogin") {
-              relogin();
+              await relogin();
               return;
             } else if (exchange?.kind === "consentRequired") {
               setProfile(null);
@@ -456,9 +462,7 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
     if (liff?.isLoggedIn()) {
       liff.logout();
     }
-    // keepalive: the request must survive the navigation below.
-    fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(console.error);
-    window.location.href = "/login";
+    submitTutorLogout();
   }, []);
 
   const retry = useCallback(() => {

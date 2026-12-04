@@ -21,6 +21,16 @@ function createResponse() {
 }
 
 describe("identity authMiddleware", () => {
+  it("reserves lesson-socket credentials for the lesson service", async () => {
+    const token = jwt.sign({ userId: "user-1", tokenType: "lesson-socket" }, getJwtSecret(), { audience: "lesson-socket", expiresIn: "5m" });
+    const req = { headers: { authorization: `Bearer ${token}` } } as AuthenticatedRequest;
+    const res = createResponse();
+    const next = vi.fn();
+    await authMiddleware(req, res as never, next);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.user.findUnique.mockImplementation(async ({ where }: { where: { userId: string } }) => ({

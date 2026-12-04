@@ -19,6 +19,16 @@ export default defineConfig({
     },
   },
   test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "tutor",
+          exclude: ["**/dist/**", "**/.next/**", "**/node_modules/**", "apps/storytime/**"],
+        },
+      },
+      "./apps/storytime/vitest.config.ts",
+    ],
     globals: true,
     environment: "node",
     include: [

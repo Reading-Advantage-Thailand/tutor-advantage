@@ -1,4 +1,5 @@
 import liff from "@line/liff";
+import { clientDiagnostic } from "./clientDiagnostic";
 
 const LEARNING_API_BASE = '/api/learning';
 const IDENTITY_API_BASE = '/api/identity';
@@ -74,22 +75,15 @@ export async function fetchWithAuth(endpoint: string, options: RequestInit = {},
     }
 
     if (!isServer) {
-      console.error(`[studentApi] Fetch failed for ${url}:`, err);
+      const report = clientDiagnostic({ stage: "fetchWithAuth", url: window.location.pathname, kind: "network",
+        service: apiBase === IDENTITY_API_BASE ? "identity" : apiBase === FINANCE_API_BASE ? "finance" : "learning",
+        isInLine: navigator.userAgent.toLowerCase().includes(" line/") });
+      console.error("[studentApi] Fetch failed", report);
       try {
         fetch("/api/debug/client-error", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            stage: "fetchWithAuth",
-            url,
-            message: err instanceof Error ? err.message : String(err),
-            stack: err instanceof Error ? err.stack?.slice(0, 500) : undefined,
-            origin: window.location.origin,
-            userAgent: navigator.userAgent,
-            isInLine: navigator.userAgent.toLowerCase().includes(" line/"),
-            authTransport: "same-origin-http-only-cookie",
-            timestamp: new Date().toISOString(),
-          }),
+          body: JSON.stringify(report),
         })?.catch(() => {});
       } catch { /* debug report is best-effort */ }
     }

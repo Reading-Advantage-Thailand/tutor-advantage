@@ -1075,9 +1075,22 @@ model FraudFlag {
   @@schema("finance_mlm")
 }
 
+model StorytimeSession {
+  digest    String          @id
+  expiresAt DateTime        @map("expires_at") @db.Timestamptz
+  revoked   Boolean         @default(false)
+  grants    StorytimeGrant[]
+
+  @@index([expiresAt])
+  @@map("storytime_sessions")
+  @@schema("learning")
+}
+
 model StorytimeGrant {
   codeDigest    String    @id @map("code_digest")
   grantDigest   String?   @unique @map("grant_digest")
+  sessionDigest String?   @map("session_digest")
+  session       StorytimeSession? @relation(fields: [sessionDigest], references: [digest], onDelete: Cascade)
   userId        String    @map("user_id") @db.Uuid
   cycleId       String    @map("cycle_id") @db.Uuid
   role          String
@@ -1091,6 +1104,7 @@ model StorytimeGrant {
   cycle         ClassBookCycle @relation(fields: [cycleId], references: [classBookCycleId], onDelete: Cascade)
 
   @@index([expiresAt])
+  @@index([sessionDigest])
   @@map("storytime_grants")
   @@schema("learning")
 }
