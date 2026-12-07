@@ -7,8 +7,8 @@ export function RoundReviewList({ review }: { review?: RoundReview }) {
     <div data-testid="round-review" className="mt-3 rounded-lg bg-surface px-3.5 py-3 text-left">
       <p className="text-[13px] leading-[1.5] font-semibold text-fg">ทบทวนคำเหล่านี้</p>
       <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto">
-        {review.missed.map((word) => (
-          <li key={word.term} className="text-sm leading-[1.6] text-fg">
+        {review.missed.slice(0, 3).map((word, index) => (
+          <li key={`${word.term}-${index}`} className="text-sm leading-[1.6] text-fg">
             <span lang="en" className="font-semibold">{word.term}</span> = {word.meaning}
           </li>
         ))}

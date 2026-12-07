@@ -71,6 +71,16 @@ describe("a round already running", () => {
     expect(resumedRoundMs(60_000, 500_000)).toBe(MIN_RESUMED_ROUND_MS);
   });
 
+  it("keeps the shared competition deadline for a late arrival", () => {
+    setLiveRoundStartedAt(0);
+    const now = 59_000;
+    const clock = createRoundClock({ durationMs: 60_000, deadlineAt: 60_000, now: () => now });
+    clock.start();
+    expect(clock.remainingMs()).toBe(1_000);
+    expect(clock.tick(60_000).isOver).toBe(true);
+    clock.stop();
+  });
+
   it("never gives more than a full round", () => {
     expect(resumedRoundMs(60_000, -5_000)).toBe(60_000);
     expect(resumedRoundMs(5_000, 1_000)).toBe(5_000);

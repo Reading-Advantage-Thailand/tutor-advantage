@@ -8,20 +8,33 @@
 // re-run this script after changing one. Sizes are about what a phone at DPR 3
 // or a 1080p tutor screen actually draws, so going lower starts to look soft.
 //
+// For the Lesson Arcade art refresh, place replacement sources under
+// apps/student-liff/public/games/v2 using their game-relative PNG paths:
+//
+//   node scripts/build-game-webp.mjs --versioned
+//
+// This writes versioned WebPs and matching URL manifests to both apps.
+// Assets without a replacement keep their legacy URLs, including covers.
+//
 // Before resizing a sheet, check how its game scales it. Frame sizes come from
 // the loaded image, but Dragon Flight clamps its player, boss and army scale
 // against the frame width, so those three keep their source width.
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APPS = ["apps/student-liff", "apps/tutor-pwa"];
+const ART_VERSION = "v2";
+const SOURCE_ROOT = path.join(ROOT, APPS[0], "public/games");
+const VERSIONED_ONLY = process.argv.includes("--versioned");
 
 const SPRITE = { quality: 80, alphaQuality: 90 };
 const BACKDROP = { quality: 72, alphaQuality: 85 };
+const POTION_CUSTOMERS = { width: 810, quality: 74, alphaQuality: 82 };
+const POTION_MARKET_CUSTOMERS = { width: 720, quality: 72, alphaQuality: 75 };
 
 // path under public/games -> { width (max, omitted keeps the source width), ...encoding }
 const MANIFEST = {
@@ -77,25 +90,95 @@ const MANIFEST = {
   "sentence/potion-rush/potion.png": SPRITE,
 };
 
-// Covers of the game lists and vote boards. Drawn at most about 450 px wide, or
-// faint behind a screen.
-const COVER = { width: 800, quality: 72 };
-for (const name of readdirSync(path.join(ROOT, APPS[0], "public/games/cover"))) {
-  if (name.endsWith(".png")) MANIFEST[`cover/${name}`] = COVER;
+// These assets are built only by the versioned pipeline. Some replace
+// original PNG URLs and others are new scene art with no legacy source.
+const OPTIONAL_VERSIONED = {
+  "vocabulary/dragon-flight/player-3x3-sheet-facing-camera.png": { ...SPRITE, legacyExtension: ".png" },
+  "vocabulary/dragon-flight/projectile-fireball.png": { ...SPRITE, legacyExtension: ".png" },
+  "vocabulary/dragon-flight/projectile-boss.png": { ...SPRITE, legacyExtension: ".png" },
+  "sentence/potion-rush/shop-interior-portrait.png": { ...BACKDROP, width: 620, quality: 69 },
+  "sentence/potion-rush/shop-interior-wide.png": { ...BACKDROP, width: 1080, quality: 69 },
+  "sentence/potion-rush/brewing-station.png": { width: 300, quality: 74, alphaQuality: 85 },
+  "sentence/potion-rush/discard-hopper.png": { width: 210, quality: 74, alphaQuality: 85 },
+  "sentence/potion-rush/market-customers-a.png": POTION_MARKET_CUSTOMERS,
+  "sentence/potion-rush/market-customers-b.png": POTION_MARKET_CUSTOMERS,
+};
+
+// Customer sprites use three columns and draw at 200 scene pixels per frame.
+// An 810px atlas leaves 270px per column and keeps both new sheets in budget.
+const VERSIONED_PRESETS = {
+  "sentence/potion-rush/character-sheet-adjusted.png": POTION_CUSTOMERS,
+  "sentence/potion-rush/character-sheet-2-adjusted.png": POTION_CUSTOMERS,
+};
+
+const DRAGON_CANVAS_SIZES = {
+  "vocabulary/dragon-flight/player-3x3-sheet-facing-down.png": [493, 506],
+  "vocabulary/dragon-flight/boss-3x3-sheet-facing-up.png": [495, 504],
+  "vocabulary/dragon-flight/dragon-army-3x3-sheet-facing-up.png": [509, 490],
+};
+
+if (!VERSIONED_ONLY) {
+  // Covers of the game lists and vote boards. Drawn at most about 450 px wide,
+  // or faint behind a screen.
+  const cover = { width: 800, quality: 72 };
+  for (const name of readdirSync(path.join(SOURCE_ROOT, "cover"))) {
+    if (name.endsWith(".png")) MANIFEST[`cover/${name}`] = cover;
+  }
 }
 
+const entries = VERSIONED_ONLY
+  ? { ...MANIFEST, ...VERSIONED_PRESETS, ...OPTIONAL_VERSIONED }
+  : MANIFEST;
+const sourceDir = VERSIONED_ONLY ? path.join(SOURCE_ROOT, ART_VERSION) : SOURCE_ROOT;
+if (VERSIONED_ONLY && existsSync(sourceDir)) {
+  for (const name of readdirSync(sourceDir, { recursive: true })) {
+    const file = name.split(path.sep).join("/");
+    if (file.endsWith(".png") && !Object.hasOwn(entries, file)) {
+      throw new Error(`No Lesson Arcade encoding preset for ${file}`);
+    }
+  }
+}
+
+const urlManifest = {};
 let before = 0;
 let after = 0;
-for (const [file, { width, ...encoding }] of Object.entries(MANIFEST)) {
-  const source = path.join(ROOT, APPS[0], "public/games", file);
-  if (!existsSync(source)) throw new Error(`Missing source image: ${source}`);
+let count = 0;
+for (const [file, { width, legacyExtension = ".webp", ...encoding }] of Object.entries(entries)) {
+  const source = path.join(sourceDir, file);
+  if (!existsSync(source)) {
+    if (VERSIONED_ONLY) continue;
+    throw new Error(`Missing source image: ${source}`);
+  }
+
   const image = sharp(source);
+  const canvasSize = VERSIONED_ONLY ? DRAGON_CANVAS_SIZES[file] : undefined;
+  if (canvasSize) {
+    const metadata = await image.metadata();
+    if (metadata.width !== canvasSize[0] || metadata.height !== canvasSize[1]) {
+      throw new Error(`${file} must keep its ${canvasSize.join("×")} sprite canvas`);
+    }
+  }
   if (width) image.resize({ width, withoutEnlargement: true });
   const data = await image.webp({ effort: 6, ...encoding }).toBuffer();
   before += statSync(source).size;
   after += data.length;
+  count++;
+
+  const webp = file.replace(/\.png$/, ".webp");
+  const relativeOutput = VERSIONED_ONLY ? `${ART_VERSION}/${webp}` : webp;
   for (const app of APPS) {
-    await writeFile(path.join(ROOT, app, "public/games", file.replace(/\.png$/, ".webp")), data);
+    const output = path.join(ROOT, app, "public/games", relativeOutput);
+    if (VERSIONED_ONLY) await mkdir(path.dirname(output), { recursive: true });
+    await writeFile(output, data);
+  }
+  if (VERSIONED_ONLY) urlManifest[`/games/${file.replace(/\.png$/, legacyExtension)}`] = `/games/${relativeOutput}`;
+}
+
+if (VERSIONED_ONLY) {
+  const manifest = `${JSON.stringify(urlManifest, null, 2)}\n`;
+  for (const app of APPS) {
+    await writeFile(path.join(ROOT, app, "src/lib/games/lessonGameArtManifest.json"), manifest);
   }
 }
-console.log(`${Object.keys(MANIFEST).length} images: ${(before / 1e6).toFixed(2)} MB of PNG became ${(after / 1e6).toFixed(2)} MB of WebP, in each app`);
+
+console.log(`${count} images: ${(before / 1e6).toFixed(2)} MB of PNG became ${(after / 1e6).toFixed(2)} MB of WebP, in each app`);

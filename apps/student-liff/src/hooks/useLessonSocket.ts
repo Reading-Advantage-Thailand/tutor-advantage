@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { getLessonErrorKind } from '../components/lesson/lessonConnection';
 import { setLiveRoundStartedAt } from '../lib/games/roundClock';
+import type { PotionRushResultStats } from '../lib/games/lessonGameResult';
 
 const getSocketUrl = () => {
   const configuredUrl = process.env.NEXT_PUBLIC_LEARNING_SERVICE_URL;
@@ -64,6 +65,8 @@ export interface GamePhaseResult {
   correct?: number;
   total?: number;
   durationMs?: number;
+  potionRush?: PotionRushResultStats;
+  potionRushRank?: number;
   submittedAt: number;
 }
 
@@ -83,7 +86,14 @@ export interface GamePhaseState {
   serverNow?: number;
 }
 
-type GameResultPayload = { gameId: string; score: number; correct?: number; total?: number; durationMs?: number };
+export type GameResultPayload = {
+  gameId: string;
+  score: number;
+  correct?: number;
+  total?: number;
+  durationMs?: number;
+  potionRush?: PotionRushResultStats;
+};
 
 // How often a student whose room ended asks whether it has come back, and for how
 // long. A tutor who was cut off usually reopens the room within minutes.

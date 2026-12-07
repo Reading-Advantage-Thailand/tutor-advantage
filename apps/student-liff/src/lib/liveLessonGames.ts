@@ -1,3 +1,5 @@
+import { ARCADE_COPY, getArcadeAsset, isLessonArcadeGame } from "@tutor-advantage/lesson-arcade"
+
 export type LiveLessonGameCategory = "vocabulary" | "sentence"
 
 export interface LiveLessonGame {
@@ -20,7 +22,7 @@ export const PLAYABLE_LIVE_LESSON_GAME_IDS = new Set([
 
 export const LIVE_LESSON_GAMES: LiveLessonGame[] = [
   { id: "dragon-flight", category: "vocabulary", title: "Dragon Flight", description: "สะสมพลังด้วยการเลือกความหมายของคำศัพท์ให้ถูกต้อง", cover: "/games/cover/dragon-flight-cover.webp" },
-  { id: "wizard-vs-zombie", category: "vocabulary", title: "Wizard vs Zombie", description: "เคลื่อนที่ เก็บคำศัพท์ที่ถูกต้อง และเอาตัวรอดในสนามเกม", cover: "/games/cover/wizard-vs-zombie-cover.webp" },
+  { id: "wizard-vs-zombie", category: "vocabulary", title: "Wizard vs Zombie", description: ARCADE_COPY["wizard-vs-zombie"].description, cover: "/games/cover/wizard-vs-zombie-cover.webp" },
   { id: "enchanted-library", category: "vocabulary", title: "Enchanted Library", description: "เก็บหนังสือคำศัพท์ที่ถูกต้องและหลบความหมายที่ผิด", cover: "/games/cover/enchanted-library-cover.webp" },
   { id: "rune-match", category: "vocabulary", title: "Rune Match", description: "จับคู่คำศัพท์กับความหมายในการต่อสู้แบบปริศนา RPG", cover: "/games/cover/rune-match-cover.webp" },
   { id: "alchemists-synthesis", category: "vocabulary", title: "Alchemist's Synthesis", description: "ผสมคำศัพท์กับความหมายให้ถูกต้องเพื่อสร้างเวทมนตร์", cover: "/games/cover/cover-alchemists-synthesis.webp" },
@@ -49,7 +51,9 @@ export function isLiveLessonGameEnabled(gameId?: string | null) {
 }
 
 function withEnabledFlag(game: LiveLessonGame): LiveLessonGame {
-  return { ...game, enabled: isLiveLessonGameEnabled(game.id) }
+  const enabled = isLiveLessonGameEnabled(game.id)
+  if (!isLessonArcadeGame(game.id)) return { ...game, enabled }
+  return { ...game, enabled, description: ARCADE_COPY[game.id].description, cover: getArcadeAsset(game.id, "cover") }
 }
 
 export function getGamesByCategory(category?: LiveLessonGameCategory | null) {
@@ -67,10 +71,12 @@ export function getGameById(gameId?: string | null) {
 
 export function getGameTutorial(gameId?: string | null, category?: LiveLessonGameCategory) {
   const game = getGameById(gameId)
+  if (isLessonArcadeGame(gameId)) {
+    const scoring = "ตอบหรือเรียงคำให้ถูกเพื่อสะสมคะแนน Lesson สูงสุด 10 แต้ม"
+    return [...ARCADE_COPY[gameId].steps, scoring]
+  }
   const isVocabulary = (game?.category || category) === "vocabulary"
   const actionByGame: Record<string, string> = {
-    "dragon-flight": "แตะฝั่งคำตอบที่ถูก หรือกดลูกศร เพื่อเพิ่มฝูงมังกร",
-    "wizard-vs-zombie": "ใช้จอยเดินไปเก็บลูกแก้วที่ตรงความหมาย ถูกตั้งแต่ครั้งแรกจึงได้คะแนน · ตอบถูกได้ ⚡ แตะร่ายเวทเพื่อผลักซอมบี้",
     "enchanted-library": "ใช้จอยเดินไปชนหนังสือที่มีคำแปลถูก ถูกตั้งแต่ครั้งแรกจึงได้คะแนน · เห็นป้าย ผี! ให้หลบหรือกดปุ่มโล่",
     "rune-match": "แตะ 2 แผ่นที่อยู่ติดกัน ซึ่งเป็นคำศัพท์กับคำแปลของกัน",
     "castle-defense": "เดินเก็บคำตามลำดับ ชนผิดซ้ำจะถอย 1 คำ ครบแล้วกด สร้าง เพื่อตั้งป้อม",

@@ -7,11 +7,13 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 COPY packages/shared-config/package.json ./packages/shared-config/
+COPY packages/lesson-arcade/package.json ./packages/lesson-arcade/
 COPY apps/student-liff/package.json ./apps/student-liff/
 
 RUN npm ci
 
 COPY packages/shared-config/ ./packages/shared-config/
+COPY packages/lesson-arcade/ ./packages/lesson-arcade/
 COPY apps/student-liff/ ./apps/student-liff/
 
 ENV NODE_ENV=production

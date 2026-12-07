@@ -8,6 +8,7 @@
  * them (stage header, vote board, options, live monitor, podium + ranking).
  */
 import React from "react";
+import { getArcadeRoundDuration } from "@tutor-advantage/lesson-arcade";
 import { Check, Gamepad2, GraduationCap, Lock, Scale, Timer, Trophy, Vote, WifiOff, X } from "lucide-react";
 import { Chip, IconTile, UserAvatar } from "@/components/app";
 import { TeachingGameStage, isTeachingGameId } from "@/components/lesson/teachingGameRegistry";
@@ -70,18 +71,13 @@ function formatElapsed(ms: number) {
 }
 
 // Game rounds are 60 s. Past this, a phone that has not answered is probably stuck.
-const GAME_ROUND_MS = 60_000;
 const GAME_OVERTIME_MS = 75_000;
-// Dragon Flight is the one round whose length comes from its words: one gate each, up to ten.
-const DRAGON_FLIGHT_MS_PER_WORD = 5_000;
-const DRAGON_FLIGHT_MAX_WORDS = 10;
 // More students than fit one column on a projector go into a grid, so nobody scrolls during a game.
 const ROSTER_GRID_FROM = 9;
 
 /** How long a round lasts on the students' phones. */
 export function gameRoundMs(gameId: string | null | undefined, wordCount: number) {
-  if (gameId !== "dragon-flight") return GAME_ROUND_MS;
-  return Math.max(1, Math.min(DRAGON_FLIGHT_MAX_WORDS, wordCount)) * DRAGON_FLIGHT_MS_PER_WORD;
+  return getArcadeRoundDuration(gameId, wordCount);
 }
 
 export function buildGameContent(articleData: any, category: Category) {

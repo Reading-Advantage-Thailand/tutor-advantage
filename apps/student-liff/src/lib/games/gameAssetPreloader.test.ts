@@ -1,36 +1,75 @@
 // @vitest-environment jsdom
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getArcadeAsset, getArcadePreloadAssets, LESSON_ARCADE_IDS } from "@tutor-advantage/lesson-arcade";
 
 import { getGameAssetPaths, loadGameImage } from "./gameAssetPreloader";
+import manifest from "./lessonGameArtManifest.json";
+import { lessonGameArtPath } from "./lessonGameArtPath";
 
+const versionedAssets = Object.entries<string>(manifest);
 const PUBLIC_DIRS = [
   path.resolve(process.cwd(), "apps/student-liff/public"),
   path.resolve(process.cwd(), "apps/tutor-pwa/public"),
 ];
 
 describe("game asset paths", () => {
-  it.each(["dragon-flight", "wizard-vs-zombie", "enchanted-library", "rune-match", "castle-defense", "potion-rush"])(
+  it.each(LESSON_ARCADE_IDS)(
     "%s lists images that exist in both apps",
     (gameId) => {
       const paths = getGameAssetPaths(gameId);
-      expect(paths.length).toBeGreaterThan(0);
-      for (const file of paths) {
+      expect(paths).toEqual(getArcadePreloadAssets(gameId, false));
+      const urls = new Set([...paths, ...getArcadePreloadAssets(gameId, true), getArcadeAsset(gameId, "cover")]);
+      for (const file of urls) {
+        expect(file.startsWith(`/games/v3/${gameId}/`)).toBe(true);
         for (const dir of PUBLIC_DIRS) expect(existsSync(path.join(dir, file)), `${dir}${file}`).toBe(true);
+        expect(readFileSync(path.join(PUBLIC_DIRS[0], file)).equals(readFileSync(path.join(PUBLIC_DIRS[1], file))), file).toBe(true);
       }
     },
   );
+
+  it.each(["castle-defense", "potion-rush", "enchanted-library", "rune-match"])(
+    "%s still preloads its original lesson images",
+    gameId => {
+      const urls = getGameAssetPaths(gameId);
+      expect(urls.length).toBeGreaterThan(0);
+      for (const file of urls) {
+        expect(file).toMatch(/^\/games\/(vocabulary|sentence)\//);
+        for (const dir of PUBLIC_DIRS) expect(existsSync(path.join(dir, file)), file).toBe(true);
+      }
+    },
+  );
+
+  it("ships the same versioned images and mapping in both apps", () => {
+    const tutorManifest = path.resolve(process.cwd(), "apps/tutor-pwa/src/lib/games/lessonGameArtManifest.json");
+    expect(JSON.parse(readFileSync(tutorManifest, "utf8"))).toEqual(manifest);
+
+    for (const [legacy, versioned] of versionedAssets) {
+      expect(lessonGameArtPath(legacy)).toBe(versioned);
+      expect(lessonGameArtPath(versioned)).toBe(versioned);
+
+      const student = readFileSync(path.join(PUBLIC_DIRS[0], versioned));
+      const tutor = readFileSync(path.join(PUBLIC_DIRS[1], versioned));
+      expect(tutor.equals(student), versioned).toBe(true);
+      expect(student.toString("ascii", 8, 12), versioned).toBe("WEBP");
+    }
+
+    const cover = "/games/cover/dragon-flight-cover.webp";
+    expect(lessonGameArtPath(cover)).toBe(cover);
+  });
 });
 
 describe("loadGameImage", () => {
   let outcomes: ("ok" | "error" | "hang")[];
   let created = 0;
+  let requested: string[];
 
   class FakeImage {
     onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
-    set src(_value: string) {
+    set src(value: string) {
+      requested.push(value);
       const outcome = outcomes[created++] ?? "ok";
       if (outcome === "ok") setTimeout(() => this.onload?.(), 0);
       if (outcome === "error") setTimeout(() => this.onerror?.(), 0);
@@ -40,6 +79,7 @@ describe("loadGameImage", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     created = 0;
+    requested = [];
     vi.stubGlobal("Image", FakeImage);
   });
 
@@ -54,6 +94,17 @@ describe("loadGameImage", () => {
     await vi.runAllTimersAsync();
     await expect(promise).resolves.toBeInstanceOf(FakeImage);
     expect(created).toBe(2);
+  });
+
+  it("reuses the same request for a replaced asset and its versioned URL", async () => {
+    const [legacy, versioned] = versionedAssets[0];
+    outcomes = ["ok"];
+    const first = loadGameImage(legacy);
+    const second = loadGameImage(versioned);
+    expect(first).toBe(second);
+    expect(requested).toEqual([versioned]);
+    await vi.runAllTimersAsync();
+    await expect(first).resolves.toBeInstanceOf(FakeImage);
   });
 
   it("gives up after three tries, then a later call starts again", async () => {

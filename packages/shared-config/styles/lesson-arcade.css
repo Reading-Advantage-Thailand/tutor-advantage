@@ -1,0 +1,114 @@
+/* Illustrated game surfaces shared by the phone and the presenter. */
+[data-arcade-skin] {
+  --arcade-ink: #211b29;
+  --arcade-paper: #fff3d9;
+  --arcade-surface: #24232e;
+  --arcade-accent: #f2c28e;
+  --arcade-correct: #284b3e;
+  --arcade-correct-edge: #b7e2ad;
+  --arcade-incorrect: #552f39;
+  --arcade-incorrect-edge: #efb6af;
+  font-family: var(--font-body, system-ui);
+}
+
+[data-arcade-skin="dragon-flight"] {
+  --arcade-surface: #18333b;
+  --arcade-accent: #f6c58a;
+}
+
+[data-arcade-skin="potion-rush"] {
+  --arcade-ink: #26201a;
+  --arcade-paper: #fff0ce;
+  --arcade-surface: #17333b;
+  --arcade-accent: #edc179;
+}
+
+[data-arcade-skin="wizard-vs-zombie"] {
+  --arcade-surface: #29283f;
+  --arcade-accent: #e1cef8;
+}
+
+[data-arcade-skin="enchanted-library"] {
+  --arcade-surface: #203631;
+  --arcade-accent: #f1d194;
+}
+
+[data-arcade-skin="rune-match"] {
+  --arcade-surface: #232d42;
+  --arcade-accent: #a9e0e4;
+}
+
+[data-arcade-skin="castle-defense"] {
+  --arcade-surface: #29392d;
+  --arcade-accent: #f1ca92;
+}
+
+[data-arcade-skin] :is(.arcade-hud-panel, .arcade-hud-metric, .arcade-hud-prompt, .arcade-hud-control, .arcade-feedback) {
+  border: 1px solid color-mix(in srgb, var(--arcade-accent) 64%, var(--arcade-surface));
+  border-radius: 12px;
+  background: var(--arcade-surface);
+  color: var(--arcade-paper);
+  box-shadow: 0 3px 8px #17141e35;
+  backdrop-filter: none;
+}
+
+[data-arcade-skin] .arcade-hud-metric {
+  border-radius: 8px;
+  color: var(--arcade-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-arcade-skin] .arcade-hud-prompt {
+  border-color: var(--arcade-accent);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+[data-arcade-skin] .arcade-hud-control {
+  border-color: var(--arcade-accent);
+  background: var(--arcade-paper);
+  color: var(--arcade-ink);
+  transition: transform 120ms ease-out;
+}
+
+[data-arcade-skin] .arcade-hud-control:not(:disabled, [aria-disabled="true"]):active {
+  transform: scale(.96);
+}
+
+[data-arcade-skin] .arcade-hud-control:focus-visible {
+  outline: 2px solid var(--arcade-paper);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--arcade-ink);
+}
+
+[data-arcade-skin] .arcade-hud-control:is(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--arcade-paper) 50%, var(--arcade-surface));
+  background: color-mix(in srgb, var(--arcade-paper) 80%, var(--arcade-surface));
+}
+
+[data-arcade-skin] [data-arcade-feedback="correct"] {
+  border-color: var(--arcade-correct-edge);
+  background-color: var(--arcade-correct);
+  color: var(--arcade-paper);
+}
+
+[data-arcade-skin] [data-arcade-feedback="incorrect"] {
+  border-color: var(--arcade-incorrect-edge);
+  background-color: var(--arcade-incorrect);
+  color: var(--arcade-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-arcade-skin] :is(.arcade-hud-control, .arcade-motion-decorative),
+  [data-arcade-skin] .arcade-motion-decorative::before,
+  [data-arcade-skin] .arcade-motion-decorative::after {
+    animation: none;
+    transition: none;
+  }
+
+  [data-arcade-skin] .arcade-hud-control:not(:disabled, [aria-disabled="true"]):active {
+    transform: none;
+  }
+}

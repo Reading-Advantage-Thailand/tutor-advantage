@@ -7,12 +7,14 @@ COPY package.json package-lock.json ./
 COPY packages/database/package.json ./packages/database/
 COPY packages/database/prisma ./packages/database/prisma
 COPY packages/shared-config/package.json ./packages/shared-config/
+COPY packages/lesson-arcade/package.json ./packages/lesson-arcade/
 COPY apps/tutor-pwa/package.json ./apps/tutor-pwa/
 
 RUN npm ci
 
 COPY packages/database/ ./packages/database/
 COPY packages/shared-config/ ./packages/shared-config/
+COPY packages/lesson-arcade/ ./packages/lesson-arcade/
 COPY apps/tutor-pwa/ ./apps/tutor-pwa/
 
 ENV NODE_ENV=production

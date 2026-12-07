@@ -51,10 +51,10 @@ describe("gameRoundMs", () => {
     expect(gameRoundMs(undefined, 0)).toBe(60_000);
   });
 
-  it("gives Dragon Flight five seconds a word, up to ten words", () => {
-    expect(gameRoundMs("dragon-flight", 2)).toBe(10_000);
-    expect(gameRoundMs("dragon-flight", 10)).toBe(50_000);
-    expect(gameRoundMs("dragon-flight", 30)).toBe(50_000);
-    expect(gameRoundMs("dragon-flight", 0)).toBe(5_000);
+  it("budgets ten Dragon Flight gates plus two extra seconds for reading the first", () => {
+    expect(gameRoundMs("dragon-flight", 2)).toBe(52_000);
+    expect(gameRoundMs("dragon-flight", 10)).toBe(52_000);
+    expect(gameRoundMs("dragon-flight", 30)).toBe(52_000);
+    expect(gameRoundMs("dragon-flight", 0)).toBe(52_000);
   });
 });
