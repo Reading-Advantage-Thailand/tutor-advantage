@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import CastleDefense from "@tutor-advantage/lesson-arcade/castle-defense";
+import { createTeachingArcadeGame } from "./TeachingArcadeGame";
 
 // Every game stands in for a stub that records what it was handed and how often it mounted.
 const seen = vi.hoisted(() => ({ lists: [] as unknown[], mounts: 0 }));
@@ -49,6 +51,41 @@ afterEach(() => {
   container = null;
   seen.lists = [];
   seen.mounts = 0;
+});
+
+it("keeps the Castle teacher demo active through the tower's first impact", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers();
+  localStorage.setItem("lesson-arcade.graphics", "2d");
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  try {
+    const TeachingCastle = createTeachingArcadeGame("castle-defense", CastleDefense);
+    const complete = vi.fn();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root!.render(<TeachingCastle vocabulary={[{ term: "We build" }]} mode="teacher" onTeacherDemoComplete={complete} />));
+    for (const word of ["We", "build"]) {
+      const button = Array.from(container.querySelectorAll<HTMLButtonElement>("button[data-castle-action]"))
+        .find((option) => option.textContent === word);
+      expect(button).toBeDefined();
+      act(() => button!.click());
+    }
+    const tower = container.querySelector<HTMLButtonElement>("button[data-scene-target]");
+    expect(tower).toBeTruthy();
+    act(() => tower!.click());
+    act(() => { vi.advanceTimersByTime(4_400); });
+    expect(complete).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(complete).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(complete).toHaveBeenCalledTimes(1);
+    act(() => { vi.advanceTimersByTime(55_000); });
+    expect(complete).toHaveBeenCalledTimes(1);
+  } finally {
+    localStorage.removeItem("lesson-arcade.graphics");
+    vi.useRealTimers();
+  }
 });
 
 describe("TeachingGameStage", () => {

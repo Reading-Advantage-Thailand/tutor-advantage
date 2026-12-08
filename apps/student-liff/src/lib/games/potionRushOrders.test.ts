@@ -10,6 +10,8 @@ import {
   pickBeltWord,
   pickFocusSlot,
   pickOrderSentence,
+  potionRushDropLayout,
+  potionRushRoomCrop,
   resolveDropZone,
   wordKey,
   wordsMissingFromBelt,
@@ -18,7 +20,7 @@ import {
 const waiting = (term: string, patience = 30) => ({ state: "WAITING", patience, request: { term } });
 const idle = { state: "IDLE", currentWords: [] as string[] };
 const brewing = (...currentWords: string[]) => ({ state: "BREWING", currentWords });
-const LAYOUT = { trashX: 195, trashY: 620 };
+const LAYOUT = potionRushDropLayout(390);
 const at = (x: number, y: number) => ({ x, y });
 
 describe("order words", () => {
@@ -167,23 +169,34 @@ describe("word spacing", () => {
 });
 
 describe("drop zones", () => {
-  const zone = (item: { x: number; y: number }, finger = item) => resolveDropZone(item, finger, 390, LAYOUT);
+  const zone = (item: { x: number; y: number }, finger = item) => resolveDropZone(item, finger, LAYOUT);
 
-  it("accepts the whole pot, including its opening and rim", () => {
-    expect(zone(at(65, 325))).toEqual({ kind: "pot", slot: 0 });
-    expect(zone(at(65, 345))).toEqual({ kind: "pot", slot: 0 });
-    expect(zone(at(65, 380))).toEqual({ kind: "pot", slot: 0 });
-    expect(zone(at(325, 455))).toEqual({ kind: "pot", slot: 2 });
+  it("uses the visual station and its opening at each depth", () => {
+    LAYOUT.stations.forEach(({ opening, pot, customer }, slot) => {
+      expect(zone(opening)).toEqual({ kind: "pot", slot });
+      expect(zone(pot)).toEqual({ kind: "pot", slot });
+      expect(zone(customer)).toEqual({ kind: "pot", slot });
+    });
+    expect(zone(at(127, 339))).toEqual({ kind: "pot", slot: 1 });
+    expect(zone(at(146, 374))).toEqual({ kind: "pot", slot: 0 });
   });
 
-  it("takes a word held over a customer as meant for their pot", () => {
-    expect(zone(at(195, 200))).toEqual({ kind: "pot", slot: 1 });
+  it("keeps the central pot reachable on a wider board without assigning empty gaps", () => {
+    const wide = potionRushDropLayout(1300);
+    const drop = (point: { x: number; y: number }) => resolveDropZone(point, point, wide);
+    expect(drop(at(650, 405))).toEqual({ kind: "pot", slot: 0 });
+    expect(drop(at(234, 339))).toEqual({ kind: "pot", slot: 1 });
+    expect(drop(at(1066, 319))).toEqual({ kind: "pot", slot: 2 });
+    expect(drop(at(400, 300))).toEqual({ kind: "none" });
+    expect(drop(at(1066, 440))).toEqual({ kind: "none" });
   });
 
   it("does not put a word low on the screen into a pot", () => {
     expect(zone(at(85, 580))).toEqual({ kind: "none" });
-    expect(zone(at(85, 510))).toEqual({ kind: "hold", slot: 0 });
-    expect(zone(at(305, 560))).toEqual({ kind: "hold", slot: 2 });
+    LAYOUT.stations.forEach(({ hold }, slot) => {
+      expect(zone(hold)).toEqual({ kind: "hold", slot });
+    });
+    expect(zone(at(150, 580))).toEqual({ kind: "none" });
   });
 
   it("finds the trash and the belt", () => {
@@ -192,13 +205,22 @@ describe("drop zones", () => {
   });
 
   it("goes by the word as drawn, and by the finger when the word is over nothing", () => {
-    expect(zone(at(65, 440), at(65, 480))).toEqual({ kind: "pot", slot: 0 });
-    expect(zone(at(65, 40), at(65, 130))).toEqual({ kind: "pot", slot: 0 });
+    expect(zone(at(65, 355), at(195, 510))).toEqual({ kind: "pot", slot: 1 });
+    expect(zone(at(65, 40), at(195, 230))).toEqual({ kind: "pot", slot: 0 });
     expect(zone(at(30, 600), at(30, 640))).toEqual({ kind: "none" });
   });
 
   it("uses the nearest pot for a drop past the edge of the scene", () => {
-    expect(zone(at(-20, 380))).toEqual({ kind: "pot", slot: 0 });
-    expect(zone(at(420, 380))).toEqual({ kind: "pot", slot: 2 });
+    expect(zone(at(-20, 380))).toEqual({ kind: "pot", slot: 1 });
+    expect(zone(at(420, 345))).toEqual({ kind: "pot", slot: 2 });
+  });
+});
+
+describe("room crop", () => {
+  it("retains image proportions on portrait and wide boards", () => {
+    expect(potionRushRoomCrop({ width: 800, height: 800 }, 390, 800))
+      .toEqual({ x: 205, y: 0, width: 390, height: 800 });
+    expect(potionRushRoomCrop({ width: 1000, height: 1000 }, 1600, 800))
+      .toEqual({ x: 0, y: 250, width: 1000, height: 500 });
   });
 });

@@ -6,7 +6,7 @@ export type ArcadeGameId =
   | "castle-defense"
   | "potion-rush";
 
-export const LESSON_ARCADE_IDS = ["dragon-flight", "wizard-vs-zombie"] as const satisfies readonly ArcadeGameId[];
+export const LESSON_ARCADE_IDS = ["dragon-flight", "wizard-vs-zombie", "castle-defense", "potion-rush"] as const satisfies readonly ArcadeGameId[];
 
 type SharedArcadeGameId = typeof LESSON_ARCADE_IDS[number];
 
@@ -62,10 +62,13 @@ export function getArcadeRoundDuration(id: string | null | undefined, _wordCount
 const SPRITES: Partial<Record<ArcadeGameId, readonly string[]>> = {
   "dragon-flight": ["actor", "companion", "secondary", "object", "expression-joy", "expression-surprise", "expression-salute"],
   "wizard-vs-zombie": ["actor", "secondary", "object", "effect"],
+  "castle-defense": ["battlefield", "defenders"],
+  "potion-rush": ["workshop"],
 };
 
 // Game art is cached by URL in the tutor app. Revision the cover and the in-game art together.
 const ART_REVISION: Partial<Record<ArcadeGameId, string>> = {
+  "castle-defense": "bridge-to-keep",
 };
 
 export function getArcadeAsset(id: ArcadeGameId, name: string) {
@@ -90,5 +93,13 @@ export const ARCADE_COPY: Record<SharedArcadeGameId, { description: string; step
   "wizard-vs-zombie": {
     description: "พ่อมดวิ่งหนีฝูงซอมบี้ แตะคำแปลเพื่อผ่านสิ่งกีดขวางและเติมรูนให้ครบบท",
     steps: ["พ่อมดวิ่งเอง พอเจอสิ่งกีดขวาง ให้อ่านคำอังกฤษแล้วแตะคำแปล", "ตอบถูกครั้งแรกได้ 1 แต้มกับ 1 รูน ถ้าพลาด ซอมบี้จะเข้ามาใกล้ คำนั้นจะกลับมาให้แก้เพื่อเก็บรูน", "เก็บรูนให้ครบภายใน 60 วินาทีก่อนถูกจับ พ่อมดจะหันกลับไปร่ายคาถาสลายฝูง"],
+  },
+  "castle-defense": {
+    description: "เรียงประโยคให้ทันเวลา แล้วอัปเกรดป้อมให้ยิงศัตรูตามทาง",
+    steps: ["ศัตรูข้ามสะพานด้านบน แล้วเดินลงมาตามถนนสู่ปราสาทด้านล่าง", "แตะคำอังกฤษให้เป็นประโยคก่อนหมดเวลา ป้อมจะยิงศัตรูให้เอง", "เรียงครบแล้วเลือกอัปเกรดป้อมซ้ายหรือป้อมขวา"],
+  },
+  "potion-rush": {
+    description: "เลือกคำจากสายพาน ใส่หม้อตามใบสั่ง แล้วส่งขวดยาให้ลูกค้า",
+    steps: ["อ่านใบสั่ง แล้วแตะหรือลากวัตถุดิบคำศัพท์ลงหม้อตามลำดับประโยค", "ถ้าใส่ผิด ให้เทหม้อทิ้งแล้วลองเรียงใบสั่งเดิมอีกครั้ง", "เมื่อยาพร้อม ลากขวดไปหาลูกค้าหรือแตะเสิร์ฟยาเพื่อรับคนถัดไป"],
   },
 };

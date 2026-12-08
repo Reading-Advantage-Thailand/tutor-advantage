@@ -29,7 +29,7 @@ describe("game asset paths", () => {
     },
   );
 
-  it.each(["castle-defense", "potion-rush", "enchanted-library", "rune-match"])(
+  it.each(["enchanted-library", "rune-match"])(
     "%s still preloads its original lesson images",
     gameId => {
       const urls = getGameAssetPaths(gameId);

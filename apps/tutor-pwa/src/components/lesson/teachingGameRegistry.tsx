@@ -93,8 +93,8 @@ const TEACHING_GAME_LOADERS = {
   "wizard-vs-zombie": () => import("@tutor-advantage/lesson-arcade/wizard-vs-zombie").then((m) => createTeachingArcadeGame("wizard-vs-zombie", m.default)),
   "enchanted-library": () => import("./EnchantedLibraryTeachingGame").then((m) => m.EnchantedLibraryTeachingGame),
   "rune-match": () => import("./RuneMatchTeachingGame").then((m) => m.RuneMatchTeachingGame),
-  "castle-defense": () => import("./CastleDefenseTeachingGame").then((m) => m.CastleDefenseTeachingGame),
-  "potion-rush": () => import("./PotionRushTeachingGame").then((m) => m.PotionRushTeachingGame),
+  "castle-defense": () => import("@tutor-advantage/lesson-arcade/castle-defense").then((m) => createTeachingArcadeGame("castle-defense", m.default)),
+  "potion-rush": () => import("@tutor-advantage/lesson-arcade/potion-rush").then((m) => createTeachingArcadeGame("potion-rush", m.default)),
   // Phase 2 flashcards (no game engine, but keeps the phase code out of the first load).
   flashcard: () => import("./FlashcardTeachingGame").then((m) => m.FlashcardTeachingGame),
 } as const;

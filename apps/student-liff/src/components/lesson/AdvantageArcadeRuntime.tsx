@@ -87,6 +87,8 @@ const {
 const sharedGames: Partial<Record<ArcadeGameId, typeof DragonFlightGame>> = {
   "dragon-flight": DragonFlightGame,
   "wizard-vs-zombie": WizardZombieGame,
+  "castle-defense": CastleDefenseGame,
+  "potion-rush": PotionRushGame,
 }
 
 function WizardRoundResult({ result, handedBack }: { result: LessonGameResult; handedBack: boolean }) {
@@ -359,25 +361,6 @@ export function AdvantageArcadeRuntime({
         )}
         {resolvedGameId === "alchemists-synthesis" && (
           <AlchemistsSynthesisGame vocabulary={vocabulary} onComplete={handleComplete} />
-        )}
-        {resolvedGameId === "potion-rush" && (
-          <PotionRushGame
-            vocabList={sentences}
-            difficulty="normal"
-            autoStart={autoStart}
-            restartOnComplete={restartOnComplete}
-            tutorialMode={tutorialMode}
-            onComplete={handleComplete}
-          />
-        )}
-        {resolvedGameId === "castle-defense" && (
-          <CastleDefenseGame
-            vocabulary={sentences}
-            autoStart={autoStart}
-            restartOnComplete={restartOnComplete}
-            tutorialMode={tutorialMode}
-            onComplete={handleComplete}
-          />
         )}
         {resolvedGameId === "enchanted-library" && (
           <EnchantedLibraryGame

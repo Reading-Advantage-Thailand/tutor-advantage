@@ -1440,16 +1440,27 @@ export const setupLessonSocket = (io: Server) => {
       if (!submitted) return;
 
       if (submitted.accepted && !submitted.session.isDemo) {
+        const acceptedResult = submitted.gameState.results[actor.userId];
+        // Store validated Potion Rush stats. The live rank changes as other
+        // submissions arrive, so it is not part of the persisted answer.
+        const answer = acceptedResult?.gameId === "potion-rush" ? {
+          gameId: acceptedResult.gameId,
+          score: acceptedResult.score,
+          correct: acceptedResult.correct,
+          total: acceptedResult.total,
+          durationMs: acceptedResult.durationMs,
+          potionRush: acceptedResult.potionRush,
+        } : result || {};
         dbWriter.persistAnswer({
           sessionId: submitted.session.currentDbSessionId || sessionId,
           studentId: actor.userId,
           phase: submitted.session.currentPhase,
-          answerText: JSON.stringify(result || {}),
+          answerText: JSON.stringify(answer),
           // The score has already been bounded by LessonSessionService. Keep
           // the answer unverified, but persist the lesson points so the
           // student's history and final score match the live leaderboard.
           isCorrect: null,
-          score: submitted.gameState.results[actor.userId]?.score || 0,
+          score: acceptedResult?.score || 0,
           questionText: submitted.gameState.selectedGameId || "Lesson game",
           correctAnswer: "",
         });

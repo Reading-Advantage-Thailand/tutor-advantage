@@ -140,7 +140,16 @@ export function rankGameVotes(
 }
 
 /** Results ranked with shared places for equal scores, and no place for a score of zero. */
-export function rankGameResults<T extends { score: number }>(results: T[]): Array<T & { rank: number | null }> {
+export function rankGameResults<T extends { score: number; potionRushRank?: number }>(
+  results: T[],
+  isPotionRush = false,
+): Array<T & { rank: number | null }> {
+  if (isPotionRush) {
+    const unranked = Number.MAX_SAFE_INTEGER;
+    return results
+      .map((result) => ({ ...result, rank: result.potionRushRank ?? null }))
+      .sort((a, b) => (a.rank ?? unranked) - (b.rank ?? unranked));
+  }
   const sorted = [...results].sort((a, b) => b.score - a.score);
   let lastScore: number | null = null;
   let lastRank = 0;
@@ -264,6 +273,7 @@ export function GamePhaseStage({
         status={status}
         countdownLeft={countdownLeft}
         selectedGameTitle={selectedGame?.title}
+        isPotionRush={selectedGame?.id === "potion-rush"}
         results={results}
         participants={participants}
         totalParticipants={totalParticipants}
@@ -565,6 +575,7 @@ function GameRanking({
   status,
   countdownLeft,
   selectedGameTitle,
+  isPotionRush,
   results,
   participants,
   totalParticipants,
@@ -577,6 +588,7 @@ function GameRanking({
   status?: string;
   countdownLeft: number;
   selectedGameTitle?: string;
+  isPotionRush: boolean;
   results: GamePhaseState["results"][string][];
   participants: Participant[];
   totalParticipants: number;
@@ -589,7 +601,7 @@ function GameRanking({
   const participantById = new Map(participants.map((participant) => [participant.studentId, participant]));
   const submittedIds = new Set(results.map((r) => r.studentId));
   const rows = [
-    ...rankGameResults(results).map((result) => ({
+    ...rankGameResults(results, isPotionRush).map((result) => ({
       studentId: result.studentId,
       name: result.name,
       score: result.score,
@@ -597,6 +609,7 @@ function GameRanking({
       correct: result.correct,
       total: result.total,
       durationMs: result.durationMs,
+      potionRush: result.potionRush,
       pictureUrl: participantById.get(result.studentId)?.pictureUrl,
       isSubmitted: true,
       isOffline: false,
@@ -611,6 +624,7 @@ function GameRanking({
         correct: undefined as number | undefined,
         total: undefined as number | undefined,
         durationMs: undefined as number | undefined,
+        potionRush: undefined,
         pictureUrl: p.pictureUrl,
         isSubmitted: false,
         isOffline: Boolean(p.offlineSince),
@@ -620,12 +634,17 @@ function GameRanking({
   // Only for bar width: the number on screen is the real top score.
   const barMax = Math.max(topScore, 1);
   const isResults = status === "results";
-  // Nobody scored: nothing to celebrate, and no order to put on a podium.
-  const podium = topScore > 0 ? [rows[1], rows[0], rows[2]].filter((row) => row?.isSubmitted && row.score > 0) : [];
   const podiumEntries: PodiumEntry[] = ([1, 2, 3] as const).flatMap((place) => {
     const row = rows[place - 1];
-    return row?.isSubmitted && row.score > 0
-      ? [{ key: row.studentId, name: row.name, pictureUrl: row.pictureUrl, score: row.score, place, rank: row.rank }]
+    return row?.rank != null
+      ? [{
+        key: row.studentId,
+        name: row.name,
+        pictureUrl: row.pictureUrl,
+        score: row.potionRush?.served ?? row.score,
+        place,
+        rank: row.rank,
+      }]
       : [];
   });
   const useGrid = rows.length >= ROSTER_GRID_FROM;
@@ -639,12 +658,15 @@ function GameRanking({
             {isResults ? t("lesson.interactive.gameRankingTitle") : t("lesson.live.liveMonitor")}
           </StageEyebrow>
           <h3 className="mt-0.5 text-2xl leading-[1.35] font-semibold text-fg xl:text-[1.75rem]">
-            {isResults ? t("lesson.interactive.gameRankingHeading") : `${t("lesson.live.studentsPlaying")} ${selectedGameTitle || ""}`}
+            {isResults
+              ? t(isPotionRush ? "lesson.interactive.potionRushRankingHeading" : "lesson.interactive.gameRankingHeading")
+              : `${t("lesson.live.studentsPlaying")} ${selectedGameTitle || ""}`}
           </h3>
           <p className="mt-0.5 text-base text-fg-muted">
             {selectedGameTitle || t("lesson.interactive.gameSelectedFallback")} · {submittedCount} / {totalParticipants}{" "}
             {t("lesson.interactive.studentsSubmittedSuffix")}
           </p>
+          {isPotionRush && <p className="mt-0.5 text-sm text-fg-muted">{t("lesson.interactive.potionRushRankingRule")}</p>}
         </div>
         {status === "countdown" ? (
           <div role="timer" aria-live="polite" className="flex items-center gap-3 rounded-(--radius-ctl) border border-info-border bg-info-bg px-5 py-3">
@@ -675,16 +697,16 @@ function GameRanking({
             ) : null}
             <div className="rounded-(--radius-ctl) bg-surface-muted px-5 py-3 text-center">
               <p className="text-3xl leading-tight font-semibold text-fg tabular-nums">{results.length > 0 ? topScore : "-"}</p>
-              <p className="text-sm text-fg-muted">{t("lesson.interactive.topScore")}</p>
+              <p className="text-sm text-fg-muted">{t(isPotionRush ? "lesson.interactive.topLessonScore" : "lesson.interactive.topScore")}</p>
             </div>
           </div>
         )}
       </div>
 
-      <div className={cn("grid min-h-0 flex-1 gap-4", podium.length > 0 ? "xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : "")}>
-        {podium.length > 0 ? (
+      <div className={cn("grid min-h-0 flex-1 gap-4", podiumEntries.length > 0 ? "xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : "")}>
+        {podiumEntries.length > 0 ? (
           <div className="self-start rounded-(--radius-card) bg-surface-muted px-4 pt-5">
-            <PodiumStage entries={podiumEntries} scoreUnit={t("lesson.interactive.scoreUnit")} animated compact />
+            <PodiumStage entries={podiumEntries} scoreUnit={t(isPotionRush ? "lesson.interactive.potionRushCustomerUnit" : "lesson.interactive.scoreUnit")} animated compact />
           </div>
         ) : null}
 
@@ -728,10 +750,19 @@ function GameRanking({
                           <Check aria-hidden="true" className="size-3.5" strokeWidth={2.6} />
                           {t("lesson.live.submittedCheck")}
                         </span>
-                        {typeof row.correct === "number" && (row.correct > 0 || (row.total ?? 0) > 1)
-                          ? ` · ${row.correct}/${row.total} ${t("lesson.interactive.correctUnit")}`
-                          : ""}
-                        {typeof row.durationMs === "number" ? ` · ${(row.durationMs / 1000).toFixed(1)} ${t("lesson.live.secondsUnit")}` : ""}
+                        {isPotionRush ? (
+                          row.potionRush && <>
+                            {` · ${t("lesson.interactive.potionRushServed")} ${row.potionRush.served} ${t("lesson.interactive.potionRushCustomerUnit")}`}
+                            {row.potionRush.serviceMs !== null && ` · ${t("lesson.interactive.potionRushLastServed")} ${(row.potionRush.serviceMs / 1000).toFixed(2)} ${t("lesson.live.secondsUnit")}`}
+                          </>
+                        ) : (
+                          <>
+                            {typeof row.correct === "number" && (row.correct > 0 || (row.total ?? 0) > 1)
+                              ? ` · ${row.correct}/${row.total} ${t("lesson.interactive.correctUnit")}`
+                              : ""}
+                            {typeof row.durationMs === "number" ? ` · ${(row.durationMs / 1000).toFixed(1)} ${t("lesson.live.secondsUnit")}` : ""}
+                          </>
+                        )}
                       </p>
                     </>
                   ) : isResults ? (

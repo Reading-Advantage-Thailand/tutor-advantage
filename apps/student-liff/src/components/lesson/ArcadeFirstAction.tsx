@@ -20,6 +20,16 @@ const WizardPractice = dynamic(
   },
 );
 
+const PotionPractice = dynamic(
+  () => import("@tutor-advantage/lesson-arcade/potion-rush").then((module) => module.PotionPractice),
+  { ssr: false, loading: () => <p role="status">กำลังเปิดร้านยา</p> },
+);
+
+const CastlePractice = dynamic(
+  () => import("@tutor-advantage/lesson-arcade/castle-defense").then((module) => module.CastlePractice),
+  { ssr: false, loading: () => <p role="status">กำลังเปิดสนามป้องกันปราสาท</p> },
+);
+
 export function ArcadeFirstAction({ gameId, onComplete, autoDemo }: {
   gameId?: string | null;
   onComplete?: () => void;
@@ -29,6 +39,8 @@ export function ArcadeFirstAction({ gameId, onComplete, autoDemo }: {
   const practice: Partial<Record<ArcadeGameId, ComponentType<{ autoDemo?: boolean; onComplete?: () => void }>>> = {
     "dragon-flight": DragonFlightPractice,
     "wizard-vs-zombie": WizardPractice,
+    "potion-rush": PotionPractice,
+    "castle-defense": CastlePractice,
   };
   const Practice = practice[gameId];
   if (!Practice) return null;

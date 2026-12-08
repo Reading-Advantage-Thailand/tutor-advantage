@@ -109,7 +109,7 @@ describe("Potion Rush overlays", () => {
     renderBanner();
     expect(plays).toEqual(["a.mp3"]);
     seat(withAudio, { state: "LEAVING_HAPPY" });
-    expect(text()).toContain("✓ We learn new words.");
+    expect(container.querySelector('[data-arcade-feedback="correct"]')?.textContent).toBe("We learn new words.");
     expect(plays).toEqual(["a.mp3", "a.mp3"]);
   });
 

@@ -109,6 +109,26 @@ describe("AdvantageArcadeRuntime", () => {
     expect(onComplete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 10, correct: 10, total: 10 }));
   });
 
+  it("shows sentence points separately from raw game outcomes and caps the review list", () => {
+    render({ sentences: [{ sentence: "The cat is asleep" }] }, "potion-rush", "sentence");
+    const review = {
+      heading: "ทบทวน",
+      missed: ["cat", "dog", "forest", "journey"].map((term) => ({ term, meaning: "คำแปล" })),
+    };
+    const recap = [{ label: "วางคำ", value: "19 คำ" }];
+    finishRound({ correctAnswers: 10, totalAttempts: 10, review, recap });
+
+    expect(container.textContent).toContain("คะแนน Lesson");
+    expect(container.textContent).toContain("วางคำ19 คำ");
+    expect(container.textContent).not.toContain("ตอบถูก 10 จาก 10");
+    expect(container.querySelectorAll('[data-testid="round-review"] li')).toHaveLength(3);
+    expect(container.textContent).toContain("forest");
+    expect(container.textContent).not.toContain("journey");
+
+    act(() => void vi.advanceTimersByTime(3_000));
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 10, recap, review }));
+  });
+
   it("hands the result over at once when the student leaves during the pause", () => {
     render(WORDS);
     finishRound({ correctAnswers: 3, totalAttempts: 10 });
@@ -220,6 +240,24 @@ describe("AdvantageArcadeRuntime", () => {
     render(null, "castle-defense", "sentence");
     expect(games.mounted).toBe(0);
     expect(container.textContent).toContain("ยังไม่มีประโยค");
+  });
+
+  it("does not click an English recipe word while Potion Rush auto-starts itself", () => {
+    act(() => {
+      root.render(
+        <Runtime
+          gameId="potion-rush"
+          category="sentence"
+          articleData={{ sentences: ["We started a long journey"] }}
+          autoStart
+          onComplete={onComplete}
+        />
+      );
+    });
+    expect(games.mounted).toBe(1);
+
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(games.selectWord).not.toHaveBeenCalled();
   });
 
   describe("when the tutor ends the round for the class", () => {

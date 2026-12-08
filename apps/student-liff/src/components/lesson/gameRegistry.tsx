@@ -93,7 +93,7 @@ export class GameErrorBoundary extends Component<{ children: ReactNode }, { fail
 
 const GAME_LOADERS = {
   "abyssal-well": () => import("@/components/games/sentence/abyssal-well/AbyssalWellGame").then((m) => m.AbyssalWellGame),
-  "castle-defense": () => import("@/components/games/sentence/castle-defense/CastleDefenseGame").then((m) => m.CastleDefenseGame),
+  "castle-defense": () => import("@tutor-advantage/lesson-arcade/castle-defense").then((m) => createStudentArcadeGame("castle-defense", m.default)),
   "devourer-slime": () => import("@/components/games/sentence/devourer-slime/DevourerSlimeGame").then((m) => m.DevourerSlimeGame),
   "dungeon-liberator": () => import("@/components/games/sentence/dungeon-liberator/DungeonLiberatorGame").then((m) => m.DungeonLiberatorGame),
   "griffin-riders-escape": () => import("@/components/games/sentence/griffin-riders-escape/GriffinRidersEscapeGame").then((m) => m.GriffinRidersEscapeGame),
@@ -102,7 +102,7 @@ const GAME_LOADERS = {
   "gryphon-patrol": () => import("@/components/games/sentence/gryphon-patrol/GryphonPatrolGame"),
   "haunted-library": () => import("@/components/games/sentence/haunted-library/HauntedLibraryGame").then((m) => m.HauntedLibraryGame),
   "labyrinth-goblin-king": () => import("@/components/games/sentence/labyrinth-goblin-king/LabyrinthGoblinKingGame").then((m) => m.LabyrinthGoblinKingGame),
-  "potion-rush": () => import("@/components/games/sentence/potion-rush/PotionRushGame"),
+  "potion-rush": () => import("@tutor-advantage/lesson-arcade/potion-rush").then((m) => createStudentArcadeGame("potion-rush", m.default)),
   "realm-carver": () => import("@/components/games/sentence/realm-carver/RealmCarverGame").then((m) => m.RealmCarverGame),
   "rune-forge-chamber": () => import("@/components/games/sentence/rune-forge-chamber/RuneForgeChamberGame").then((m) => m.RuneForgeChamberGame),
   "shadow-gate-dungeon": () => import("@/components/games/sentence/shadow-gate-dungeon/ShadowGateDungeonGame").then((m) => m.ShadowGateDungeonGame),

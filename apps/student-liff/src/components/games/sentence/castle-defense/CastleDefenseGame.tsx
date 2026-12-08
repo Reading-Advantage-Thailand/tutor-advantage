@@ -15,7 +15,7 @@ import {
   Image as KonvaImage,
   Group,
 } from "react-konva";
-import { Shield, Trophy } from "lucide-react";
+import { Shield, Timer, Trophy } from "lucide-react";
 import { useScopedI18n } from "@/locales/client";
 import {
   GameStartScreen,
@@ -31,6 +31,8 @@ import { useGameFullscreen } from "@/hooks/useGameFullscreen";
 import { useAccessibilitySettings } from "@/hooks/useAccessibilitySettings";
 import { useSound, type GameSoundType } from "@/hooks/useSound";
 import { getCachedGameImage, loadGameImage } from "@/lib/games/gameAssetPreloader";
+import { lessonGameArtPath } from "@/lib/games/lessonGameArtPath";
+import { withBasePath } from "@/lib/games/basePath";
 import { createRoundClock } from "@/lib/games/roundClock";
 import { SENTENCE_REPLAY_LABEL, useSentencePrompt } from "@/lib/games/useSentencePrompt";
 
@@ -120,7 +122,7 @@ const END_HOLD_MS = 1_200;
 const ORB_FONT_SIZE = 17;
 // A very slow link starts without the map rather than wait for it forever.
 const MAP_WAIT_MS = 8_000;
-const GRASS_BACKDROP = "/games/sentence/castle-defense/grass_A.webp";
+const GRASS_BACKDROP = withBasePath(lessonGameArtPath("/games/sentence/castle-defense/grass_A.webp"));
 const CASTLE_ASSET_PATHS = {
   player: "/games/sentence/castle-defense/player_3x3_pose_sheet.webp",
   soldier: "/games/sentence/castle-defense/goblin_3x3_pose_sheet.webp",
@@ -763,11 +765,12 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
   return (
     <div
       ref={containerRef}
-      className="relative h-full min-h-0 w-full overflow-hidden bg-lime-800 touch-none select-none rounded-none"
+      data-arcade-skin="castle-defense"
+      className="relative h-full min-h-0 w-full overflow-hidden touch-none select-none rounded-none bg-[#596048] bg-blend-multiply"
       // The grass carries on past the board on a tall phone, darker so the edge of the play area shows.
       style={{
-        backgroundImage: `linear-gradient(rgba(20, 40, 10, 0.5), rgba(20, 40, 10, 0.5)), url(${GRASS_BACKDROP})`,
-        backgroundSize: `auto, ${TILE_SIZE * camera.scale}px`,
+        backgroundImage: `url(${GRASS_BACKDROP})`,
+        backgroundSize: `${TILE_SIZE * camera.scale}px`,
       }}
     >
       {gameState && dimensions.width > 0 && dimensions.height > 0 && (
@@ -793,8 +796,8 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
                       x={slot.x}
                       y={slot.y}
                       radius={TILE_SIZE * 0.6 + ringPulse * 8}
-                      fill="rgba(250, 204, 21, 0.18)"
-                      stroke="rgba(250, 204, 21, 0.95)"
+                      fill="rgba(247, 193, 108, 0.16)"
+                      stroke="#f7c16c"
                       strokeWidth={3 + ringPulse * 2}
                       dash={[6, 5]}
                     />
@@ -824,7 +827,7 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
                   x={tower.x}
                   y={tower.y}
                   radius={tower.range}
-                  stroke="rgba(59, 130, 246, 0.2)"
+                  stroke="rgba(176, 230, 200, 0.4)"
                   strokeWidth={1}
                   dash={[10, 5]}
                 />
@@ -965,24 +968,24 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
           {/* Top status bar: Score | Timer, words, wave | Castle HP */}
           <div className="flex w-full items-center justify-between gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:w-auto [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0">
             {/* Score */}
-            <div className="flex flex-col items-center bg-slate-950/80 border border-white/10 px-2.5 py-1 rounded-xl shadow-lg backdrop-blur min-w-[52px]">
-              <span className="text-[11px] font-bold text-slate-300 leading-none">{t("hud.score")}</span>
+            <div className="arcade-hud-metric flex min-w-[52px] flex-col items-center rounded-xl px-2.5 py-1">
+              <span className="text-[11px] font-bold leading-none opacity-85">{t("hud.score")}</span>
               <span className="text-sm font-black text-white leading-tight">{gameState.score}</span>
             </div>
 
             {/* Center: Timer + Words + Wave */}
             <div className="flex flex-col items-center gap-0.5">
               <div className="flex items-center gap-1.5">
-                <div className="rounded-full border border-white/10 bg-slate-950/80 px-3 py-0.5 text-[12px] font-black text-white shadow-lg backdrop-blur">
-                  ⏱ {secondsLeft}s
+                <div className="arcade-hud-metric flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-black">
+                  <Timer aria-hidden="true" className="size-[1em]" /> {secondsLeft}s
                 </div>
-                <div className="rounded-full border border-white/10 bg-slate-950/80 px-3 py-0.5 text-[12px] font-black text-white shadow-lg backdrop-blur">
+                <div className="arcade-hud-metric flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-black">
                   {gameState.wordBudget === null
                     ? `${gameState.completedSentences}/${gameState.maxSentences}`
                     : `${Math.min(getCastleWordProgress(gameState), gameState.wordBudget)}/${gameState.wordBudget} คำ`}
                 </div>
               </div>
-              <div className="whitespace-nowrap rounded-full border border-white/10 bg-slate-950/70 px-3 py-0.5 text-[11px] font-bold text-white shadow-lg">
+              <div className="arcade-hud-metric whitespace-nowrap rounded-full px-3 py-0.5 text-[11px] font-bold">
                 {t("hud.wave", {
                   current: gameState.wave,
                   killed: gameState.enemiesKilledThisWave,
@@ -992,8 +995,8 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
             </div>
 
             {/* Castle HP */}
-            <div className="flex flex-col items-center bg-slate-950/80 border border-white/10 px-2.5 py-1 rounded-xl shadow-lg backdrop-blur min-w-[52px]">
-              <span className="text-[11px] font-bold text-slate-300 leading-none">{t("hud.castleHp")}</span>
+            <div className="arcade-hud-metric flex min-w-[52px] flex-col items-center rounded-xl px-2.5 py-1">
+              <span className="text-[11px] font-bold leading-none opacity-85">{t("hud.castleHp")}</span>
               <span className="text-sm font-black text-rose-400 leading-tight">{gameState.base.hp}</span>
               <div className="w-10 h-1 bg-slate-700 rounded-full overflow-hidden mt-0.5">
                 <div
@@ -1008,13 +1011,13 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
           <div
             ref={sentencePanelRef}
             data-testid="castle-sentence"
-            className="w-full min-w-0 rounded-2xl border border-blue-400/40 bg-blue-950/90 px-3 py-1.5 shadow-xl backdrop-blur-md"
+            className="arcade-hud-prompt w-full min-w-0 rounded-xl px-3 py-1.5"
           >
             {prompt.kind !== "none" && (
               <div className="grid min-h-[1.625rem]">
                 {/* Hidden text keeps its space, so the board does not jump when the sentence hides. */}
                 <div
-                  className={`[grid-area:1/1] text-center font-black leading-snug text-white ${prompt.hidden ? "invisible line-clamp-2" : ""}`}
+                  className={`[grid-area:1/1] text-center font-black leading-snug ${prompt.hidden ? "invisible line-clamp-2" : ""}`}
                   aria-hidden={prompt.hidden}
                   style={{ fontSize: getEffectiveTextSize(15) }}
                 >
@@ -1024,7 +1027,7 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
                   <button
                     type="button"
                     onClick={prompt.replay}
-                    className="pointer-events-auto [grid-area:1/1] self-center justify-self-center rounded-full border border-sky-200/60 bg-sky-500 px-3 py-0.5 text-xs font-black text-white shadow-lg active:scale-95"
+                    className="arcade-hud-control pointer-events-auto [grid-area:1/1] min-h-[44px] self-center justify-self-center rounded-full px-3 text-xs font-black active:scale-95"
                   >
                     {SENTENCE_REPLAY_LABEL}
                   </button>
@@ -1066,24 +1069,24 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
           style={{ top: hudInset }}
         >
           {wrongAge < WRONG_MESSAGE_MS && (
-            <div data-testid="castle-wrong" className="rounded-full border border-red-200/70 bg-red-600 px-3 py-1 shadow-lg">
+            <div data-testid="castle-wrong" data-arcade-feedback="incorrect" className="arcade-feedback rounded-full px-3 py-1">
               {t(lastWrongHit?.lostWord ? "messages.wrongWordLost" : "messages.wrongWord")}
             </div>
           )}
           {gameState.sentenceCompleted && (
-            <div data-testid="castle-sentence-done" className="rounded-full border border-emerald-300/60 bg-emerald-600 px-3 py-1 shadow-lg">
+            <div data-testid="castle-sentence-done" data-arcade-feedback="correct" className="arcade-feedback rounded-full px-3 py-1">
               {t("messages.sentenceComplete")}
             </div>
           )}
           {gameState.waveResult && (
-            <div data-testid="castle-wave" className="whitespace-nowrap rounded-full border border-amber-200/60 bg-amber-600 px-3 py-1 shadow-lg">
+            <div data-testid="castle-wave" data-arcade-feedback="info" className="arcade-feedback whitespace-nowrap rounded-full px-3 py-1">
               {gameState.waveResult.breached
                 ? t("messages.waveNext")
                 : t("messages.waveDefended", { wave: gameState.waveResult.wave })}
             </div>
           )}
           {castleIsLow && (
-            <div data-testid="castle-low" className="animate-pulse rounded-full border border-rose-200/70 bg-rose-700 px-3 py-1 shadow-lg">
+            <div data-testid="castle-low" data-arcade-feedback="incorrect" className="arcade-feedback rounded-full px-3 py-1">
               {t("messages.castleLow")}
             </div>
           )}
@@ -1135,8 +1138,8 @@ export function CastleDefenseGame({ vocabulary, onComplete, autoStart = false, r
           event.preventDefault();
           triggerCast();
         }}
-        className={`absolute bottom-[calc(env(safe-area-inset-bottom)+2.25rem)] right-5 z-30 flex size-16 items-center justify-center rounded-full border-2 border-emerald-300/60 text-sm font-black text-white shadow-2xl shadow-emerald-950/40 active:scale-95 md:bottom-8 md:right-8 md:size-20 ${
-          gameState?.sentenceCompleted ? "animate-pulse bg-emerald-500 ring-4 ring-amber-300" : "bg-emerald-800/70 opacity-60"
+        className={`absolute bottom-[calc(env(safe-area-inset-bottom)+2.25rem)] right-5 z-30 flex size-16 items-center justify-center arcade-hud-control rounded-full text-sm font-black active:scale-95 md:bottom-8 md:right-8 md:size-20 ${
+          gameState?.sentenceCompleted ? "ring-4 ring-amber-200" : ""
         }`}
       >
         {t("controls.build")}
