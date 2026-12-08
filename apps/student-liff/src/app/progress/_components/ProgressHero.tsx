@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Target } from "lucide-react";
+import { ArrowRight, BookOpen, Gamepad2, Target } from "lucide-react";
 import { IconTile, ProgressBar } from "@/components/mobile";
 import { buttonVariants } from "@/components/ui/button";
 import { getLevelTone } from "@/lib/cefr";
@@ -9,6 +9,7 @@ import { thaiCopy } from "@/lib/thaiText";
 import { cn } from "@/lib/utils";
 import {
   buildReadHref,
+  buildStudyHref,
   getProgressPercent,
   getRemainingLessons,
   type ProgressArticle,
@@ -69,16 +70,25 @@ export function ProgressHero({
         </span>
       </div>
       {currentArticle ? (
-        <Link
-          href={buildReadHref(currentArticle.id)}
-          className={cn(
-            buttonVariants({ variant: primary ? "brand" : "brandSoft", size: "cta-lg" }),
-            "mt-4 w-full",
-          )}
-        >
-          {stats.isBookComplete ? t("progress.review") : t("progress.continue")}
-          <ArrowRight aria-hidden="true" />
-        </Link>
+        <div className="mt-4 flex flex-col gap-2.5">
+          <Link
+            href={buildReadHref(currentArticle.id)}
+            className={cn(
+              buttonVariants({ variant: primary ? "brand" : "brandSoft", size: "cta-lg" }),
+              "w-full",
+            )}
+          >
+            {stats.isBookComplete ? t("progress.review") : t("progress.continue")}
+            <ArrowRight aria-hidden="true" />
+          </Link>
+          <Link
+            href={buildStudyHref(currentArticle.id)}
+            className={cn(buttonVariants({ variant: "outline", size: "touch" }), "w-full")}
+          >
+            <Gamepad2 aria-hidden="true" />
+            {t("study.practiceLessonButton")}
+          </Link>
+        </div>
       ) : null}
     </section>
   );

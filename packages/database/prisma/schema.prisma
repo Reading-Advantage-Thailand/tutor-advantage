@@ -76,6 +76,8 @@ model User {
   classMeetingsCreated    ClassMeeting[]     @relation("ClassMeetingCreator")
   attendanceRecords       AttendanceRecord[] @relation("AttendanceStudent")
   attendanceMarks         AttendanceRecord[] @relation("AttendanceMarker")
+  soloGameProgress        SoloGameProgress[]
+  studyTermMastery        StudyTermMastery[]
 
   @@map("users")
   @@schema("identity")
@@ -798,6 +800,57 @@ model AttendanceRecord {
   @@unique([meetingId, studentUserId])
   @@index([studentUserId])
   @@map("attendance_records")
+  @@schema("learning")
+}
+
+/// Persistent solo arcade record for one student, article, and game.
+/// category: vocabulary | sentence
+model SoloGameProgress {
+  progressId     String   @id @default(dbgenerated("gen_random_uuid()")) @map("progress_id") @db.Uuid
+  studentUserId  String   @map("student_user_id") @db.Uuid
+  articleId      String   @map("article_id")
+  gameId         String   @map("game_id")
+  category       String
+  bestScore      Int      @default(0) @map("best_score")
+  bestCorrect    Int      @default(0) @map("best_correct")
+  bestTotal      Int      @default(0) @map("best_total")
+  bestDurationMs Int      @default(0) @map("best_duration_ms")
+  lastScore      Int      @default(0) @map("last_score")
+  playCount      Int      @default(1) @map("play_count")
+  missedTerms    Json?    @map("missed_terms")
+  lastPlayedAt   DateTime @default(now()) @map("last_played_at") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  student User @relation(fields: [studentUserId], references: [userId], onDelete: Cascade)
+
+  @@unique([studentUserId, articleId, gameId])
+  @@index([studentUserId, articleId])
+  @@map("solo_game_progress")
+  @@schema("learning")
+}
+
+/// Student vocabulary and sentence mastery state for Smart Review.
+/// kind: VOCAB | SENTENCE
+/// status: NEEDS_REVIEW | LEARNING | MASTERED
+model StudyTermMastery {
+  masteryId      String   @id @default(dbgenerated("gen_random_uuid()")) @map("mastery_id") @db.Uuid
+  studentUserId  String   @map("student_user_id") @db.Uuid
+  articleId      String   @map("article_id")
+  termKey        String   @map("term_key")
+  kind           String   @default("VOCAB")
+  status         String   @default("NEEDS_REVIEW")
+  correctStreak  Int      @default(0) @map("correct_streak")
+  reviewCount    Int      @default(0) @map("review_count")
+  lastReviewedAt DateTime @default(now()) @map("last_reviewed_at") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  student User @relation(fields: [studentUserId], references: [userId], onDelete: Cascade)
+
+  @@unique([studentUserId, articleId, termKey])
+  @@index([studentUserId, articleId, status])
+  @@map("study_term_mastery")
   @@schema("learning")
 }
 
