@@ -38,3 +38,4 @@ packages/database/assessment-manifests/public/
 .claude/
 CLAUDE.md
 brain/
+.agents/
