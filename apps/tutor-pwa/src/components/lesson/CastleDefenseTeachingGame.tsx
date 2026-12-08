@@ -137,6 +137,7 @@ export function CastleDefenseTeachingGame({ vocabulary, mode, fullscreen = false
           : `${TEACHING_STAGE_HEIGHT} rounded-[32px] shadow-2xl`
       }`}
       data-testid={`castle-defense-${mode}`}
+      data-arcade-skin={!roundEnd ? "castle-defense" : undefined}
     >
       {roundEnd ? (
         <>
@@ -165,13 +166,13 @@ export function CastleDefenseTeachingGame({ vocabulary, mode, fullscreen = false
 
       {mode === "tutorial" && (
         <div ref={tutorialCardRef} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 w-full max-w-[min(100%,calc(36rem*var(--stage-scale)))] px-4 pointer-events-none" style={{ "--stage-scale": scale } as React.CSSProperties}>
-          <div style={{ zoom: scale }} className="flex items-center gap-3 rounded-2xl border border-emerald-400/50 bg-slate-950/95 px-3 py-2.5 shadow-2xl backdrop-blur-md">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/25">
+          <div style={{ zoom: scale }} className="arcade-hud-panel flex items-center gap-3 rounded-2xl px-3 py-2.5">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--arcade-accent)] text-[var(--arcade-ink)]">
               <StepIcon size={20} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-emerald-300 border border-emerald-500/30">
+                <span className="text-xs font-extrabold text-[var(--arcade-accent)]">
                   ขั้นตอนที่ {tutorialStep + 1} / {TUTORIAL_STEPS.length}
                 </span>
               </div>
@@ -183,7 +184,7 @@ export function CastleDefenseTeachingGame({ vocabulary, mode, fullscreen = false
                 <span
                   key={idx}
                   className={`h-2.5 rounded-full transition-all ${
-                    idx === tutorialStep ? "w-7 bg-emerald-400 shadow-md shadow-emerald-400/50" : "w-2.5 bg-white/20"
+                    idx === tutorialStep ? "w-7 bg-[var(--arcade-accent)]" : "w-2.5 bg-white/20"
                   }`}
                 />
               ))}

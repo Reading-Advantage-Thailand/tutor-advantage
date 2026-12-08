@@ -11,6 +11,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@tutor-advantage/shared-config/styles/lesson-arcade.css";
 
 @custom-variant dark (&:is(.dark *));
 

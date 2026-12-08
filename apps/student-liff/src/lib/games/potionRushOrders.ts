@@ -163,8 +163,60 @@ export function freeBeltX(x: number, otherXs: readonly number[]): number {
   return free;
 }
 
-export type DropZoneLayout = { trashX: number; trashY: number };
 export type DropPoint = { x: number; y: number };
+
+export type PotionRushStation = {
+  pot: DropPoint;
+  opening: DropPoint;
+  customer: DropPoint;
+  hold: DropPoint;
+  scale: number;
+};
+
+export const POTION_RUSH_BELT_Y = 720;
+export const POTION_RUSH_CAULDRON_OPENING_Y = -41;
+
+function station(x: number, y: number, scale: number): PotionRushStation {
+  return {
+    pot: { x, y },
+    opening: { x, y: y + POTION_RUSH_CAULDRON_OPENING_Y * scale },
+    customer: { x, y: y - 83 },
+    hold: { x, y: 510 },
+    scale,
+  };
+}
+
+/** Slot 0 is the foreground station and catches the first order of every round. */
+export function potionRushStations(width: number) {
+  return [
+    station(width * 0.5, 405, 1),
+    station(width * 0.18, 339, 0.8),
+    station(width * 0.82, 319, 0.76),
+  ] as const;
+}
+
+export type DropZoneLayout = {
+  width: number;
+  trash: DropPoint;
+  stations: ReturnType<typeof potionRushStations>;
+};
+
+export function potionRushDropLayout(width: number): DropZoneLayout {
+  return { width, trash: { x: width * 0.5, y: 620 }, stations: potionRushStations(width) };
+}
+
+/** The room illustration fills the board without stretching or distorting its perspective. */
+export function potionRushRoomCrop(
+  image: { width: number; height: number },
+  sceneWidth: number,
+  sceneHeight: number,
+) {
+  const scale = Math.max(sceneWidth / image.width, sceneHeight / image.height);
+  const width = sceneWidth / scale;
+  const height = sceneHeight / scale;
+  return { x: (image.width - width) / 2, y: (image.height - height) / 2, width, height };
+}
+
 export type DropZone =
   | { kind: "trash" }
   | { kind: "hold"; slot: number }
@@ -172,21 +224,32 @@ export type DropZone =
   | { kind: "pot"; slot: number }
   | { kind: "none" };
 
-// Scene heights: customers and pots down to the pots' feet, then the hold slots,
-// the trash, and the belt. A customer stands for the pot under them.
-const POT_ZONE_TOP = 100;
-const POT_ZONE_BOTTOM = 460;
-const HOLD_ZONE_BOTTOM = 565;
-const BELT_ZONE_TOP = 670;
 const TRASH_RADIUS = 55;
 
-function zoneAt(point: DropPoint, sceneWidth: number, layout: DropZoneLayout): DropZone {
-  const slot = Math.min(2, Math.max(0, Math.floor(point.x / (sceneWidth / 3))));
-  if (Math.hypot(point.x - layout.trashX, point.y - layout.trashY) < TRASH_RADIUS) return { kind: "trash" };
-  if (point.y >= BELT_ZONE_TOP) return { kind: "belt" };
-  if (point.y > POT_ZONE_BOTTOM && point.y < HOLD_ZONE_BOTTOM) return { kind: "hold", slot };
-  if (point.y > POT_ZONE_TOP && point.y <= POT_ZONE_BOTTOM) return { kind: "pot", slot };
-  return { kind: "none" };
+function zoneAt(point: DropPoint, { width, trash, stations }: DropZoneLayout): DropZone {
+  if (Math.hypot(point.x - trash.x, point.y - trash.y) < TRASH_RADIUS) return { kind: "trash" };
+  if (point.y >= POTION_RUSH_BELT_Y - 50) return { kind: "belt" };
+
+  const x = Math.max(0, Math.min(width, point.x));
+  let closestPot = -1;
+  let closestDistance = Infinity;
+  for (const [slot, { pot, hold, customer, scale }] of stations.entries()) {
+    if (Math.abs(x - hold.x) <= 50 && point.y >= hold.y - 38 && point.y <= hold.y + 52) {
+      return { kind: "hold", slot };
+    }
+
+    // A word dropped over the matching customer can still go to their pot.
+    const distance = Math.abs(x - pot.x);
+    if (distance < closestDistance &&
+      distance <= 76 * scale + 14 &&
+      point.y >= Math.max(100, customer.y - 112 * scale) &&
+      point.y <= pot.y + 62 * scale
+    ) {
+      closestPot = slot;
+      closestDistance = distance;
+    }
+  }
+  return closestPot === -1 ? { kind: "none" } : { kind: "pot", slot: closestPot };
 }
 
 /**
@@ -196,9 +259,8 @@ function zoneAt(point: DropPoint, sceneWidth: number, layout: DropZoneLayout): D
 export function resolveDropZone(
   itemCentre: DropPoint,
   finger: DropPoint,
-  sceneWidth: number,
   layout: DropZoneLayout,
 ): DropZone {
-  const drawn = zoneAt(itemCentre, sceneWidth, layout);
-  return drawn.kind === "none" ? zoneAt(finger, sceneWidth, layout) : drawn;
+  const drawn = zoneAt(itemCentre, layout);
+  return drawn.kind === "none" ? zoneAt(finger, layout) : drawn;
 }

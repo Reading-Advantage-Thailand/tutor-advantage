@@ -20,16 +20,48 @@ const ARTICLE = {
   ],
 };
 
+const STRESS_ARTICLE = {
+  words: [
+    { id: "w1", vocabulary: "coast", translation: "ชายฝั่ง" },
+    { id: "w2", vocabulary: "shore", translation: "ชายฝั่ง" },
+    { id: "w3", vocabulary: "thoughtful", translation: "ที่คิดถึงความรู้สึกของผู้อื่นอย่างรอบคอบ" },
+  ],
+  sentences: [
+    {
+      id: "s1",
+      sentence: "The children walk past the quiet library and bring their books to the classroom before the first lesson begins",
+      translation: "เด็ก ๆ เดินผ่านห้องสมุดที่เงียบสงบและนำหนังสือเข้าห้องเรียนก่อนเริ่มบทเรียนแรก",
+    },
+  ],
+};
+
+const ENGLISH_ARTICLE = {
+  sentences: [{ id: "english1", sentence: "We started a long journey" }],
+};
+
+const WIZARD_STRESS_ARTICLE = {
+  words: [
+    { vocabulary: "thoughtful", translation: "ที่คิดถึงความรู้สึกของผู้อื่นอย่างรอบคอบ" },
+    { vocabulary: "reflection", translation: "ภาพที่มองเห็นสะท้อนกลับมาจากผิวน้ำหรือกระจก" },
+    { vocabulary: "flutter", translation: "การกระพือปีกหรือขยับขึ้นลงเบา ๆ อย่างรวดเร็ว" },
+  ],
+};
+
 function Preview() {
   const params = useSearchParams();
   const gameId = params.get("game") || "dragon-flight";
-  const category = (params.get("category") || "vocabulary") as LiveLessonGameCategory;
+  const defaultCategory = gameId === "castle-defense" || gameId === "potion-rush" ? "sentence" : "vocabulary";
+  const category = (params.get("category") || defaultCategory) as LiveLessonGameCategory;
+  const fixture = params.get("content");
+  const articleData = fixture === "long" ? STRESS_ARTICLE : fixture === "english" ? ENGLISH_ARTICLE
+    : fixture === "wizard-long" ? WIZARD_STRESS_ARTICLE : ARTICLE;
   const [result, setResult] = useState<string | null>(null);
+  const hasIllustratedResult = gameId === "wizard-vs-zombie";
 
   return (
-    <div className="relative">
+    <div className="relative h-dvh">
       {result ? (
-        <p data-testid="arcade-result" className="fixed top-2 left-2 z-[100] rounded bg-black/70 px-2 py-1 text-xs text-white">
+        <p data-testid="arcade-result" className={hasIllustratedResult ? "sr-only" : "fixed top-2 left-2 z-[100] rounded bg-black/70 px-2 py-1 text-xs text-white"}>
           {result}
         </p>
       ) : null}
@@ -37,7 +69,8 @@ function Preview() {
       <LazyArcadeRuntime
         gameId={gameId}
         category={category}
-        articleData={ARTICLE}
+        articleData={articleData}
+        autoStart={params.get("start") !== "practice"}
         restartOnComplete={false}
         onComplete={(r) => setResult(JSON.stringify(r))}
       />

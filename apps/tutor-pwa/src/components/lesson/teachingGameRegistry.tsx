@@ -28,13 +28,8 @@ import { Spinner } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import { hasUsableSentences, hasUsableVocabulary } from "@/lib/games/lessonContent";
 import { t } from "@/lib/i18n";
-import type { CastleDefenseTeachingGame as CastleDefenseComponent } from "./CastleDefenseTeachingGame";
-import type { DragonFlightTeachingGame as DragonFlightComponent } from "./DragonFlightTeachingGame";
-import type { EnchantedLibraryTeachingGame as EnchantedLibraryComponent } from "./EnchantedLibraryTeachingGame";
 import type { FlashcardTeachingGame as FlashcardComponent } from "./FlashcardTeachingGame";
-import type { PotionRushTeachingGame as PotionRushComponent } from "./PotionRushTeachingGame";
-import type { RuneMatchTeachingGame as RuneMatchComponent } from "./RuneMatchTeachingGame";
-import type { WizardZombieTeachingGame as WizardZombieComponent } from "./WizardZombieTeachingGame";
+import { createTeachingArcadeGame, type TeachingArcadeProps } from "./TeachingArcadeGame";
 
 // ─── Loading / error UI ──────────────────────────────────────────────────────
 
@@ -94,12 +89,12 @@ export class TeachingGameErrorBoundary extends Component<{ children: ReactNode }
 // ─── Loaders ─────────────────────────────────────────────────────────────────
 
 const TEACHING_GAME_LOADERS = {
-  "dragon-flight": () => import("./DragonFlightTeachingGame").then((m) => m.DragonFlightTeachingGame),
-  "wizard-vs-zombie": () => import("./WizardZombieTeachingGame").then((m) => m.WizardZombieTeachingGame),
+  "dragon-flight": () => import("@tutor-advantage/lesson-arcade/dragon-flight").then((m) => createTeachingArcadeGame("dragon-flight", m.default)),
+  "wizard-vs-zombie": () => import("@tutor-advantage/lesson-arcade/wizard-vs-zombie").then((m) => createTeachingArcadeGame("wizard-vs-zombie", m.default)),
   "enchanted-library": () => import("./EnchantedLibraryTeachingGame").then((m) => m.EnchantedLibraryTeachingGame),
   "rune-match": () => import("./RuneMatchTeachingGame").then((m) => m.RuneMatchTeachingGame),
-  "castle-defense": () => import("./CastleDefenseTeachingGame").then((m) => m.CastleDefenseTeachingGame),
-  "potion-rush": () => import("./PotionRushTeachingGame").then((m) => m.PotionRushTeachingGame),
+  "castle-defense": () => import("@tutor-advantage/lesson-arcade/castle-defense").then((m) => createTeachingArcadeGame("castle-defense", m.default)),
+  "potion-rush": () => import("@tutor-advantage/lesson-arcade/potion-rush").then((m) => createTeachingArcadeGame("potion-rush", m.default)),
   // Phase 2 flashcards (no game engine, but keeps the phase code out of the first load).
   flashcard: () => import("./FlashcardTeachingGame").then((m) => m.FlashcardTeachingGame),
 } as const;
@@ -173,13 +168,14 @@ function teachingGame<P extends object>(id: TeachingGameId): ComponentType<P> {
   return Preloadable;
 }
 
-export const LazyDragonFlightTeachingGame = teachingGame<ComponentProps<typeof DragonFlightComponent>>("dragon-flight");
-export const LazyWizardZombieTeachingGame = teachingGame<ComponentProps<typeof WizardZombieComponent>>("wizard-vs-zombie");
-export const LazyEnchantedLibraryTeachingGame =
-  teachingGame<ComponentProps<typeof EnchantedLibraryComponent>>("enchanted-library");
-export const LazyRuneMatchTeachingGame = teachingGame<ComponentProps<typeof RuneMatchComponent>>("rune-match");
-export const LazyCastleDefenseTeachingGame = teachingGame<ComponentProps<typeof CastleDefenseComponent>>("castle-defense");
-export const LazyPotionRushTeachingGame = teachingGame<ComponentProps<typeof PotionRushComponent>>("potion-rush");
+const lessonStages: Record<string, ComponentType<TeachingArcadeProps>> = {
+  "dragon-flight": teachingGame<TeachingArcadeProps>("dragon-flight"),
+  "wizard-vs-zombie": teachingGame<TeachingArcadeProps>("wizard-vs-zombie"),
+  "enchanted-library": teachingGame<TeachingArcadeProps>("enchanted-library"),
+  "rune-match": teachingGame<TeachingArcadeProps>("rune-match"),
+  "castle-defense": teachingGame<TeachingArcadeProps>("castle-defense"),
+  "potion-rush": teachingGame<TeachingArcadeProps>("potion-rush"),
+};
 export const LazyFlashcardTeachingGame = teachingGame<ComponentProps<typeof FlashcardComponent>>("flashcard");
 
 type WordItem = { term: string; translation: string; thaiTranslation?: string; audioUrl?: string };
@@ -211,9 +207,19 @@ function useStableContent<T>(value: T): T {
 export function TeachingGameStage(props: TeachingGameStageProps) {
   const vocabulary = useStableContent(props.vocabulary);
   const sentences = useStableContent(props.sentences);
-  const game = renderTeachingGame({ ...props, vocabulary, sentences });
-  if (!game) return null;
+  const Game = isTeachingGameId(props.gameId) && props.gameId !== "flashcard" ? lessonStages[props.gameId] : null;
+  if (!Game) return null;
   const isSentenceGame = SENTENCE_GAME_IDS.has(props.gameId);
+  const game = (
+    <Game
+      key={`${props.gameId}-${props.mode}`}
+      vocabulary={isSentenceGame ? sentences : vocabulary}
+      mode={props.mode}
+      fullscreen={props.fullscreen}
+      teacherDemoCompleted={props.gameId === "potion-rush" ? props.potionRushTeacherDemoCompleted : undefined}
+      onTeacherDemoComplete={props.gameId === "potion-rush" ? props.onPotionRushTeacherDemoComplete : undefined}
+    />
+  );
   const usesSamples = isSentenceGame ? !hasUsableSentences(sentences) : !hasUsableVocabulary(vocabulary);
   if (!usesSamples) return game;
   return (
@@ -224,41 +230,4 @@ export function TeachingGameStage(props: TeachingGameStageProps) {
       {game}
     </>
   );
-}
-
-function renderTeachingGame({
-  gameId,
-  mode,
-  vocabulary,
-  sentences,
-  fullscreen = false,
-  potionRushTeacherDemoCompleted,
-  onPotionRushTeacherDemoComplete,
-}: TeachingGameStageProps) {
-  switch (gameId) {
-    case "dragon-flight":
-      return <LazyDragonFlightTeachingGame vocabulary={vocabulary} mode={mode} fullscreen={fullscreen} />;
-    case "wizard-vs-zombie":
-      return <LazyWizardZombieTeachingGame vocabulary={vocabulary} mode={mode} fullscreen={fullscreen} />;
-    case "enchanted-library":
-      return <LazyEnchantedLibraryTeachingGame vocabulary={vocabulary} mode={mode} fullscreen={fullscreen} />;
-    case "rune-match":
-      return <LazyRuneMatchTeachingGame vocabulary={vocabulary} mode={mode} fullscreen={fullscreen} />;
-    case "castle-defense":
-      return <LazyCastleDefenseTeachingGame vocabulary={sentences} mode={mode} fullscreen={fullscreen} />;
-    case "potion-rush":
-      return mode === "teacher" ? (
-        <LazyPotionRushTeachingGame
-          vocabulary={sentences}
-          mode="teacher"
-          fullscreen={fullscreen}
-          teacherDemoCompleted={potionRushTeacherDemoCompleted}
-          onTeacherDemoComplete={onPotionRushTeacherDemoComplete}
-        />
-      ) : (
-        <LazyPotionRushTeachingGame vocabulary={sentences} mode="tutorial" fullscreen={fullscreen} />
-      );
-    default:
-      return null;
-  }
 }

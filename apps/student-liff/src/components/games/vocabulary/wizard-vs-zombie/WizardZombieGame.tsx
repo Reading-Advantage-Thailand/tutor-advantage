@@ -672,7 +672,7 @@ export function WizardZombieGame({
     <div
       role="img"
       aria-label={`${tx("HP")} ${Math.ceil(gameState.player.hp)}`}
-      className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/70 px-2.5 py-1.5"
+      className="flex items-center gap-1.5 arcade-hud-metric rounded-full px-2.5 py-1.5"
     >
       <Heart className="size-4 shrink-0 fill-rose-400 text-rose-400" />
       <div className="h-2.5 w-14 overflow-hidden rounded-full bg-white/20">
@@ -682,22 +682,22 @@ export function WizardZombieGame({
     </div>
   );
   const timerChip = (
-    <div className="rounded-full border border-white/15 bg-black/70 px-3 py-1 text-center text-lg leading-tight font-black tabular-nums text-cyan-300">
+    <div className="arcade-hud-metric rounded-full px-3 py-1 text-center text-lg leading-tight font-black">
       {timeLeftS} วิ
     </div>
   );
   const correctChip = gameState && (
-    <div data-testid="wz-correct" className="rounded-full border border-white/15 bg-black/70 px-3 py-1.5 text-center text-sm font-black tabular-nums text-amber-200">
+    <div data-testid="wz-correct" className="arcade-hud-metric rounded-full px-3 py-1.5 text-center text-sm font-black">
       ถูก {gameState.correctAnswers}/{gameVocabulary.length}
     </div>
   );
   const findBox = gameState && (
     <div
       data-testid="wz-find"
-      className={`flex flex-col items-center justify-center rounded-2xl border border-white/20 bg-black/75 px-3 py-1 text-center ${isPortrait ? "h-[56px]" : "min-h-[56px]"} ${tutorialMode && tutorialStep === 0 ? "ring-4 ring-amber-300/80" : ""}`}
+      className={`flex flex-col items-center justify-center arcade-hud-prompt rounded-xl px-3 py-1 text-center ${isPortrait ? "h-[56px]" : "min-h-[56px]"} ${tutorialMode && tutorialStep === 0 ? "ring-4 ring-amber-300/80" : ""}`}
     >
-      <span className="text-[11px] leading-tight font-bold text-white/65">{tx("Find:")}</span>
-      <span className={`line-clamp-2 leading-tight font-black break-words text-yellow-300 ${termFontClass(gameState.targetWord)}`}>
+      <span className="text-[11px] leading-tight font-bold opacity-85">{tx("Find:")}</span>
+      <span lang="en" className={`line-clamp-2 leading-tight font-black break-words ${termFontClass(gameState.targetWord)}`}>
         {gameState.targetWord}
       </span>
     </div>
@@ -707,7 +707,8 @@ export function WizardZombieGame({
     <div
       ref={containerRef}
       style={{ minHeight: "400px", height: "100%" }}
-      className="relative w-full overflow-hidden rounded-none bg-slate-950 shadow-2xl ring-1 ring-white/10 touch-none sm:rounded-3xl"
+      data-arcade-skin="wizard-vs-zombie"
+      className="relative w-full overflow-hidden rounded-none touch-none sm:rounded-2xl"
     >
       {gameState && grids && (
         <>
@@ -748,7 +749,7 @@ export function WizardZombieGame({
             style={{ bottom: "calc(16px + env(safe-area-inset-bottom))" }}
           >
             {castHint && (
-              <div role="status" className="pointer-events-none absolute right-0 bottom-full mb-2 rounded-xl bg-black/85 px-3 py-1.5 text-sm font-bold whitespace-nowrap text-amber-200">
+              <div role="status" className="pointer-events-none absolute right-0 bottom-full mb-2 arcade-hud-panel rounded-xl px-3 py-1.5 text-sm font-bold whitespace-nowrap">
                 ตอบถูกเพื่อชาร์จ
               </div>
             )}
@@ -767,14 +768,10 @@ export function WizardZombieGame({
                 height: castButtonSize,
                 fontSize: `${Math.max(13, textScale * 0.875)}px`,
               }}
-              className={`flex touch-none flex-col items-center justify-center rounded-full border-2 leading-tight font-black transition-transform select-none active:scale-95 ${
-                charges > 0
-                  ? "border-blue-300 bg-blue-600 text-white shadow-[0_0_15px_rgba(59,130,246,0.6)]"
-                  : "border-slate-500 bg-slate-800 text-slate-200"
-              }`}
+              className="arcade-hud-control flex touch-none select-none flex-col items-center justify-center rounded-full font-black leading-tight"
             >
               <span className="flex items-center gap-0.5 tabular-nums">
-                <Zap className={`size-4 ${charges > 0 ? "fill-yellow-300 text-yellow-300" : ""}`} />
+                <Zap className={`size-4 ${charges > 0 ? "fill-current" : ""}`} />
                 {charges}/{maxCharges}
               </span>
               {tx("Cast")}
@@ -802,22 +799,22 @@ export function WizardZombieGame({
                   fillPatternScaleY={0.5 * camera.scale}
                 />
                 {/* HUD and controls sit on darkened floor; the arena stays bright. */}
-                <Rect x={-16} y={-16} width={dimensions.width + 32} height={camera.y + 16} fill="#020617" opacity={0.62} />
+                <Rect x={-16} y={-16} width={dimensions.width + 32} height={camera.y + 16} fill="#211827" opacity={0.62} />
                 <Rect
                   x={-16}
                   y={camera.y + gameState.arena.height * camera.scale}
                   width={dimensions.width + 32}
                   height={dimensions.height - camera.y - gameState.arena.height * camera.scale + 16}
-                  fill="#020617"
+                  fill="#211827"
                   opacity={0.62}
                 />
-                <Rect x={-16} y={camera.y} width={camera.x + 16} height={gameState.arena.height * camera.scale} fill="#020617" opacity={0.62} />
+                <Rect x={-16} y={camera.y} width={camera.x + 16} height={gameState.arena.height * camera.scale} fill="#211827" opacity={0.62} />
                 <Rect
                   x={camera.x + gameState.arena.width * camera.scale}
                   y={camera.y}
                   width={dimensions.width - camera.x - gameState.arena.width * camera.scale + 16}
                   height={gameState.arena.height * camera.scale}
-                  fill="#020617"
+                  fill="#211827"
                   opacity={0.62}
                 />
                 <Rect
@@ -825,7 +822,7 @@ export function WizardZombieGame({
                   y={camera.y}
                   width={gameState.arena.width * camera.scale}
                   height={gameState.arena.height * camera.scale}
-                  stroke="#e2e8f0"
+                  stroke="#beabc8"
                   strokeWidth={2}
                   opacity={0.35}
                   cornerRadius={6}
@@ -869,7 +866,7 @@ export function WizardZombieGame({
                       x={gameState.player.x}
                       y={gameState.player.y}
                       radius={SHOCKWAVE_RADIUS * (effects.ringAgeMs / RING_LIFE_MS)}
-                      stroke="#67e8f9"
+                      stroke="#f2d6fa"
                       strokeWidth={10 * (1 - effects.ringAgeMs / RING_LIFE_MS) + 2}
                       opacity={1 - effects.ringAgeMs / RING_LIFE_MS}
                     />
@@ -939,7 +936,7 @@ export function WizardZombieGame({
                               y={label.offsetY}
                               width={label.width}
                               height={label.height}
-                              fill="#020617"
+                              fill="#211827"
                               opacity={0.82}
                               cornerRadius={8}
                             />
@@ -976,7 +973,7 @@ export function WizardZombieGame({
                     fontStyle="bold"
                     fontSize={26}
                     fill={float.color}
-                    stroke="#020617"
+                    stroke="#211827"
                     strokeWidth={5}
                     fillAfterStrokeEnabled
                     opacity={Math.min(1, 2 - (float.ageMs / FLOAT_LIFE_MS) * 2)}
@@ -1002,7 +999,8 @@ export function WizardZombieGame({
             <div
               role="status"
               data-testid="wz-reveal"
-              className="pointer-events-none absolute z-30 w-[min(340px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 rounded-3xl border-2 border-rose-300/70 bg-slate-950/95 px-4 py-3 text-center shadow-2xl"
+              data-arcade-feedback="incorrect"
+              className="arcade-feedback pointer-events-none absolute z-30 w-[min(340px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 rounded-2xl px-4 py-3 text-center"
               style={{ left: fieldCentre.x, top: fieldCentre.y }}
             >
               <p className="text-sm font-black text-rose-300">ยังไม่ใช่</p>
@@ -1016,7 +1014,8 @@ export function WizardZombieGame({
             <div
               role="status"
               data-testid="wz-caught"
-              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-3xl border-2 border-rose-300/70 bg-slate-950/95 px-5 py-3 text-center shadow-2xl"
+              data-arcade-feedback="incorrect"
+              className="arcade-feedback pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-2xl px-5 py-3 text-center"
               style={{ left: fieldCentre.x, top: fieldCentre.y }}
             >
               <p className="text-lg font-black whitespace-nowrap text-rose-300">ซอมบี้จับได้!</p>
@@ -1029,9 +1028,8 @@ export function WizardZombieGame({
             <div
               role="status"
               data-testid="wz-toast"
-              className={`pointer-events-none absolute z-30 w-[min(340px,calc(100%-24px))] -translate-x-1/2 rounded-2xl border px-3 py-1.5 text-center shadow-lg ${
-                toast.tone === "right" ? "border-emerald-300/70 bg-emerald-950/95" : "border-sky-300/70 bg-slate-950/95"
-              }`}
+              data-arcade-feedback={toast.tone === "right" ? "correct" : "info"}
+              className="arcade-feedback pointer-events-none absolute z-30 w-[min(340px,calc(100%-24px))] -translate-x-1/2 rounded-xl px-3 py-1.5 text-center"
               style={{ left: fieldCentre.x, top: playRect.y + 4 }}
             >
               <p className={`text-sm font-black ${toast.tone === "right" ? "text-emerald-300" : "text-sky-300"}`}>{toast.text}</p>
@@ -1041,10 +1039,10 @@ export function WizardZombieGame({
 
           {tutorialMode && (
             <div
-              className="pointer-events-none absolute left-1/2 z-30 w-[min(520px,calc(100%-32px))] -translate-x-1/2 rounded-3xl border border-amber-300/35 bg-slate-950/90 p-4 text-white shadow-2xl backdrop-blur"
+              className="pointer-events-none absolute left-1/2 z-30 w-[min(520px,calc(100%-32px))] -translate-x-1/2 arcade-hud-panel rounded-2xl p-4"
               style={{ top: playRect.y + 8 }}
             >
-              <p className="text-xs font-black uppercase tracking-widest text-amber-300">{tx("Tutorial ·")} {tutorialStep + 1} / 4</p>
+              <p className="text-xs font-extrabold text-[var(--arcade-accent)]">{tx("Tutorial ·")} {tutorialStep + 1} / 4</p>
               <p className="mt-1 text-lg font-black">{["ดูคำศัพท์เป้าหมาย", "ใช้จอยเดิน", "เดินเก็บลูกแก้วที่ตรงคำศัพท์", "ได้คะแนนและชาร์จร่ายเวทแล้ว"][tutorialStep]}</p>
               <p className="mt-1 text-sm font-semibold text-white/65">{["ดูคำในกล่องหาคำแปลก่อนเลือก", "พาพ่อมดเดินไปหาลูกแก้ว", "เลือกความหมายที่ตรงกับคำศัพท์", "แตะร่ายเวทเมื่อถูกซอมบี้ล้อม"][tutorialStep]}</p>
             </div>

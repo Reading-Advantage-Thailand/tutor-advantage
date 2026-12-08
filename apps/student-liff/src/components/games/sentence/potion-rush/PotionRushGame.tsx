@@ -1,63 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Stage, Layer, Image as KonvaImage, Group, Rect, Text } from "react-konva";
-import { potionRushAccuracy, usePotionRushStore, SentenceItem } from "@/store/usePotionRushStore";
-import { useGameImages } from "@/lib/games/useGameImages";
-import { AnimatePresence } from "framer-motion";
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Beaker, Volume2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Beaker } from "lucide-react";
-import { GameAssetLoading } from "@/components/games/GameAssetLoadFailure";
+
 import { GameEndScreen } from "@/components/games/game/GameEndScreen";
 import { GameStartScreen } from "@/components/games/game/GameStartScreen";
-import { useScopedI18n } from "@/locales/client";
 import { useGameFullscreen } from "@/hooks/useGameFullscreen";
-import { useAccessibilitySettings } from "@/hooks/useAccessibilitySettings";
-
-import ConveyorBelt from "./ConveyorBelt";
-import CauldronStation from "./CauldronStation";
-import CustomerQueue from "./CustomerQueue";
-import TrashPortal from "./TrashPortal";
-import PotionRushEffectsLayer from "./PotionRushEffectsLayer";
-import PotionRushSoundController from "./PotionRushSoundController";
-import { DragHint, GameHint, OrderBanner, RoundTimer } from "./PotionRushOverlays";
-import { tx } from "@/lib/games/gameText";
+import { useSound } from "@/hooks/useSound";
+import type { PotionRushResultStats } from "@/lib/games/lessonGameResult";
+import {
+  createPotionRushLab,
+  potionRushLabReducer,
+  type PotionRushLabAction,
+  type PotionRushLabState,
+  type PotionRushReagent,
+} from "@/lib/games/potionRushLab";
 import { createRoundClock, type RoundClock } from "@/lib/games/roundClock";
-import { MAX_GAME_POINTS, pickShortSentences } from "@/lib/games/sentenceRound";
+import { MAX_GAME_POINTS } from "@/lib/games/sentenceRound";
+import { SENTENCE_REPLAY_LABEL, useSentencePrompt, type SentencePromptItem } from "@/lib/games/useSentencePrompt";
+import type { VocabularyItem } from "@/store/useGameStore";
+import { PotionLabBoard } from "./PotionLabBoard";
 
-const SHOP_IMAGES = {
-  wall: "/games/sentence/potion-rush/shop-wall.webp",
-  floor: "/games/sentence/potion-rush/shop-floor.webp",
-  counter: "/games/sentence/potion-rush/shop-counter.webp",
-};
-// The shop art is scenery: a slow or failed image must not hold the round back.
-const SHOP_IMAGE_WAIT_MS = 4_000;
-// A longer order cannot be brewed in a 60 second round.
-const MAX_ORDER_WORDS = 8;
 const ROUND_MS = 60_000;
-const VIRTUAL_WIDTH = 390;
-// The belt ends here. The floor below it would only make everything smaller on a short phone.
-const VIRTUAL_HEIGHT = 800;
-const POT_Y = 380;
-const BELT_CENTRE_Y = 720;
-const HINT_Y = 462;
-const SCORE_LINE_HEIGHT = 44;
-const BANNER_MARGIN = 8;
-// On a short phone the order would otherwise cover the customers.
-const SHORT_PHONE_SCALE = 0.85;
-const SHORT_PHONE_FONT_SCALE = 0.9;
-const BACK_IN_GAME_HINT = "กลับมาแล้ว เล่นต่อเลย";
-const ROTATE_NOTICE = "หมุนจอเป็นแนวตั้งเพื่อเล่น";
-const HOLD_SLOT_XS = [0, 1, 2].map((slot) => (VIRTUAL_WIDTH * (slot + 0.5)) / 3);
-
-const LAYOUT = {
-  wallH: 420,
-  floorH: 424,
-  counterY: 300,
-  customerY: 301,
-  cauldronY: 400,
-  beltY: BELT_CENTRE_Y,
-  trashX: VIRTUAL_WIDTH / 2,
-  trashY: 620,
-};
+const SERVE_DELAY_MS = 600;
+type PotionRushInput =
+  | { type: "select-word"; tokenId: string }
+  | { type: "select-reagent"; reagent: PotionRushReagent };
 
 export interface PotionRushGameResult {
   xp: number;
@@ -67,15 +36,62 @@ export interface PotionRushGameResult {
   correctAnswers?: number;
   totalAttempts?: number;
   durationMs?: number;
+  potionRush: PotionRushResultStats;
 }
 
 interface PotionRushGameProps {
-  vocabList: SentenceItem[];
-  difficulty: "easy" | "normal" | "hard" | "extreme";
-  onComplete: (results: PotionRushGameResult) => void;
+  vocabList: VocabularyItem[];
+  difficulty: PotionRushGameResult["difficulty"];
+  onComplete: (result: PotionRushGameResult) => void;
   autoStart?: boolean;
   restartOnComplete?: boolean;
   tutorialMode?: boolean;
+  classRound?: { seed: number; localStartedAt: number };
+}
+
+function LessonOrderPrompt({ item, tutorialMode }: { item: SentencePromptItem; tutorialMode: boolean }) {
+  const prompt = useSentencePrompt(item, { enabled: !tutorialMode });
+  if (prompt.hidden) {
+    return (
+      <button type="button" onClick={prompt.replay} className="arcade-hud-control inline-flex min-h-11 items-center gap-2 px-3 font-bold">
+        <Volume2 aria-hidden="true" className="size-4" />
+        {SENTENCE_REPLAY_LABEL}
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <p lang={prompt.kind === "thai" ? "th" : "en"} className="min-w-0 wrap-anywhere font-bold">{prompt.text}</p>
+      {item.audioUrl && !tutorialMode && (
+        <button
+          type="button"
+          onClick={prompt.replay}
+          aria-label="ฟังประโยคอีกครั้ง"
+          className="arcade-hud-control inline-grid size-11 shrink-0 place-items-center"
+        >
+          <Volume2 aria-hidden="true" className="size-5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function resultFor(round: PotionRushLabState, difficulty: PotionRushGameResult["difficulty"], durationMs: number, classOffsetMs = 0): PotionRushGameResult {
+  const attempts = round.acceptedWords + round.wrongWords;
+  return {
+    xp: round.score,
+    score: round.score,
+    accuracy: attempts ? round.acceptedWords / attempts : 0,
+    difficulty,
+    correctAnswers: round.score,
+    totalAttempts: MAX_GAME_POINTS,
+    durationMs,
+    potionRush: {
+      served: round.served,
+      serviceMs: round.serviceMs === null ? null : Math.min(ROUND_MS, classOffsetMs + round.serviceMs),
+    },
+  };
 }
 
 export default function PotionRushGame({
@@ -85,371 +101,156 @@ export default function PotionRushGame({
   autoStart = false,
   restartOnComplete = true,
   tutorialMode = false,
+  classRound,
 }: PotionRushGameProps) {
-  const t = useScopedI18n("pages.student.gamesPage.potionRush");
   const router = useRouter();
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const [containerNode, setContainerNode] = useState<HTMLDivElement | null>(null);
-  const [hasStarted, setHasStarted] = useState(false);
-  const roundSentences = useMemo(() => pickShortSentences(vocabList, MAX_ORDER_WORDS), [vocabList]);
-  const { containerRef: fsContainerRef, enterFullscreen, exitFullscreen } = useGameFullscreen();
-  useAccessibilitySettings(); // Verify hook is integrated
-
-  const { images, settled: shopImagesSettled } = useGameImages(SHOP_IMAGES);
-  const [waitedForImages, setWaitedForImages] = useState(false);
-  const assetsLoaded = shopImagesSettled || waitedForImages;
-
-
-  useEffect(() => {
-    const timer = setTimeout(() => setWaitedForImages(true), SHOP_IMAGE_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const startGame = usePotionRushStore((state) => state.startGame);
-  const tick = usePotionRushStore((state) => state.tick);
-  const gameState = usePotionRushStore((state) => state.gameState);
-  const reset = usePotionRushStore((state) => state.reset);
-  const score = usePotionRushStore((state) => state.score);
-  const completedSentences = usePotionRushStore(
-    (state) => state.completedSentences,
-  );
-  const totalXpEarned = usePotionRushStore((state) => state.totalXpEarned);
-
-  useEffect(() => {
-    if (gameState === "GAME_OVER") {
-      if (restartOnComplete && (autoStart || tutorialMode)) {
-        startGame(roundSentences, difficulty);
-        return;
-      }
-      exitFullscreen();
-      const finished = usePotionRushStore.getState();
-      onComplete({
-        xp: finished.totalXpEarned,
-        accuracy: potionRushAccuracy(finished),
-        difficulty: difficulty,
-        score: finished.score,
-        correctAnswers: finished.score,
-        totalAttempts: MAX_GAME_POINTS,
-        durationMs: Math.round(finished.gameTime * 1000),
-      });
-    }
-  }, [gameState, autoStart, restartOnComplete, tutorialMode, difficulty, roundSentences, onComplete, exitFullscreen, startGame]);
-
-  // Mobile-first portrait reference. The scene sits at the bottom, under the
-  // thumbs, and any spare height at the top goes to the score line and the order.
-  const scale = Math.min(dimensions.width / VIRTUAL_WIDTH, dimensions.height / VIRTUAL_HEIGHT);
-  const sceneWidth = VIRTUAL_WIDTH * scale;
-  const stageX = (dimensions.width - sceneWidth) / 2;
-  const stageY = dimensions.height - VIRTUAL_HEIGHT * scale;
-  const needsPortrait = dimensions.width > dimensions.height && dimensions.height < 500;
-
-  const toScreen = (x: number, y: number) => ({ x: stageX + x * scale, y: stageY + y * scale });
-  const potCentres = [0, 1, 2].map((slot) => toScreen(HOLD_SLOT_XS[slot], POT_Y)) as [
-    { x: number; y: number },
-    { x: number; y: number },
-    { x: number; y: number },
-  ];
-  const bannerLeft = stageX + BANNER_MARGIN;
-  const slotCentres = potCentres.map((pot) => pot.x - bannerLeft) as [number, number, number];
-
-  // The placeholder below is swapped for the real frame, so watch whichever is
-  // mounted. Otherwise entering fullscreen leaves a stale size and clips the belt.
-  useEffect(() => {
-    const el = containerNode;
-    if (!el) return;
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        const { width, height } = entry.contentRect;
-        if (width > 0 && height > 0) {
-          setDimensions({ width, height });
-        }
-      }
-    });
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [containerNode]);
-  const setFrameNode = useCallback((node: HTMLDivElement | null) => {
-    setContainerNode(node);
-    (fsContainerRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
-  }, [fsContainerRef]);
-
-  // The round runs on real time, so a slow or hidden phone ends with everyone else.
-  // A tutorial has no round to end, so it keeps counting frames.
+  const { containerRef, enterFullscreen, exitFullscreen } = useGameFullscreen();
+  const { playSound } = useSound();
+  const [round, setRound] = useState<PotionRushLabState | null>(null);
+  const [seconds, setSeconds] = useState(ROUND_MS / 1000);
+  const roundRef = useRef<PotionRushLabState | null>(null);
   const clockRef = useRef<RoundClock | null>(null);
+  const startedAtRef = useRef(0);
+  const classOffsetRef = useRef(0);
+  const classDeadlineRef = useRef<number | undefined>(undefined);
+  const classRoundRef = useRef(classRound);
+  useEffect(() => { classRoundRef.current = classRound; }, [classRound]);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
+
+  const start = useCallback(() => {
+    const liveRound = classRoundRef.current;
+    const current = createPotionRushLab(vocabList, liveRound?.seed ?? Math.floor(Math.random() * 0x100000000));
+    classOffsetRef.current = liveRound ? Math.max(0, Date.now() - liveRound.localStartedAt) : 0;
+    startedAtRef.current = performance.now();
+    classDeadlineRef.current = liveRound ? startedAtRef.current + ROUND_MS - classOffsetRef.current : undefined;
+    roundRef.current = current;
+    setRound(current);
+    setSeconds(Math.ceil(Math.max(0, ROUND_MS - classOffsetRef.current) / 1000));
+    if (current.recipe) enterFullscreen();
+    else if (!tutorialMode) {
+      onCompleteRef.current(resultFor(current, difficulty, 0));
+    }
+  }, [vocabList, difficulty, enterFullscreen, tutorialMode]);
 
   useEffect(() => {
-    if (gameState !== "PLAYING" || tutorialMode) return;
-    const clock = createRoundClock({
+    if ((autoStart || tutorialMode) && !roundRef.current) start();
+  }, [autoStart, tutorialMode, start]);
+
+  const applyAction = useCallback((action: PotionRushLabAction) => {
+    const current = roundRef.current;
+    if (!current) return;
+    const next = potionRushLabReducer(current, action);
+    if (next === current) return;
+    roundRef.current = next;
+    setRound(next);
+    if (next.feedback?.sequence === current.feedback?.sequence) return;
+
+    switch (next.feedback?.kind) {
+      case "word-correct": playSound("clinking"); break;
+      case "word-wrong":
+      case "reagent-wrong": playSound("error"); break;
+      case "reagent-correct": playSound("bubbling"); break;
+      case "served": playSound("cash-register"); break;
+    }
+  }, [playSound]);
+
+  const playing = round !== null && round.phase !== "ended";
+  useEffect(() => {
+    if (!playing) return;
+
+    const finish = () => {
+      const current = roundRef.current;
+      if (!current || current.phase === "ended") return;
+      const elapsedMs = Math.min(ROUND_MS, Math.max(0, performance.now() - startedAtRef.current));
+      const finished = potionRushLabReducer(current, { type: "timeout", elapsedMs });
+      roundRef.current = finished;
+      setRound(finished);
+      setSeconds(0);
+      exitFullscreen();
+      onCompleteRef.current(resultFor(finished, difficulty, Math.round(elapsedMs), classOffsetRef.current));
+    };
+
+    const clock = tutorialMode ? null : createRoundClock({
       durationMs: ROUND_MS,
-      onExpire: () => {
-        const store = usePotionRushStore.getState();
-        if (store.gameState === "PLAYING") store.endGame(ROUND_MS / 1000);
-      },
+      deadlineAt: classDeadlineRef.current,
+      onExpire: finish,
     });
-    clock.start();
     clockRef.current = clock;
+    clock?.start();
+    const update = () => {
+      const frame = clock?.tick();
+      if (frame) setSeconds(Math.ceil(frame.remainingMs / 1000));
+      if (frame?.isOver) return;
+      const elapsedMs = performance.now() - startedAtRef.current;
+      const current = roundRef.current;
+      if (current?.phase === "served" && current.recipe && current.serviceMs !== null && elapsedMs >= current.serviceMs + SERVE_DELAY_MS) {
+        applyAction({ type: "next", recipeId: current.recipe.id, elapsedMs });
+      } else {
+        applyAction({ type: "tick", elapsedMs });
+      }
+    };
+    update();
+    const timer = window.setInterval(update, 100);
+
     return () => {
-      clock.stop();
+      window.clearInterval(timer);
+      clock?.stop();
       clockRef.current = null;
     };
-  }, [gameState, tutorialMode]);
+  }, [applyAction, difficulty, exitFullscreen, playing, tutorialMode]);
 
-  // Say so when the player comes back: the clock kept running while they were away.
-  useEffect(() => {
-    if (gameState !== "PLAYING" || tutorialMode) return;
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") usePotionRushStore.getState().showHint(BACK_IN_GAME_HINT);
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [gameState, tutorialMode]);
-
-  // Game loop with requestAnimationFrame
-  const lastFrameRef = useRef<number>(0);
-  const rafRef = useRef<number>(0);
-
-  useEffect(() => {
-    const isRunning = gameState === "PLAYING" && dimensions.width > 0 && dimensions.height > 0;
-    if (!isRunning) {
-      lastFrameRef.current = 0;
-      return;
-    }
-
-    const loop = (timestamp: number) => {
-      const clock = clockRef.current;
-      if (clock) {
-        const frame = clock.tick(timestamp);
-        for (const stepMs of frame.stepsMs) tick(stepMs / 1000, VIRTUAL_WIDTH);
-        usePotionRushStore.getState().syncGameTime((ROUND_MS - frame.remainingMs) / 1000);
-      } else {
-        const delta = lastFrameRef.current ? timestamp - lastFrameRef.current : 16.67;
-        lastFrameRef.current = timestamp;
-        tick(Math.min(delta, 50) / 1000, VIRTUAL_WIDTH);
-      }
-      rafRef.current = requestAnimationFrame(loop);
-    };
-
-    rafRef.current = requestAnimationFrame(loop);
-    return () => {
-      cancelAnimationFrame(rafRef.current);
-      lastFrameRef.current = 0;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameState, dimensions.width, dimensions.height]);
-
-  useEffect(() => {
-    return () => reset();
-  }, [reset]);
-
-  useEffect(() => {
-    if ((autoStart || tutorialMode) && assetsLoaded && !hasStarted && roundSentences.length > 0) {
-      setHasStarted(true);
-      enterFullscreen();
-      startGame(roundSentences, difficulty);
-    }
-  }, [autoStart, tutorialMode, assetsLoaded, hasStarted, roundSentences, difficulty, enterFullscreen, startGame]);
-
-  if (dimensions.width === 0)
-    return <div ref={setContainerNode} className="h-full min-h-0 w-full bg-slate-950" />;
+  const dispatch = (action: PotionRushInput) => {
+    if (clockRef.current?.tick().isOver) return;
+    applyAction({ ...action, elapsedMs: performance.now() - startedAtRef.current });
+  };
 
   return (
-    <div ref={setFrameNode} className="h-full min-h-0 w-full relative font-sans overflow-hidden bg-slate-950 rounded-none touch-none select-none">
-      <PotionRushSoundController />
-
-      <AnimatePresence>
-        {!hasStarted && !autoStart && !tutorialMode && (
-          <GameStartScreen
-            gameTitle={t("title")}
-            gameSubtitle={t("gameSubtitle")}
-            icon={Beaker}
-            vocabulary={vocabList}
-            instructions={[
-              { step: 1, text: t("instructions.step1") },
-              { step: 2, text: t("instructions.step2") },
-              { step: 3, text: t("instructions.step3") },
-            ]}
-            proTip={t("proTip")}
-            controls={[
-              {
-                label: t("controls.match"),
-                keys: t("controls.matchKeys"),
-                color: "bg-amber-500",
-              },
-              {
-                label: t("controls.drag"),
-                keys: t("controls.dragKeys"),
-                color: "bg-emerald-500",
-              },
-            ]}
-            startButtonText={t("startButton")}
-            onStart={() => {
-              setHasStarted(true);
-              enterFullscreen();
-              startGame(roundSentences, difficulty);
-            }}
-          />
-        )}
-      </AnimatePresence>
-
-      {hasStarted && (
-        <div
-          className="absolute top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-2 py-1.5 text-white pointer-events-none"
-          style={{ left: stageX, width: sceneWidth, height: SCORE_LINE_HEIGHT }}
-        >
-          <div className="justify-self-start rounded-full bg-black/55 px-2.5 py-1 text-sm font-black text-amber-300 drop-shadow-lg">
-            {t("hud.score")} {score}/{MAX_GAME_POINTS}
-          </div>
-          <div className="flex items-center gap-1 rounded-full border border-amber-500/35 bg-black/55 px-2.5 py-0.5 text-lg font-black tabular-nums text-amber-300 drop-shadow-lg">
-            ⏱️ <RoundTimer />
-          </div>
-          <div className="justify-self-end rounded-full bg-black/55 px-2.5 py-1 text-sm font-black text-white drop-shadow-lg">
-            {t("hud.served")} {completedSentences}
-          </div>
-        </div>
-      )}
-
-      {!hasStarted && (autoStart || tutorialMode) && <GameAssetLoading />}
-
-      {hasStarted && gameState === "PLAYING" && (
-        <>
-          <OrderBanner
-            top={SCORE_LINE_HEIGHT}
-            left={bannerLeft}
-            right={stageX + BANNER_MARGIN}
-            slotCentres={slotCentres}
-            promptEnabled={!tutorialMode}
-            fontScale={scale < SHORT_PHONE_SCALE ? SHORT_PHONE_FONT_SCALE : 1}
-          />
-          <GameHint top={toScreen(0, HINT_Y).y} />
-          {!tutorialMode && <DragHint from={toScreen(VIRTUAL_WIDTH / 2, BELT_CENTRE_Y)} potCentres={potCentres} />}
-        </>
-      )}
-
-      {needsPortrait && (
-        <div role="status" className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/95 text-white">
-          <span className="text-5xl" aria-hidden="true">📱</span>
-          <p className="mt-3 text-lg font-black">{ROTATE_NOTICE}</p>
-        </div>
-      )}
-
-      <div className="relative">
-        <Stage
-          width={dimensions.width}
-          height={dimensions.height}
-          scaleX={scale}
-          scaleY={scale}
-          x={stageX}
-          y={stageY}
-        >
-          {/* Three layers, so the moving words do not redraw the shop every frame. */}
-          <Layer listening={false}>
-            {images.wall && (
-              <KonvaImage
-                image={images.wall}
-                width={VIRTUAL_WIDTH}
-                height={LAYOUT.wallH}
-              />
-            )}
-
-            {images.floor && (
-              <KonvaImage
-                image={images.floor}
-                y={LAYOUT.wallH}
-                width={VIRTUAL_WIDTH}
-                height={LAYOUT.floorH}
-              />
-            )}
-          </Layer>
-
-          <Layer>
-            <CustomerQueue y={LAYOUT.customerY} width={VIRTUAL_WIDTH} />
-
-            {images.counter && (
-              <KonvaImage
-                image={images.counter}
-                y={LAYOUT.counterY}
-                width={VIRTUAL_WIDTH}
-                height={160}
-                listening={false}
-              />
-            )}
-
-            <CauldronStation
-              y={LAYOUT.cauldronY}
-              width={VIRTUAL_WIDTH}
-            />
-
-            {/* Word Holding Area (3 slots) */}
-            <Group y={510} listening={false}>
-              {HOLD_SLOT_XS.map((slotX, i) => {
-                return (
-                  <Group key={i} x={slotX}>
-                    <Rect
-                      x={-40}
-                      y={-30}
-                      width={80}
-                      height={60}
-                      fill="rgba(0, 0, 0, 0.4)"
-                      stroke="rgba(255, 255, 255, 0.25)"
-                      strokeWidth={2}
-                      cornerRadius={10}
-                      dash={[6, 4]}
-                    />
-                    <Text
-                      text={tx("HOLD")}
-                      fontSize={11}
-                      fontStyle="bold"
-                      fill="rgba(255, 255, 255, 0.8)"
-                      align="center"
-                      width={80}
-                      x={-40}
-                      y={-6}
-                    />
-                  </Group>
-                );
-              })}
-            </Group>
-
-          </Layer>
-
-          <Layer>
-            <TrashPortal x={LAYOUT.trashX} y={LAYOUT.trashY} />
-
-            <ConveyorBelt
-              y={LAYOUT.beltY}
-              width={VIRTUAL_WIDTH}
-              layout={LAYOUT}
-            />
-
-            <PotionRushEffectsLayer />
-          </Layer>
-        </Stage>
-      </div>
-
-      {gameState === "GAME_OVER" && (
-        <GameEndScreen
-          status="victory"
-          title={t("messages.victory")}
-          subtitle={t("messages.victoryDesc")}
-          score={score}
-          xp={totalXpEarned}
-          accuracy={potionRushAccuracy(usePotionRushStore.getState())}
-          customStats={[
-            {
-              label: t("messages.customersServed"),
-              value: completedSentences,
-            },
+    <div ref={containerRef} className="relative h-full min-h-0 w-full overflow-hidden bg-[#17333b]" data-testid="potion-rush-game">
+      {!round && !autoStart && !tutorialMode && (
+        <GameStartScreen
+          gameTitle="ร้านยาวิเศษ"
+          icon={Beaker}
+          vocabulary={vocabList}
+          instructions={[
+            { step: 1, text: "แตะคำภาษาอังกฤษตามลำดับเพื่อประกอบประโยค" },
+            { step: 2, text: "เติมวัตถุดิบตามสูตรเพื่อปรุงยาให้สำเร็จ" },
+            { step: 3, text: "เสิร์ฟให้ทันเวลาของลูกค้า คนถัดไปจะเข้ามาเอง" },
           ]}
-          restartButtonText={t("messages.openAgain")}
-          onRestart={() => {
-            enterFullscreen();
-            startGame(roundSentences, difficulty);
-          }}
+          startButtonText="เปิดร้าน"
+          onStart={start}
+        />
+      )}
+
+      {round?.recipe && round.phase !== "ended" && (
+        <PotionLabBoard
+          round={round}
+          seconds={seconds}
+          onSelectWord={(tokenId) => dispatch({ type: "select-word", tokenId })}
+          onSelectReagent={(reagent) => dispatch({ type: "select-reagent", reagent })}
+          activePrompt={round.phase === "words" ? (
+            <LessonOrderPrompt key={round.recipe.id} item={round.recipe.sentence} tutorialMode={tutorialMode} />
+          ) : undefined}
+        />
+      )}
+
+      {round?.phase === "ended" && restartOnComplete && round.recipe && (
+        <GameEndScreen
+          status="complete"
+          title="จบรอบปรุงยา"
+          score={round.score}
+          xp={round.score}
+          accuracy={resultFor(round, difficulty, 0).accuracy}
+          customStats={[{ label: "เสิร์ฟแล้ว", value: round.served }]}
+          restartButtonText="เปิดร้านอีกครั้ง"
+          onRestart={start}
           onExit={() => router.push("/")}
         />
+      )}
+      {round?.endReason === "no-recipes" && (
+        <p role="status" className="grid h-full place-items-center p-6 text-center font-bold text-white">
+          บทเรียนนี้ยังไม่มีประโยคสำหรับปรุงยา
+        </p>
       )}
     </div>
   );

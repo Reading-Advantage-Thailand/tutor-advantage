@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import type { AdvantageArcadeRuntime as ArcadeRuntimeComponent } from "@/components/lesson/AdvantageArcadeRuntime"
 import { t } from "@/lib/i18n"
 import type { LiveLessonGameCategory } from "@/lib/liveLessonGames"
+import { createStudentArcadeGame } from "./StudentArcadeGame"
 
 // ─── Loading / error UI ──────────────────────────────────────────────────────
 
@@ -92,7 +93,7 @@ export class GameErrorBoundary extends Component<{ children: ReactNode }, { fail
 
 const GAME_LOADERS = {
   "abyssal-well": () => import("@/components/games/sentence/abyssal-well/AbyssalWellGame").then((m) => m.AbyssalWellGame),
-  "castle-defense": () => import("@/components/games/sentence/castle-defense/CastleDefenseGame").then((m) => m.CastleDefenseGame),
+  "castle-defense": () => import("@tutor-advantage/lesson-arcade/castle-defense").then((m) => createStudentArcadeGame("castle-defense", m.default)),
   "devourer-slime": () => import("@/components/games/sentence/devourer-slime/DevourerSlimeGame").then((m) => m.DevourerSlimeGame),
   "dungeon-liberator": () => import("@/components/games/sentence/dungeon-liberator/DungeonLiberatorGame").then((m) => m.DungeonLiberatorGame),
   "griffin-riders-escape": () => import("@/components/games/sentence/griffin-riders-escape/GriffinRidersEscapeGame").then((m) => m.GriffinRidersEscapeGame),
@@ -101,8 +102,7 @@ const GAME_LOADERS = {
   "gryphon-patrol": () => import("@/components/games/sentence/gryphon-patrol/GryphonPatrolGame"),
   "haunted-library": () => import("@/components/games/sentence/haunted-library/HauntedLibraryGame").then((m) => m.HauntedLibraryGame),
   "labyrinth-goblin-king": () => import("@/components/games/sentence/labyrinth-goblin-king/LabyrinthGoblinKingGame").then((m) => m.LabyrinthGoblinKingGame),
-  // Default export: next/dynamic resolves `module.default` itself.
-  "potion-rush": () => import("@/components/games/sentence/potion-rush/PotionRushGame"),
+  "potion-rush": () => import("@tutor-advantage/lesson-arcade/potion-rush").then((m) => createStudentArcadeGame("potion-rush", m.default)),
   "realm-carver": () => import("@/components/games/sentence/realm-carver/RealmCarverGame").then((m) => m.RealmCarverGame),
   "rune-forge-chamber": () => import("@/components/games/sentence/rune-forge-chamber/RuneForgeChamberGame").then((m) => m.RuneForgeChamberGame),
   "shadow-gate-dungeon": () => import("@/components/games/sentence/shadow-gate-dungeon/ShadowGateDungeonGame").then((m) => m.ShadowGateDungeonGame),
@@ -111,11 +111,11 @@ const GAME_LOADERS = {
   "village-guardian": () => import("@/components/games/sentence/village-guardian/VillageGuardianGame").then((m) => m.VillageGuardianGame),
   "alchemists-synthesis": () => import("@/components/games/vocabulary/alchemists-synthesis/AlchemistsSynthesisGame").then((m) => m.AlchemistsSynthesisGame),
   "archers-revenge": () => import("@/components/games/vocabulary/archers-revenge/ArchersRevengeGame").then((m) => m.ArchersRevengeGame),
-  "dragon-flight": () => import("@/components/games/vocabulary/dragon-flight/DragonFlightGame").then((m) => m.DragonFlightGame),
+  "dragon-flight": () => import("@tutor-advantage/lesson-arcade/dragon-flight").then((m) => createStudentArcadeGame("dragon-flight", m.default)),
   "enchanted-library": () => import("@/components/games/vocabulary/enchanted-library/EnchantedLibraryGame").then((m) => m.EnchantedLibraryGame),
   "paladins-twin-soul": () => import("@/components/games/vocabulary/paladins-twin-soul/PaladinsTwinSoulGame").then((m) => m.PaladinsTwinSoulGame),
   "rune-match": () => import("@/components/games/vocabulary/rune-match/RuneMatchGame").then((m) => m.RuneMatchGame),
-  "wizard-vs-zombie": () => import("@/components/games/vocabulary/wizard-vs-zombie/WizardZombieGame").then((m) => m.WizardZombieGame),
+  "wizard-vs-zombie": () => import("@tutor-advantage/lesson-arcade/wizard-vs-zombie").then((m) => createStudentArcadeGame("wizard-vs-zombie", m.default)),
 } as const
 
 /** Canonical ids of the games the arcade runtime can render. */

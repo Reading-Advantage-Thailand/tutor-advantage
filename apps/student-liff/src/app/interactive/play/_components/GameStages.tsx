@@ -6,6 +6,8 @@ import { Check, Eye, Gamepad2, Gift, Search } from "lucide-react";
 import { Chip, IconTile } from "@/components/mobile";
 import { lessonCardClass, PhaseColumn } from "@/components/lesson/PhaseBlocks";
 import { ReedyMini } from "@/components/mascot/ReedyMini";
+import { isLessonArcadeGame } from "@tutor-advantage/lesson-arcade";
+import { ArcadeFirstAction } from "@/components/lesson/ArcadeFirstAction";
 import type { LiveLessonGame } from "@/lib/liveLessonGames";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -205,10 +207,31 @@ export function GameTutorialStage({ selectedTitle, steps }: { selectedTitle: str
 }
 
 /** Seconds until the game starts (reading face, tabular: the number ticks). */
-export function GameCountdownStage({ countdownLeft, selectedTitle }: { countdownLeft: number; selectedTitle: string }) {
+export function GameCountdownStage({ countdownLeft, selectedTitle, gameId }: { countdownLeft: number; selectedTitle: string; gameId?: string }) {
+  if (isLessonArcadeGame(gameId)) {
+    return (
+      <div className="phase-enter fixed inset-0 z-50 flex h-dvh w-screen flex-col overflow-y-auto overscroll-contain bg-app px-3 pt-[var(--safe-top)] pb-[var(--safe-bottom)]">
+        <div className="m-auto flex w-full max-w-sm shrink-0 flex-col gap-3 py-2">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <div className="min-w-0">
+              <p lang="en" className="font-heading text-xl font-bold leading-tight text-fg">{selectedTitle}</p>
+              <p className="mt-1 text-sm leading-relaxed text-fg-muted">{t("interactivePlay.gameStartsAutomatically")}</p>
+            </div>
+            <p role="timer" aria-live="polite" aria-atomic="true"
+              className="grid size-14 shrink-0 place-items-center rounded-full border border-clay-rim bg-surface text-3xl font-semibold tabular-nums text-brand-fg">
+              {countdownLeft}
+            </p>
+          </div>
+          <div className={cn("overflow-hidden rounded-xl", gameId === "dragon-flight" ? "h-[clamp(230px,56dvh,310px)]" : "h-[clamp(260px,68dvh,420px)]")}>
+            <ArcadeFirstAction gameId={gameId} autoDemo />
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="phase-enter fixed inset-0 z-50 flex h-dvh w-screen items-center justify-center overflow-hidden bg-app p-6 text-center">
-      <div className="flex w-full max-w-sm flex-col items-center">
+    <div className="phase-enter fixed inset-0 z-50 flex h-dvh w-screen justify-center overflow-y-auto bg-app p-4 text-center sm:p-6">
+      <div className="my-auto flex w-full max-w-sm flex-col items-center">
         <Chip tone="brand" size="md" icon={Gamepad2}>{t("interactivePlay.getReady")}</Chip>
         {/* The seconds left are read out politely as they change. A live region
             mounted with its text already in it is often not announced, so the
@@ -217,11 +240,12 @@ export function GameCountdownStage({ countdownLeft, selectedTitle }: { countdown
           role="timer"
           aria-live="polite"
           aria-atomic="true"
-          className="mt-7 flex size-[clamp(11rem,58vw,15rem)] items-center justify-center rounded-full border-[1.5px] border-clay-rim bg-surface text-[clamp(5.5rem,30vw,8.5rem)] leading-none font-semibold text-brand-fg tabular-nums shadow-[var(--shadow-card)]"
+          className={cn("flex items-center justify-center rounded-full border-[1.5px] border-clay-rim bg-surface leading-none font-semibold text-brand-fg tabular-nums shadow-(--shadow-card)",
+            "mt-7 size-[clamp(11rem,58vw,15rem)] text-[clamp(5.5rem,30vw,8.5rem)]")}
         >
           {countdownLeft}
         </p>
-        <p lang="en" className="mt-7 font-heading text-2xl leading-[1.3] font-bold text-fg">
+        <p lang="en" className="mt-3 font-heading text-2xl leading-[1.3] font-bold text-fg">
           {selectedTitle}
         </p>
         <p className="mt-1.5 text-sm leading-[1.6] text-fg-muted">{t("interactivePlay.gameStartsAutomatically")}</p>

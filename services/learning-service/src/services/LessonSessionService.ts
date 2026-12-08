@@ -259,6 +259,11 @@ export type GamePhaseStatus =
   | "playing"
   | "results";
 
+export interface PotionRushResult {
+  served: number;
+  serviceMs: number | null;
+}
+
 export interface GamePhaseResult {
   studentId: string;
   name: string;
@@ -267,6 +272,9 @@ export interface GamePhaseResult {
   correct?: number;
   total?: number;
   durationMs?: number;
+  potionRush?: PotionRushResult;
+  /** Calculated for the current results payload. */
+  potionRushRank?: number;
   submittedAt: number;
 }
 
@@ -450,6 +458,9 @@ const DEFAULT_GAME_BY_CATEGORY: Partial<Record<GameCategory, string>> = {
 // Clients should already stay at 10 per game; the extra room covers one that does
 // not. Game scores are client-reported and only count as lesson points.
 export const MAX_GAME_SCORE = 30;
+const MAX_POTION_RUSH_SCORE = 10;
+const MAX_POTION_RUSH_SERVES = 100;
+const POTION_RUSH_ROUND_MS = 60_000;
 
 // How long a lesson waits for its tutor to reconnect before the room closes.
 export const TUTOR_RECONNECT_GRACE_MS = 10 * 60_000;
@@ -478,6 +489,40 @@ function cloneJson<T>(value: T): T {
 
 function isRecord(value: unknown): value is Record<string, any> {
   return typeof value === "object" && value !== null;
+}
+
+function readPotionRushResult(value: unknown): PotionRushResult | undefined {
+  if (!isRecord(value) || Array.isArray(value)) return undefined;
+  const { served, serviceMs } = value;
+  if (!Number.isInteger(served) || served < 0 || served > MAX_POTION_RUSH_SERVES) return undefined;
+  if (served === 0) return serviceMs === null ? { served, serviceMs } : undefined;
+  if (!Number.isInteger(serviceMs) || serviceMs < 0 || serviceMs > POTION_RUSH_ROUND_MS) return undefined;
+  return { served, serviceMs };
+}
+
+function getRankedPotionRushResults(results: GamePhaseState["results"]): GamePhaseState["results"] {
+  const payload: GamePhaseState["results"] = Object.fromEntries(
+    Object.entries(results).map(([id, { potionRush, potionRushRank: _previousRank, ...result }]) => {
+      const stats = result.gameId === "potion-rush" ? readPotionRushResult(potionRush) : undefined;
+      return [id, stats ? { ...result, potionRush: stats } : result];
+    }),
+  );
+
+  const measured = Object.entries(payload).flatMap(([id, result]) => {
+    const stats = result.potionRush;
+    return stats?.serviceMs != null ? [{ id, served: stats.served, serviceMs: stats.serviceMs }] : [];
+  });
+  measured.sort((left, right) => right.served - left.served || left.serviceMs - right.serviceMs);
+
+  let rank = 0;
+  for (const [index, entry] of measured.entries()) {
+    const previous = measured[index - 1];
+    if (!previous || entry.served !== previous.served || entry.serviceMs !== previous.serviceMs) {
+      rank = index + 1;
+    }
+    payload[entry.id].potionRushRank = rank;
+  }
+  return payload;
 }
 
 function toNonNegativeInteger(value: unknown): number | undefined {
@@ -1257,7 +1302,11 @@ class LessonSessionService {
     return {
       ...session.gameState,
       votes: { ...session.gameState.votes },
-      results: { ...session.gameState.results },
+      // Rank the merged results every time. Bus messages and checkpoints can
+      // contain an earlier ranking from before other students submitted.
+      results: session.gameState.selectedGameId === "potion-rush"
+        ? getRankedPotionRushResults(session.gameState.results ?? {})
+        : { ...session.gameState.results },
       voteFirstSeen: { ...session.gameState.voteFirstSeen },
       leadingGameId: session.gameState.status === "voting"
         ? this.pickVoteWinner(session.gameState)
@@ -1419,7 +1468,7 @@ class LessonSessionService {
   submitGameResult(
     sessionId: string,
     studentId: string,
-    result: { gameId?: string; score?: number; correct?: number; total?: number; durationMs?: number },
+    result: { gameId?: string; score?: number; correct?: number; total?: number; durationMs?: number; potionRush?: unknown },
   ): { session: LessonSession; gameState: GamePhaseState; accepted: boolean; allSubmitted: boolean } | null {
     const session = this.sessions.get(sessionId);
     const gameState = session?.gameState;
@@ -1464,7 +1513,9 @@ class LessonSessionService {
     // rather than reject it: a dropped result leaves the student shown as still
     // playing. Game points are only lesson points, not money-bearing metrics.
     // Keep this value in the participant tally so student and tutor views agree.
-    const score = Math.min(result.score ?? 0, MAX_GAME_SCORE);
+    const isPotionRush = gameId === "potion-rush";
+    const score = Math.min(result.score ?? 0, isPotionRush ? MAX_POTION_RUSH_SCORE : MAX_GAME_SCORE);
+    const potionRush = isPotionRush ? readPotionRushResult(result.potionRush) : undefined;
     const durationMs = result.durationMs;
     participant.score = (participant.score || 0) + score;
     participant.scoreAt = Date.now();
@@ -1478,6 +1529,7 @@ class LessonSessionService {
       correct,
       total,
       durationMs,
+      ...(potionRush ? { potionRush } : {}),
       submittedAt: Date.now(),
     };
     // Keep the game mounted for students who have not submitted yet. The

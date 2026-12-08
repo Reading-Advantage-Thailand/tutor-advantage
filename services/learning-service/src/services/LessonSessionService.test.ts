@@ -1150,6 +1150,114 @@ describe("lessonSessionService", () => {
     });
   });
 
+  describe("Potion Rush game results", () => {
+    const startGame = (studentIds: string[], gameId = "potion-rush") => {
+      const session = service.createSession("tutor-1", "socket-1", "article-1", {}, "class-1");
+      for (const id of studentIds) service.joinSessionByClassId("class-1", id, id, `socket-${id}`);
+      service.setPhase(session.sessionId, SENTENCE_GAME_PHASE);
+      service.submitGameVote(session.sessionId, studentIds[0], gameId);
+      service.lockGameVote(session.sessionId);
+      service.markGamePlaying(session.sessionId);
+      return session;
+    };
+
+    it("ranks positive serves by count, then time, with competition ties", () => {
+      const session = startGame(["a", "b", "c", "d", "zero", "legacy"]);
+      service.submitGameResult(session.sessionId, "a", { score: 10, potionRush: { served: 2, serviceMs: 5_000 } });
+      service.submitGameResult(session.sessionId, "b", { score: 3, potionRush: { served: 3, serviceMs: 20_000 } });
+      service.submitGameResult(session.sessionId, "c", { score: 5, potionRush: { served: 3, serviceMs: 20_000 } });
+      service.submitGameResult(session.sessionId, "d", { score: 7, potionRush: { served: 2, serviceMs: 2_000 } });
+      service.submitGameResult(session.sessionId, "zero", { score: 4, potionRush: { served: 0, serviceMs: null } });
+      const final = service.submitGameResult(session.sessionId, "legacy", { score: 8 });
+
+      expect(final?.gameState.status).toBe("results");
+      const results = final?.gameState.results;
+      expect([results?.b.potionRushRank, results?.c.potionRushRank, results?.d.potionRushRank, results?.a.potionRushRank])
+        .toEqual([1, 1, 3, 4]);
+      expect(results?.zero.potionRushRank).toBeUndefined();
+      expect(results?.zero.potionRush).toEqual({ served: 0, serviceMs: null });
+      expect(results?.legacy.potionRushRank).toBeUndefined();
+      expect(session.gameState?.results.b.potionRushRank).toBeUndefined();
+    });
+
+    it.each([
+      null,
+      [],
+      {},
+      { served: -1, serviceMs: 5 },
+      { served: 101, serviceMs: 5 },
+      { served: 1.5, serviceMs: 5 },
+      { served: "2", serviceMs: 5 },
+      { served: 0, serviceMs: 0 },
+      { served: 1 },
+      { served: 1, serviceMs: null },
+      { served: 1, serviceMs: -1 },
+      { served: 1, serviceMs: 60_001 },
+      { served: 1, serviceMs: 1.5 },
+      { served: 1, serviceMs: "5" },
+    ].map((potionRush) => ({ potionRush })))("accepts the result while ignoring malformed stats $potionRush", ({ potionRush }) => {
+      const session = startGame(["student"]);
+      const result = service.submitGameResult(session.sessionId, "student", { score: 6, potionRush });
+
+      expect(result?.accepted).toBe(true);
+      expect(result?.gameState.results.student.score).toBe(6);
+      expect(result?.gameState.results.student.potionRush).toBeUndefined();
+      expect(result?.gameState.results.student.potionRushRank).toBeUndefined();
+    });
+
+    it("caps lesson points at ten and accepts the numeric limits for the active game", () => {
+      const session = startGame(["a", "b"]);
+      const first = {
+        score: 26,
+        potionRush: { served: 100, serviceMs: 60_000, unrecognized: 1 },
+        potionRushRank: 42,
+      };
+      service.submitGameResult(session.sessionId, "a", first);
+      const final = service.submitGameResult(session.sessionId, "b", { score: 12, potionRush: { served: 100, serviceMs: 0 } });
+
+      expect(final?.gameState.results.a).toMatchObject({ score: 10, potionRush: { served: 100, serviceMs: 60_000 }, potionRushRank: 2 });
+      expect(final?.gameState.results.a.potionRush).toEqual({ served: 100, serviceMs: 60_000 });
+      expect(final?.gameState.results.b).toMatchObject({ score: 10, potionRush: { served: 100, serviceMs: 0 }, potionRushRank: 1 });
+      expect(session.participants.get("a")?.score).toBe(10);
+
+      const duplicate = service.submitGameResult(session.sessionId, "a", { score: 6, potionRush: { served: 100, serviceMs: 0 } });
+      expect(duplicate?.accepted).toBe(false);
+      expect(duplicate?.gameState.results.a.potionRushRank).toBe(2);
+      expect(session.participants.get("a")?.score).toBe(10);
+    });
+
+    it("ignores Potion Rush metadata when a different game is active", () => {
+      const session = startGame(["student"], "castle-defense");
+      const result = service.submitGameResult(session.sessionId, "student", { score: 24, potionRush: { served: 2, serviceMs: 2_000 } });
+
+      expect(result?.gameState.results.student).toMatchObject({ gameId: "castle-defense", score: 24 });
+      expect(result?.gameState.results.student.potionRush).toBeUndefined();
+      expect(result?.gameState.results.student.potionRushRank).toBeUndefined();
+    });
+
+    it("recalculates ranks after merging a remote result without changing the stored snapshot", () => {
+      const session = startGame(["a", "b"]);
+      const first = service.submitGameResult(session.sessionId, "a", { score: 7, potionRush: { served: 3, serviceMs: 9_000 } });
+      service.applyRemoteEvent(session.sessionId, "game_results_updated", {
+        gameState: {
+          ...first?.gameState,
+          results: {
+            b: {
+              studentId: "b", name: "b", gameId: "potion-rush", score: 10, submittedAt: Date.now(),
+              potionRush: { served: 2, serviceMs: 2_000 }, potionRushRank: 1,
+            },
+          },
+        },
+      });
+
+      const merged = service.getGameStatePayload(session);
+      expect(merged?.status).toBe("results");
+      expect(merged?.results.a.potionRushRank).toBe(1);
+      expect(merged?.results.b.potionRushRank).toBe(2);
+      expect(session.gameState?.results.b.potionRushRank).toBe(1);
+    });
+  });
+
   describe("reconnecting students", () => {
     it("keeps the live score when the database is behind", () => {
       const session = service.createSession("tutor-1", "socket-1", "article-1", {}, "class-1");

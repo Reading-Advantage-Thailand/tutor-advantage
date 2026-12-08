@@ -41,6 +41,16 @@ describe("rankGameResults", () => {
     const ranked = rankGameResults([{ score: 0 }, { score: 0 }]);
     expect(ranked.map((r) => r.rank)).toEqual([null, null]);
   });
+
+  it("uses the server's Potion Rush places independently of lesson points", () => {
+    const ranked = rankGameResults([
+      { score: 10 },
+      { score: 9, potionRushRank: 3 },
+      { score: 6, potionRushRank: 1 },
+      { score: 8, potionRushRank: 1 },
+    ], true);
+    expect(ranked.map(({ score, rank }) => [score, rank])).toEqual([[6, 1], [8, 1], [9, 3], [10, null]]);
+  });
 });
 
 // The monitor counts down the round the phones play.
@@ -51,10 +61,10 @@ describe("gameRoundMs", () => {
     expect(gameRoundMs(undefined, 0)).toBe(60_000);
   });
 
-  it("gives Dragon Flight five seconds a word, up to ten words", () => {
-    expect(gameRoundMs("dragon-flight", 2)).toBe(10_000);
-    expect(gameRoundMs("dragon-flight", 10)).toBe(50_000);
-    expect(gameRoundMs("dragon-flight", 30)).toBe(50_000);
-    expect(gameRoundMs("dragon-flight", 0)).toBe(5_000);
+  it("budgets ten Dragon Flight gates plus two extra seconds for reading the first", () => {
+    expect(gameRoundMs("dragon-flight", 2)).toBe(52_000);
+    expect(gameRoundMs("dragon-flight", 10)).toBe(52_000);
+    expect(gameRoundMs("dragon-flight", 30)).toBe(52_000);
+    expect(gameRoundMs("dragon-flight", 0)).toBe(52_000);
   });
 });

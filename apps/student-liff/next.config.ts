@@ -10,6 +10,7 @@ const FINANCE_URL  = process.env.FINANCE_SERVICE_URL  || "http://localhost:3003"
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  transpilePackages: ["@tutor-advantage/lesson-arcade"],
   // Game art names are not hashed, so a day fresh and then a background refresh
   // for a week. Without this, every visit re-checks each file on a class's network.
   async headers() {

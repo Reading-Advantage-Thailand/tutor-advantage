@@ -1,0 +1,23 @@
+{
+  "name": "@tutor-advantage/lesson-arcade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/contracts.ts",
+    "./dragon-flight": "./src/dragon-flight/index.tsx",
+    "./wizard-vs-zombie": "./src/wizard-vs-zombie/index.tsx",
+    "./wizard-vs-zombie/chase": "./src/wizard-vs-zombie/chase.ts",
+    "./castle-defense": "./src/castle-defense/index.tsx",
+    "./potion-rush": "./src/potion-rush/index.tsx"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

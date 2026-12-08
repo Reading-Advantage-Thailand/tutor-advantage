@@ -1,4 +1,6 @@
+import { getArcadePreloadAssets, isLessonArcadeGame } from "@tutor-advantage/lesson-arcade";
 import { withBasePath } from "@/lib/games/basePath";
+import { lessonGameArtPath } from "./lessonGameArtPath";
 
 const imageCache = new Map<string, Promise<HTMLImageElement> | HTMLImageElement>();
 
@@ -6,23 +8,7 @@ const imageCache = new Map<string, Promise<HTMLImageElement> | HTMLImageElement>
 const IMAGE_TIMEOUT_MS = 20_000;
 const RETRY_DELAYS_MS = [700, 2_000];
 
-const GAME_ASSET_PATHS: Record<string, string[]> = {
-  "dragon-flight": [
-    "/games/vocabulary/dragon-flight/gates-3x3-sheet-facing-up.webp",
-    "/games/vocabulary/dragon-flight/player-3x3-sheet-facing-down.webp",
-    "/games/vocabulary/dragon-flight/dragon-army-3x3-sheet-facing-up.webp",
-    "/games/vocabulary/dragon-flight/boss-3x3-sheet-facing-up.webp",
-    "/games/vocabulary/dragon-flight/parallax-top-tiling.webp",
-    "/games/vocabulary/dragon-flight/parallax-middle-tiling.webp",
-    "/games/vocabulary/dragon-flight/parallax-bottom-tiling.webp",
-    "/games/vocabulary/dragon-flight/loading-screen-background.webp",
-  ],
-  "wizard-vs-zombie": [
-    "/games/vocabulary/wizard-vs-zombie/player_3x3_pose_sheet.webp",
-    "/games/vocabulary/wizard-vs-zombie/zombie_3x3_pose_sheet.webp",
-    "/games/vocabulary/wizard-vs-zombie/orb_3x3_pose_sheet.webp",
-    "/games/vocabulary/wizard-vs-zombie/tile-ruins.webp",
-  ],
+const LEGACY_GAME_ASSETS: Record<string, string[]> = {
   "enchanted-library": [
     "/games/vocabulary/enchanted-library/player_3x3_pose_sheet.webp",
     "/games/vocabulary/enchanted-library/spirit_3x3_pose_sheet.webp",
@@ -33,36 +19,6 @@ const GAME_ASSET_PATHS: Record<string, string[]> = {
     "/games/vocabulary/rune-match/monsters/goblin_3x4_pose_sheet.webp",
     "/games/vocabulary/rune-match/runes/rune_base_3x2_pose_sheet.webp",
     "/games/vocabulary/rune-match/ui/background-tiled.webp",
-  ],
-  "castle-defense": [
-    "/games/sentence/castle-defense/player_3x3_pose_sheet.webp",
-    "/games/sentence/castle-defense/goblin_3x3_pose_sheet.webp",
-    "/games/sentence/castle-defense/orc_3x3_pose_sheet.webp",
-    "/games/sentence/castle-defense/troll_3x3_pose_sheet.webp",
-    "/games/sentence/castle-defense/tower-base.webp",
-    "/games/sentence/castle-defense/tower-built.webp",
-    "/games/sentence/castle-defense/player-castle.webp",
-    "/games/sentence/castle-defense/grass_A.webp",
-    "/games/sentence/castle-defense/grass_B.webp",
-    "/games/sentence/castle-defense/grass_C.webp",
-    "/games/sentence/castle-defense/grass_D.webp",
-    "/games/sentence/castle-defense/road_EW.webp",
-    "/games/sentence/castle-defense/road_NS.webp",
-    "/games/sentence/castle-defense/road_corner.webp",
-  ],
-  "potion-rush": [
-    "/games/sentence/potion-rush/shop-wall.webp",
-    "/games/sentence/potion-rush/shop-floor.webp",
-    "/games/sentence/potion-rush/shop-counter.webp",
-    "/games/sentence/potion-rush/character-sheet-adjusted.webp",
-    "/games/sentence/potion-rush/character-sheet-2-adjusted.webp",
-    "/games/sentence/potion-rush/cauldron-blue.webp",
-    "/games/sentence/potion-rush/cauldron-green.webp",
-    "/games/sentence/potion-rush/cauldron-yellow.webp",
-    "/games/sentence/potion-rush/herb.webp",
-    "/games/sentence/potion-rush/mineral.webp",
-    "/games/sentence/potion-rush/mushroom.webp",
-    "/games/sentence/potion-rush/potion.webp",
   ],
 };
 
@@ -98,7 +54,7 @@ async function requestImageWithRetry(src: string): Promise<HTMLImageElement> {
 }
 
 export function loadGameImage(src: string): Promise<HTMLImageElement> {
-  const resolvedSrc = withBasePath(src);
+  const resolvedSrc = withBasePath(lessonGameArtPath(src));
   const cached = imageCache.get(resolvedSrc);
 
   if (cached instanceof HTMLImageElement) {
@@ -126,16 +82,20 @@ export function loadGameImage(src: string): Promise<HTMLImageElement> {
 }
 
 export function getCachedGameImage(src: string): HTMLImageElement | null {
-  const cached = imageCache.get(withBasePath(src));
+  const cached = imageCache.get(withBasePath(lessonGameArtPath(src)));
   return cached instanceof HTMLImageElement ? cached : null;
 }
 
 export function preloadGameAssets(gameId?: string | null) {
-  const paths = gameId ? GAME_ASSET_PATHS[gameId] : null;
-  if (!paths) return Promise.resolve([]);
+  if (!gameId) return Promise.resolve([]);
+  const paths = getGameAssetPaths(gameId);
   return Promise.allSettled(paths.map((path) => loadGameImage(path)));
 }
 
 export function getGameAssetPaths(gameId: string): readonly string[] {
-  return GAME_ASSET_PATHS[gameId] ?? [];
+  if (!isLessonArcadeGame(gameId)) return LEGACY_GAME_ASSETS[gameId] ?? [];
+  const landscape = typeof window === "undefined" || !window.matchMedia
+    ? true
+    : window.matchMedia("(min-width: 700px) and (orientation: landscape)").matches;
+  return getArcadePreloadAssets(gameId, landscape);
 }

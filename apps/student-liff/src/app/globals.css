@@ -7,6 +7,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@tutor-advantage/shared-config/styles/lesson-arcade.css";
 
 /* `dark:` utilities apply under .dark, except inside a forced-light subtree
    (.theme-light: the /dev/ui-kit light pane while the app is dark). */
@@ -2035,9 +2036,10 @@ body:has(.live-assessment-page) .liff-root {
   max-width: none;
 }
 
-/* Keep the full-screen assessment free of development controls that would cover its navigation. */
+/* Keep development controls clear of assessment navigation and the runner's answer buttons. */
 body:has(.live-assessment-page) .dev-toolbar-toggle,
-body:has(.live-assessment-page) .dev-toolbar-panel {
+body:has(.live-assessment-page) .dev-toolbar-panel,
+body:has([data-arcade-v3="wizard-vs-zombie"], [data-arcade-v3="potion-rush"]) :is(.dev-toolbar-toggle, [data-dev-pair-toggle]) {
   display: none;
 }
 
