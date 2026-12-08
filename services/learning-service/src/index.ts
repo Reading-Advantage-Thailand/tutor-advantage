@@ -64,6 +64,11 @@ import {
 } from "./controllers/enrollmentController";
 import { getDashboardSummary, getStudentProgress, getStudentArticle, generateStudentShareLink } from "./controllers/dashboardController";
 import {
+  getStudentStudyHub,
+  saveStudentStudyReview,
+  saveStudentSoloArcadeResult,
+} from "./controllers/studyController";
+import {
   getConversations,
   getMessages,
   sendMessage,
@@ -242,6 +247,9 @@ app.post("/v1/enroll/:referralToken", authMiddleware, enrollStudent);
 app.get("/v1/dashboard/summary", authMiddleware, getDashboardSummary);
 app.get("/v1/student/progress", authMiddleware, getStudentProgress);
 app.get("/v1/student/articles/:articleId", authMiddleware, getStudentArticle);
+app.get("/v1/student/study/:articleId", authMiddleware, getStudentStudyHub);
+app.post("/v1/student/study/:articleId/review", authMiddleware, saveStudentStudyReview);
+app.post("/v1/student/study/:articleId/arcade", authMiddleware, saveStudentSoloArcadeResult);
 app.post("/v1/student/share-link", authMiddleware, generateStudentShareLink);
 
 // Protected Lesson History Routes

@@ -717,6 +717,124 @@ paths:
         "404": { $ref: "#/components/responses/AttendanceError" }
         "409": { $ref: "#/components/responses/AttendanceError" }
         "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/student/study/{articleId}:
+    get:
+      summary: Load student Guided Loop study hub (Smart Review mastery + Solo Arcade personal bests)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: articleId, in: path, required: true, schema: { type: string } }
+        - { name: classId, in: query, required: false, schema: { type: string } }
+        - { name: cycleId, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Study hub payload for the requested or current lesson
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/BadRequestError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/student/study/{articleId}/review:
+    post:
+      summary: Record Smart Review flashcard and sentence mastery updates
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: articleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [updates]
+              properties:
+                updates:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [termKey, remembered]
+                    properties:
+                      termKey: { type: string, minLength: 1, maxLength: 160 }
+                      kind: { type: string, enum: [VOCAB, SENTENCE] }
+                      remembered: { type: boolean }
+      responses:
+        "200":
+          description: Mastery rows updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [updated]
+                properties:
+                  updated: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/BadRequestError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/student/study/{articleId}/arcade:
+    post:
+      summary: Record Solo Arcade round result and feed missed terms into Smart Review
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: articleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [gameId, score, correct, total, durationMs]
+              properties:
+                gameId: { type: string, minLength: 1, maxLength: 80 }
+                category: { type: string, enum: [vocabulary, sentence] }
+                score: { type: integer, minimum: 0, maximum: 10 }
+                correct: { type: integer, minimum: 0, maximum: 100 }
+                total: { type: integer, minimum: 1, maximum: 100 }
+                durationMs: { type: integer, minimum: 0, maximum: 600000 }
+                missed:
+                  type: array
+                  maxItems: 30
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [term]
+                    properties:
+                      term: { type: string, minLength: 1, maxLength: 160 }
+                      meaning: { type: string, maxLength: 240 }
+      responses:
+        "200":
+          description: Personal best updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [progress, isNewPersonalBest, previousBestScore]
+                properties:
+                  progress:
+                    type: object
+                    additionalProperties: false
+                    required: [gameId, category, bestScore, bestCorrect, bestTotal, bestDurationMs, lastScore, playCount, lastPlayedAt]
+                    properties:
+                      gameId: { type: string }
+                      category: { type: string, enum: [vocabulary, sentence] }
+                      bestScore: { type: integer, minimum: 0, maximum: 10 }
+                      bestCorrect: { type: integer, minimum: 0 }
+                      bestTotal: { type: integer, minimum: 0 }
+                      bestDurationMs: { type: integer, minimum: 0 }
+                      lastScore: { type: integer, minimum: 0, maximum: 10 }
+                      playCount: { type: integer, minimum: 1 }
+                      lastPlayedAt: { type: string }
+                  isNewPersonalBest: { type: boolean }
+                  previousBestScore: { type: integer, minimum: 0, maximum: 10 }
+        "400": { $ref: "#/components/responses/BadRequestError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
 components:
   securitySchemes:

@@ -347,6 +347,15 @@ export function ArticleReaderView({ data, paragraphs, speechSupported, readAloud
         {mode === "review" && session && <ReviewAnswers answers={session.answers} />}
 
         {/* Next step */}
+        {article.id ? (
+          <Link
+            href={`/study/${encodeURIComponent(article.id)}`}
+            className={cn(buttonVariants({ variant: "brandSoft", size: "cta" }), "w-full")}
+          >
+            <Gamepad2 aria-hidden="true" />
+            {t("study.practiceLessonButton")}
+          </Link>
+        ) : null}
         {mode === "pre-class" ? (
           <section className={cn(card, "flex flex-col gap-4 px-[18px] pt-4 pb-[18px]")}>
             <div className="flex items-center gap-3.5">

@@ -86,6 +86,11 @@ export function buildReadHref(articleId: string): string {
   return `/student/read/${articleId}`;
 }
 
+/** Guided Loop Study Hub (Smart Review + Solo Arcade) URL for a lesson. */
+export function buildStudyHref(articleId: string): string {
+  return `/study/${encodeURIComponent(articleId)}`;
+}
+
 /** Reedy voice-practice URL — a contract with /voice-practice (also built in LessonWrapUpPhase). */
 export function buildVoicePracticeHref(cycleId: string, articleId: string): string {
   return `/voice-practice?cycleId=${encodeURIComponent(cycleId)}&articleId=${encodeURIComponent(articleId)}`;
