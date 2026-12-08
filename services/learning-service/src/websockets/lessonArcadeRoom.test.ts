@@ -31,6 +31,7 @@ vi.mock("../services/SessionDBWriter", () => ({
   persistSessionParticipant: async () => undefined,
   persistAnswer: vi.fn(),
 }));
+vi.mock("../services/ReadingAdvantageDB", () => ({ getArticleDetails: vi.fn() }));
 vi.mock("./assessmentHandler", () => ({ setupAssessmentSocket: () => undefined }));
 
 const sockets: Socket[] = [];
