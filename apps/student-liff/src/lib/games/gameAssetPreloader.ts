@@ -8,20 +8,6 @@ const imageCache = new Map<string, Promise<HTMLImageElement> | HTMLImageElement>
 const IMAGE_TIMEOUT_MS = 20_000;
 const RETRY_DELAYS_MS = [700, 2_000];
 
-const LEGACY_GAME_ASSETS: Record<string, string[]> = {
-  "enchanted-library": [
-    "/games/vocabulary/enchanted-library/player_3x3_pose_sheet.webp",
-    "/games/vocabulary/enchanted-library/spirit_3x3_pose_sheet.webp",
-    "/games/vocabulary/enchanted-library/book_3x1_sheet.webp",
-    "/games/vocabulary/enchanted-library/library_background.webp",
-  ],
-  "rune-match": [
-    "/games/vocabulary/rune-match/monsters/goblin_3x4_pose_sheet.webp",
-    "/games/vocabulary/rune-match/runes/rune_base_3x2_pose_sheet.webp",
-    "/games/vocabulary/rune-match/ui/background-tiled.webp",
-  ],
-};
-
 function requestImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -87,13 +73,13 @@ export function getCachedGameImage(src: string): HTMLImageElement | null {
 }
 
 export function preloadGameAssets(gameId?: string | null) {
-  if (!gameId) return Promise.resolve([]);
+  if (!isLessonArcadeGame(gameId)) return Promise.resolve([]);
   const paths = getGameAssetPaths(gameId);
   return Promise.allSettled(paths.map((path) => loadGameImage(path)));
 }
 
 export function getGameAssetPaths(gameId: string): readonly string[] {
-  if (!isLessonArcadeGame(gameId)) return LEGACY_GAME_ASSETS[gameId] ?? [];
+  if (!isLessonArcadeGame(gameId)) return [];
   const landscape = typeof window === "undefined" || !window.matchMedia
     ? false
     : window.matchMedia("(min-width: 700px) and (orientation: landscape)").matches;

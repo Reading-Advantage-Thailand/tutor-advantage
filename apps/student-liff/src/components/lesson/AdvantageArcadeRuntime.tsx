@@ -21,7 +21,8 @@ import {
 import { toLessonGameResult, type ArcadeResult, type LessonGameResult } from "../../lib/games/lessonGameResult"
 import { endRunningRoundsNow } from "@/lib/games/roundClock"
 import { getGameById, type LiveLessonGameCategory } from "@/lib/liveLessonGames"
-import { isLessonArcadeGame, type ArcadeGameId } from "@tutor-advantage/lesson-arcade"
+import { getArcadeAsset, isLessonArcadeGame, LIBRARY_OUTCOME_LABEL, RUNE_ENDINGS, RUNE_OUTCOME_LABEL } from "@tutor-advantage/lesson-arcade"
+import { LibraryResultArt } from "./LibraryResultArt"
 import { RoundRecap } from "./RoundRecap"
 import { RoundReviewList } from "./RoundReviewList"
 import styles from "./ArcadeRoundResult.module.css"
@@ -84,9 +85,11 @@ const {
   WizardZombieGame,
 } = ArcadeGames
 
-const sharedGames: Partial<Record<ArcadeGameId, typeof DragonFlightGame>> = {
+const sharedGames = {
   "dragon-flight": DragonFlightGame,
   "wizard-vs-zombie": WizardZombieGame,
+  "enchanted-library": EnchantedLibraryGame,
+  "rune-match": RuneMatchGame,
   "castle-defense": CastleDefenseGame,
   "potion-rush": PotionRushGame,
 }
@@ -126,7 +129,6 @@ export function AdvantageArcadeRuntime({
   articleData,
   potionRushClassRound,
   autoStart = true,
-  restartOnComplete = true,
   tutorialMode = false,
   roundClosed = false,
   onRoundUnplayed,
@@ -321,22 +323,31 @@ export function AdvantageArcadeRuntime({
   const wizardResult = resolvedGameId === "wizard-vs-zombie" && (!outroPlaying || roundClosed) ? roundResult : null
   if (roundResult && !outroPlaying && resolvedGameId !== "wizard-vs-zombie") {
     const dragon = resolvedGameId === "dragon-flight"
+    const library = resolvedGameId === "enchanted-library"
+    const runes = resolvedGameId === "rune-match"
     const setting = dragon ? styles.sky : ""
-    const title = dragon ? "กลับถึงรังแล้ว!" : "จบเกมแล้ว!"
+    const outcomeLabel = library ? LIBRARY_OUTCOME_LABEL : runes ? RUNE_OUTCOME_LABEL : undefined
+    const outcome = roundResult.recap?.find(item => item.label === outcomeLabel)
+    const title = outcome?.value ?? (dragon ? "กลับถึงรังแล้ว!" : library ? "บันทึกห้องสมุด" : "จบเกมแล้ว!")
+    const stats = outcome ? roundResult.recap?.filter(item => item !== outcome) : roundResult.recap
+    const runeArt = title === RUNE_ENDINGS.victory ? "victory" : title === RUNE_ENDINGS.defeat ? "defeat" : "cover"
     return (
       <div role="status" data-testid="arcade-round-end" className={`${commonClass} flex justify-center overflow-y-auto bg-slate-950 px-5 py-4 text-center text-white ${setting}`}>
         <div className={`my-auto w-full max-w-sm ${setting ? styles.logbook : ""}`}>
-          {setting ? <div aria-hidden="true" className={styles.mascot} /> :
+          {runes ? <div aria-hidden="true" className={styles.runeBattleArt}
+            style={{ backgroundImage: `url(${getArcadeAsset("rune-match", runeArt)})` }} /> :
+            library ? <LibraryResultArt result={roundResult} outcome={title} /> :
+            setting ? <div aria-hidden="true" className={styles.mascot} /> :
             <div aria-hidden="true" className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-emerald-400/15 text-emerald-300"><Check className="size-8" strokeWidth={3} /></div>}
           <p className="mt-3 text-lg font-black">{title}</p>
           <p className={`mt-2 text-4xl font-black tabular-nums ${setting ? styles.score : "text-emerald-300"}`}>{roundResult.score}/10</p>
-          <p className="text-sm font-bold text-white/75">คะแนน Lesson</p>
-          {(!SharedGame || usesWords) && (
+          <p className="text-sm font-bold text-white/75">{runes ? "คะแนน Lesson · จับคู่ถูกครั้งแรก" : "คะแนน Lesson"}</p>
+          {!library && !runes && (!SharedGame || usesWords) && (
             <p className="mt-2 text-base font-black tabular-nums">
               ตอบถูก {roundResult.correct} จาก {roundResult.total}
             </p>
           )}
-          <RoundRecap recap={roundResult.recap} />
+          <RoundRecap recap={stats} />
           {roundResult.potionRush && <p className="mt-1 text-sm font-bold">เสิร์ฟลูกค้า {roundResult.potionRush.served} คน</p>}
           <RoundReviewList review={roundResult.review} />
           <p className="mt-3 text-sm font-semibold text-white/75">{handedBack ? "ส่งผลคะแนนแล้ว รอคะแนนของทุกคน..." : "กำลังส่งคะแนน..."}</p>
@@ -361,26 +372,6 @@ export function AdvantageArcadeRuntime({
         )}
         {resolvedGameId === "alchemists-synthesis" && (
           <AlchemistsSynthesisGame vocabulary={vocabulary} onComplete={handleComplete} />
-        )}
-        {resolvedGameId === "enchanted-library" && (
-          <EnchantedLibraryGame
-            vocabulary={vocabulary}
-            difficulty="normal"
-            onDifficultyChange={() => undefined}
-            rankings={{ easy: [], normal: [], hard: [], extreme: [] }}
-            autoStart={autoStart}
-            restartOnComplete={restartOnComplete}
-            tutorialMode={tutorialMode}
-            onComplete={handleComplete}
-          />
-        )}
-        {resolvedGameId === "rune-match" && (
-          <RuneMatchGame
-            vocabulary={vocabulary}
-            tutorialMode={tutorialMode}
-            restartOnComplete={restartOnComplete}
-            onComplete={handleComplete}
-          />
         )}
         {resolvedGameId === "archers-revenge" && (
           <ArchersRevengeGame vocabulary={vocabulary} onComplete={handleComplete} />

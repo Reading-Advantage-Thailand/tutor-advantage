@@ -23,8 +23,8 @@ export const PLAYABLE_LIVE_LESSON_GAME_IDS = new Set([
 export const LIVE_LESSON_GAMES: LiveLessonGame[] = [
   { id: "dragon-flight", category: "vocabulary", title: "Dragon Flight", description: "สะสมพลังด้วยการเลือกความหมายของคำศัพท์ให้ถูกต้อง", cover: "/games/cover/dragon-flight-cover.webp" },
   { id: "wizard-vs-zombie", category: "vocabulary", title: "Wizard vs Zombie", description: ARCADE_COPY["wizard-vs-zombie"].description, cover: "/games/cover/wizard-vs-zombie-cover.webp" },
-  { id: "enchanted-library", category: "vocabulary", title: "Enchanted Library", description: "เก็บหนังสือคำศัพท์ที่ถูกต้องและหลบความหมายที่ผิด", cover: "/games/cover/enchanted-library-cover.webp" },
-  { id: "rune-match", category: "vocabulary", title: "Rune Match", description: "จับคู่คำศัพท์กับความหมายในการต่อสู้แบบปริศนา RPG", cover: "/games/cover/rune-match-cover.webp" },
+  { id: "enchanted-library", category: "vocabulary", title: "Enchanted Library", description: ARCADE_COPY["enchanted-library"].description, cover: getArcadeAsset("enchanted-library", "cover") },
+  { id: "rune-match", category: "vocabulary", title: "Rune Match", description: ARCADE_COPY["rune-match"].description, cover: getArcadeAsset("rune-match", "cover") },
   { id: "alchemists-synthesis", category: "vocabulary", title: "Alchemist's Synthesis", description: "ผสมคำศัพท์กับความหมายให้ถูกต้องเพื่อสร้างเวทมนตร์", cover: "/games/cover/cover-alchemists-synthesis.webp" },
   { id: "archers-revenge", category: "vocabulary", title: "Archer's Revenge", description: "ยิงเป้าหมายที่ตรงกับคำแปลหรือความหมายที่กำหนด", cover: "/games/cover/cover-archers-revenge.webp" },
   { id: "paladins-twin-soul", category: "vocabulary", title: "Paladin's Twin-Soul", description: "จับคู่พลังคำศัพท์ให้ถูกต้องเพื่อช่วยเป้าหมาย", cover: "/games/cover/cover-paladins-twin-soul.webp" },
@@ -78,17 +78,9 @@ export function getGameTutorial(gameId?: string | null, category?: LiveLessonGam
     return [...ARCADE_COPY[gameId].steps, scoring]
   }
   const isVocabulary = (game?.category || category) === "vocabulary"
-  const actionByGame: Record<string, string> = {
-    "enchanted-library": "ใช้จอยเดินไปชนหนังสือที่มีคำแปลถูก ถูกตั้งแต่ครั้งแรกจึงได้คะแนน · เห็นป้าย ผี! ให้หลบหรือกดปุ่มโล่",
-    "rune-match": "แตะ 2 แผ่นที่อยู่ติดกัน ซึ่งเป็นคำศัพท์กับคำแปลของกัน",
-  }
-  const targetByGame: Record<string, string> = {
-    "rune-match": "บนกระดานมีทั้งคำศัพท์และคำแปลปนกันอยู่",
-  }
-
   return [
-    targetByGame[gameId || ""] || (isVocabulary ? "คำเป้าหมายจะอยู่ด้านบนของจอ" : "ประโยคเป้าหมายจะอยู่ด้านบนของจอ"),
-    actionByGame[gameId || ""] || game?.description || "ทำภารกิจตามคำสั่งบนหน้าจอ",
+    isVocabulary ? "คำเป้าหมายจะอยู่ด้านบนของจอ" : "ประโยคเป้าหมายจะอยู่ด้านบนของจอ",
+    game?.description || "ทำภารกิจตามคำสั่งบนหน้าจอ",
     isVocabulary
       ? "มีเวลา 60 วินาที ตอบถูก 1 คำได้ 1 คะแนน สูงสุด 10 คะแนน"
       : "มีเวลา 60 วินาที เรียงคำได้มากเท่าไรยิ่งได้คะแนนมาก สูงสุด 10 คะแนน",

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import CastleDefense from "@tutor-advantage/lesson-arcade/castle-defense";
+import EnchantedLibrary from "@tutor-advantage/lesson-arcade/enchanted-library";
 import { createTeachingArcadeGame } from "./TeachingArcadeGame";
 
 // Every game stands in for a stub that records what it was handed and how often it mounted.
@@ -81,6 +82,47 @@ it("keeps the Castle teacher demo active through the tower's first impact", () =
     act(() => { vi.advanceTimersByTime(400); });
     expect(complete).toHaveBeenCalledTimes(1);
     act(() => { vi.advanceTimersByTime(55_000); });
+    expect(complete).toHaveBeenCalledTimes(1);
+  } finally {
+    localStorage.removeItem("lesson-arcade.graphics");
+    vi.useRealTimers();
+  }
+});
+
+it("finishes the Library teacher demonstration on its first stamp while the next prompt is ready", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers();
+  localStorage.setItem("lesson-arcade.graphics", "2d");
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  try {
+    const TeachingLibrary = createTeachingArcadeGame("enchanted-library", EnchantedLibrary);
+    const complete = vi.fn();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const vocabulary = lessonWords();
+    act(() => root!.render(<TeachingLibrary vocabulary={vocabulary} mode="teacher" onTeacherDemoComplete={complete} />));
+    const prompt = () => container!.querySelector('[data-testid="library-prompt"]')?.textContent;
+    function pick(correct: boolean) {
+      const word = vocabulary.find((item) => item.term === prompt())!;
+      const book = [...container!.querySelectorAll<HTMLButtonElement>("button[data-scene-target]:not(:disabled)")]
+        .find((b) => b.textContent!.includes(word.translation) === correct);
+      expect(book).toBeDefined();
+      act(() => book!.click());
+    }
+    const missed = prompt();
+    pick(false);
+    act(() => { vi.advanceTimersByTime(1_200); });
+    expect(prompt()).not.toBe(missed);
+    expect(complete).not.toHaveBeenCalled();
+    const first = prompt();
+    pick(true);
+    act(() => { vi.advanceTimersByTime(390); });
+    expect(prompt()).not.toBe(first);
+    expect(complete).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(310); });
+    expect(complete).toHaveBeenCalledTimes(1);
+    act(() => { vi.advanceTimersByTime(60_000); });
     expect(complete).toHaveBeenCalledTimes(1);
   } finally {
     localStorage.removeItem("lesson-arcade.graphics");

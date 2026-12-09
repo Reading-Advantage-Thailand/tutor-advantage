@@ -112,9 +112,9 @@ const GAME_LOADERS = {
   "alchemists-synthesis": () => import("@/components/games/vocabulary/alchemists-synthesis/AlchemistsSynthesisGame").then((m) => m.AlchemistsSynthesisGame),
   "archers-revenge": () => import("@/components/games/vocabulary/archers-revenge/ArchersRevengeGame").then((m) => m.ArchersRevengeGame),
   "dragon-flight": () => import("@tutor-advantage/lesson-arcade/dragon-flight").then((m) => createStudentArcadeGame("dragon-flight", m.default)),
-  "enchanted-library": () => import("@/components/games/vocabulary/enchanted-library/EnchantedLibraryGame").then((m) => m.EnchantedLibraryGame),
+  "enchanted-library": () => import("@tutor-advantage/lesson-arcade/enchanted-library").then((m) => createStudentArcadeGame("enchanted-library", m.default)),
   "paladins-twin-soul": () => import("@/components/games/vocabulary/paladins-twin-soul/PaladinsTwinSoulGame").then((m) => m.PaladinsTwinSoulGame),
-  "rune-match": () => import("@/components/games/vocabulary/rune-match/RuneMatchGame").then((m) => m.RuneMatchGame),
+  "rune-match": () => import("@tutor-advantage/lesson-arcade/rune-match").then((m) => createStudentArcadeGame("rune-match", m.default)),
   "wizard-vs-zombie": () => import("@tutor-advantage/lesson-arcade/wizard-vs-zombie").then((m) => createStudentArcadeGame("wizard-vs-zombie", m.default)),
 } as const
 
