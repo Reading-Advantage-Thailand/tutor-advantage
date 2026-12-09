@@ -95,6 +95,7 @@ export function EnchantedLibraryTeachingGame({ vocabulary, mode, fullscreen = fa
 
   const currentStep = TUTORIAL_STEPS[tutorialStep];
   const StepIcon = currentStep.icon;
+  const tutorialCardRef = React.useRef<HTMLDivElement>(null);
 
   return (
     <div
@@ -108,6 +109,7 @@ export function EnchantedLibraryTeachingGame({ vocabulary, mode, fullscreen = fa
           : `${TEACHING_STAGE_HEIGHT} rounded-[32px] shadow-2xl`
       }`}
       data-testid={`enchanted-library-${mode}`}
+      data-arcade-skin={!roundEnd ? "enchanted-library" : undefined}
     >
       {roundEnd ? (
         <>
@@ -134,6 +136,7 @@ export function EnchantedLibraryTeachingGame({ vocabulary, mode, fullscreen = fa
           tutorialStep={tutorialStep}
           fullscreen={fullscreen}
           presenterScale={scale}
+          tutorialCardRef={mode === "tutorial" ? tutorialCardRef : undefined}
           // The demo stops at the end of its round and the tutor replays when ready.
           onComplete={(results) => {
             if (mode === "tutorial") setKey((k) => k + 1);
@@ -144,13 +147,13 @@ export function EnchantedLibraryTeachingGame({ vocabulary, mode, fullscreen = fa
 
       {mode === "tutorial" && (
         <div className="absolute top-3 left-1/2 z-[70] w-full max-w-[min(100%,calc(36rem*var(--stage-scale)))] -translate-x-1/2 px-4 pointer-events-none" style={{ "--stage-scale": scale } as React.CSSProperties}>
-          <div style={{ zoom: scale }} className="flex items-center gap-3.5 rounded-2xl border border-amber-400/50 bg-slate-950/95 p-3.5 shadow-2xl backdrop-blur-md">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950 shadow-md shadow-amber-400/20">
+          <div ref={tutorialCardRef} style={{ zoom: scale }} className="arcade-hud-panel flex items-center gap-3.5 rounded-2xl p-3.5">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--arcade-accent)] text-[var(--arcade-ink)]">
               <StepIcon size={22} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-300 border border-amber-400/30">
+                <span className="text-xs font-extrabold text-[var(--arcade-accent)]">
                   ขั้นตอนที่ {tutorialStep + 1} / {TUTORIAL_STEPS.length}
                 </span>
               </div>
@@ -163,10 +166,14 @@ export function EnchantedLibraryTeachingGame({ vocabulary, mode, fullscreen = fa
                   key={idx}
                   type="button"
                   onClick={() => setTutorialStep(idx)}
-                  className={`h-2 rounded-full transition-all pointer-events-auto ${
-                    idx === tutorialStep ? "w-6 bg-amber-400 shadow-md shadow-amber-400/50" : "w-2 bg-white/20 hover:bg-white/40"
-                  }`}
-                />
+                  aria-label={`ขั้นตอนที่ ${idx + 1}`}
+                  aria-current={idx === tutorialStep ? "step" : undefined}
+                  className="pointer-events-auto flex size-5 items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-[var(--arcade-accent)]"
+                >
+                  <span aria-hidden="true" className={`h-2 rounded-full ${
+                    idx === tutorialStep ? "w-4 bg-[var(--arcade-accent)]" : "w-2 bg-white/30"
+                  }`} />
+                </button>
               ))}
             </div>
           </div>

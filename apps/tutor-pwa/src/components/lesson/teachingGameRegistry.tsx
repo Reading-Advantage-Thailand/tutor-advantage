@@ -91,8 +91,8 @@ export class TeachingGameErrorBoundary extends Component<{ children: ReactNode }
 const TEACHING_GAME_LOADERS = {
   "dragon-flight": () => import("@tutor-advantage/lesson-arcade/dragon-flight").then((m) => createTeachingArcadeGame("dragon-flight", m.default)),
   "wizard-vs-zombie": () => import("@tutor-advantage/lesson-arcade/wizard-vs-zombie").then((m) => createTeachingArcadeGame("wizard-vs-zombie", m.default)),
-  "enchanted-library": () => import("./EnchantedLibraryTeachingGame").then((m) => m.EnchantedLibraryTeachingGame),
-  "rune-match": () => import("./RuneMatchTeachingGame").then((m) => m.RuneMatchTeachingGame),
+  "enchanted-library": () => import("@tutor-advantage/lesson-arcade/enchanted-library").then((m) => createTeachingArcadeGame("enchanted-library", m.default)),
+  "rune-match": () => import("@tutor-advantage/lesson-arcade/rune-match").then((m) => createTeachingArcadeGame("rune-match", m.default)),
   "castle-defense": () => import("@tutor-advantage/lesson-arcade/castle-defense").then((m) => createTeachingArcadeGame("castle-defense", m.default)),
   "potion-rush": () => import("@tutor-advantage/lesson-arcade/potion-rush").then((m) => createTeachingArcadeGame("potion-rush", m.default)),
   // Phase 2 flashcards (no game engine, but keeps the phase code out of the first load).

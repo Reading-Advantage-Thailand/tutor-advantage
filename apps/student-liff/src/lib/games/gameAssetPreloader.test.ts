@@ -29,17 +29,18 @@ describe("game asset paths", () => {
     },
   );
 
-  it.each(["enchanted-library", "rune-match"])(
-    "%s still preloads its original lesson images",
-    gameId => {
-      const urls = getGameAssetPaths(gameId);
-      expect(urls.length).toBeGreaterThan(0);
-      for (const file of urls) {
-        expect(file).toMatch(/^\/games\/(vocabulary|sentence)\//);
-        for (const dir of PUBLIC_DIRS) expect(existsSync(path.join(dir, file)), file).toBe(true);
-      }
-    },
-  );
+  it("ships different Rune Match endings in both apps without preloading them during play", () => {
+    const endings = ["victory", "defeat"].map(stem => getArcadeAsset("rune-match", stem));
+    const preload = getGameAssetPaths("rune-match");
+    const images = endings.map(asset => {
+      expect(preload).not.toContain(asset);
+      const [student, teacher] = PUBLIC_DIRS.map(dir => readFileSync(path.join(dir, asset)));
+      expect(student.equals(teacher)).toBe(true);
+      expect(student.toString("ascii", 8, 12)).toBe("WEBP");
+      return student;
+    });
+    expect(images[0].equals(images[1])).toBe(false);
+  });
 
   it("ships the same versioned images and mapping in both apps", () => {
     const tutorManifest = path.resolve(process.cwd(), "apps/tutor-pwa/src/lib/games/lessonGameArtManifest.json");

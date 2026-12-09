@@ -6,11 +6,12 @@ export type ArcadeGameId =
   | "castle-defense"
   | "potion-rush";
 
-export const LESSON_ARCADE_IDS = ["dragon-flight", "wizard-vs-zombie", "castle-defense", "potion-rush"] as const satisfies readonly ArcadeGameId[];
+export const LESSON_ARCADE_IDS: readonly ArcadeGameId[] = [
+  "dragon-flight", "wizard-vs-zombie", "enchanted-library",
+  "rune-match", "castle-defense", "potion-rush",
+];
 
-type SharedArcadeGameId = typeof LESSON_ARCADE_IDS[number];
-
-export function isLessonArcadeGame(id?: string | null): id is SharedArcadeGameId {
+export function isLessonArcadeGame(id?: string | null): id is ArcadeGameId {
   return LESSON_ARCADE_IDS.some((game) => game === id);
 }
 
@@ -52,6 +53,12 @@ export type ArcadeGameProps = {
 
 export const DRAGON_FIRST_GATE_BONUS_MS = 2_000;
 export const DRAGON_GATE_COUNT = 10;
+export const LIBRARY_OUTCOME_LABEL = "ผลการกู้หนังสือ";
+export const RUNE_OUTCOME_LABEL = "ผลการต่อสู้";
+export const RUNE_ENDINGS = {
+  victory: "เอาชนะผู้พิทักษ์แล้ว!", defeat: "พลังหัวใจหมดแล้ว", time: "หมดเวลา",
+  stopped: "ครูจบรอบ", empty: "ต้องมีคำแปลต่างกันอย่างน้อย 2 คำ",
+} as const;
 
 export function getArcadeRoundDuration(id: string | null | undefined, _wordCount?: number) {
   return id === "dragon-flight"
@@ -59,9 +66,11 @@ export function getArcadeRoundDuration(id: string | null | undefined, _wordCount
     : 60_000;
 }
 
-const SPRITES: Partial<Record<ArcadeGameId, readonly string[]>> = {
+const SPRITES: Record<ArcadeGameId, readonly string[]> = {
   "dragon-flight": ["actor", "companion", "secondary", "object", "expression-joy", "expression-surprise", "expression-salute"],
   "wizard-vs-zombie": ["actor", "secondary", "object", "effect"],
+  "enchanted-library": ["room", "cast"],
+  "rune-match": ["arena", "cast"],
   "castle-defense": ["battlefield", "defenders"],
   "potion-rush": ["workshop"],
 };
@@ -69,23 +78,24 @@ const SPRITES: Partial<Record<ArcadeGameId, readonly string[]>> = {
 // Game art is cached by URL in the tutor app. Revision the cover and the in-game art together.
 const ART_REVISION: Partial<Record<ArcadeGameId, string>> = {
   "castle-defense": "bridge-to-keep",
+  "enchanted-library": "moonlit-reading-room",
+  "rune-match": "prism-observatory",
 };
 
 export function getArcadeAsset(id: ArcadeGameId, name: string) {
   const stem = name.replace(/\.webp$/, "");
   const revision = ART_REVISION[id];
-  const folder = revision && (stem === "cover" || SPRITES[id]?.includes(stem)) ? revision + "/" : "";
+  const runeEnding = id === "rune-match" && (stem === "victory" || stem === "defeat");
+  const folder = revision && (stem === "cover" || SPRITES[id].includes(stem) || runeEnding) ? revision + "/" : "";
   return `/games/v3/${id}/${folder}${stem}.webp`;
 }
 
 export function getArcadePreloadAssets(id: ArcadeGameId, landscape: boolean) {
-  const sprites = SPRITES[id];
-  if (!sprites) return [];
-  if (id === "potion-rush" || ART_REVISION[id]) return sprites.map((name) => getArcadeAsset(id, name));
-  return [landscape ? "wide" : "portrait", ...sprites].map((name) => getArcadeAsset(id, name));
+  if (id === "potion-rush" || ART_REVISION[id]) return SPRITES[id].map((name) => getArcadeAsset(id, name));
+  return [landscape ? "wide" : "portrait", ...SPRITES[id]].map((name) => getArcadeAsset(id, name));
 }
 
-export const ARCADE_COPY: Record<SharedArcadeGameId, { description: string; steps: readonly string[] }> = {
+export const ARCADE_COPY: Record<ArcadeGameId, { description: string; steps: readonly string[] }> = {
   "dragon-flight": {
     description: "ปัดเข้าประตูคำแปล แล้วพาฝูงมังกรฝ่าม่านพายุ",
     steps: ["ปัดไปทางคำแปล หรือแตะปุ่มซ้ายหรือขวา", "ผ่านประตู 10 ข้อ ประตูแรกมีเวลาอ่านเพิ่ม 2 วินาที", "ตอบถูกแต่ละข้อได้ 1 แต้มและช่วยมังกร 1 ตัว แล้วพาฝูงบินฝ่าม่านพายุ"],
@@ -93,6 +103,18 @@ export const ARCADE_COPY: Record<SharedArcadeGameId, { description: string; step
   "wizard-vs-zombie": {
     description: "พ่อมดวิ่งหนีฝูงซอมบี้ แตะคำแปลเพื่อผ่านสิ่งกีดขวางและเติมรูนให้ครบบท",
     steps: ["พ่อมดวิ่งเอง พอเจอสิ่งกีดขวาง ให้อ่านคำอังกฤษแล้วแตะคำแปล", "ตอบถูกครั้งแรกได้ 1 แต้มกับ 1 รูน ถ้าพลาด ซอมบี้จะเข้ามาใกล้ คำนั้นจะกลับมาให้แก้เพื่อเก็บรูน", "เก็บรูนให้ครบภายใน 60 วินาทีก่อนถูกจับ พ่อมดจะหันกลับไปร่ายคาถาสลายฝูง"],
+  },
+  "enchanted-library": {
+    description: "ช่วยนกฮูกเก็บหนังสือให้ทันก่อนโคมดับ แต่ละคำเลือกได้ครั้งเดียว",
+    steps: ["อ่านคำอังกฤษแล้วแตะหนังสือคำแปล เลือกถูกได้ 1 แต้ม และสัตว์กระดาษจะออกมาจากเล่มที่ช่วยไว้",
+      "เริ่มด้วยไฟ 3 ดวง เลือกผิดไฟดับ 1 ดวง ถ้าไม่แน่ใจ ขอผ่านได้ 1 ครั้งเพื่อรักษาไฟ",
+      "ตอบถูกติดกัน 3 คำจะได้กลุ่มดาวบนหน้าต่าง และจุดไฟที่ดับคืนได้ 1 ดวง"],
+  },
+  "rune-match": {
+    description: "จับคู่รูนคำอังกฤษกับคำแปล ยิงผลึกของผู้พิทักษ์ หรือกางโล่สะท้อนเวทกลับไป",
+    steps: ["แตะคำอังกฤษหนึ่งคำ แล้วแตะคำแปลที่ตรงกัน เลือกคำแปลได้ครั้งเดียวต่อกระดาน",
+      "จับคู่ถูกเพื่อยิงผลึก ถ้าผู้พิทักษ์กำลังง้างแขน รูนจะกางโล่สะท้อนเวทให้อัตโนมัติ",
+      "ทำลายผลึกให้ครบ 10 ชิ้นก่อนหมดเวลา จับคู่ผิดเสียหัวใจ 1 ดวง คำที่พลาดกลับมาให้แก้ได้ แต้ม Lesson มาจากคู่ที่ถูกครั้งแรก"],
   },
   "castle-defense": {
     description: "เรียงประโยคให้ทันเวลา แล้วอัปเกรดป้อมให้ยิงศัตรูตามทาง",

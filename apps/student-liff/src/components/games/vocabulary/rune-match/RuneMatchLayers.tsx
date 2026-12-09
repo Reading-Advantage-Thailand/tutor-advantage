@@ -53,34 +53,30 @@ export const BackdropLayer = memo(function BackdropLayer({
   const framePad = layout.compact ? 4 : 6;
   return (
     <Layer listening={false}>
-      <Rect width={width} height={height} fill="#17324d" />
-      <KonvaImage image={background} width={width} height={height} opacity={0.42} />
-      <Rect width={width} height={height} fill="rgba(255, 255, 255, 0.05)" />
+      <Rect width={width} height={height} fill="#1b292b" />
+      <KonvaImage image={background} width={width} height={height} opacity={0.7} />
       {layout.isMobile ? (
         <Rect
           {...layout.panel}
-          fill="rgba(8, 20, 36, 0.94)"
-          stroke="rgba(125, 211, 252, 0.55)"
+          fill="#202e31"
+          stroke="#809f99"
           strokeWidth={1.5}
           cornerRadius={14}
-          shadowColor="#020617"
-          shadowBlur={10}
-          shadowOpacity={0.45}
           {...FAST_SHAPE}
         />
       ) : (
         <Rect
           {...layout.panel}
-          fill="rgba(8, 20, 36, 0.9)"
-          stroke="rgba(125, 211, 252, 0.35)"
+          fill="#202e31"
+          stroke="#536963"
           strokeWidth={1}
           {...FAST_SHAPE}
         />
       )}
       <Rect
         {...layout.strip}
-        fill="rgba(8, 20, 36, 0.88)"
-        stroke="rgba(125, 211, 252, 0.35)"
+        fill="#202e31"
+        stroke="#536963"
         strokeWidth={1}
         cornerRadius={10}
         {...FAST_SHAPE}
@@ -90,9 +86,9 @@ export const BackdropLayer = memo(function BackdropLayer({
         y={layout.gridY - framePad}
         width={layout.gridWidth + framePad * 2}
         height={layout.gridHeight + framePad * 2}
-        fill="rgba(226, 232, 240, 0.18)"
+        fill="#243538"
         cornerRadius={12}
-        stroke="rgba(186, 230, 253, 0.7)"
+        stroke="#9ab6a9"
         strokeWidth={2}
         {...FAST_SHAPE}
       />
@@ -175,8 +171,8 @@ const RuneTile = memo(function RuneTile({
         y={runeSize * 0.1}
         width={runeSize - 4}
         height={runeSize * 0.8}
-        fill="rgba(8, 20, 36, 0.92)"
-        stroke="rgba(224, 242, 254, 0.9)"
+        fill={selected ? "#27534d" : hinted ? "#51412e" : "rgba(35, 50, 52, 0.86)"}
+        stroke={selected ? "#bcebdd" : hinted ? "#f2d69c" : "#93aca7"}
         strokeWidth={1}
         cornerRadius={Math.max(5, runeSize * 0.1)}
         listening={false}
@@ -190,7 +186,7 @@ const RuneTile = memo(function RuneTile({
         y={runeSize * 0.1 + 2}
         fontSize={label?.fontSize || 12}
         lineHeight={label?.lineHeight || 1.12}
-        fill="#ffffff"
+        fill="#fff8ea"
         align="center"
         verticalAlign="middle"
         fontFamily="Sarabun, Arial"
@@ -204,10 +200,10 @@ const RuneTile = memo(function RuneTile({
           height={runeSize + 8}
           x={-4}
           y={-4}
-          fill="rgba(250, 204, 21, 0.3)"
           cornerRadius={8}
-          stroke="#facc15"
+          stroke="#f2d69c"
           strokeWidth={3}
+          dash={[5, 4]}
           listening={false}
           {...FAST_SHAPE}
         />
@@ -218,9 +214,8 @@ const RuneTile = memo(function RuneTile({
           height={runeSize + 8}
           x={-4}
           y={-4}
-          fill="rgba(96, 165, 250, 0.3)"
           cornerRadius={8}
-          stroke="#60a5fa"
+          stroke="#bcebdd"
           strokeWidth={3}
           listening={false}
           {...FAST_SHAPE}
@@ -233,57 +228,40 @@ const RuneTile = memo(function RuneTile({
 type SkillButtonProps = {
   box: Box;
   label: string;
-  icon: string;
   count: number;
   color: string;
   textScale: number;
   onPress: () => void;
 };
 
-const SkillButton = memo(function SkillButton({ box, label, icon, count, color, textScale, onPress }: SkillButtonProps) {
+const SkillButton = memo(function SkillButton({ box, label, count, color, textScale, onPress }: SkillButtonProps) {
   const isDisabled = count <= 0;
   const handler = isDisabled ? undefined : onPress;
   const stacked = box.width < 110;
-  const fontSize = Math.round((stacked ? 12 : 15) * textScale);
+  const fontSize = Math.round((stacked ? 11 : 15) * textScale);
   return (
     <Group x={box.x} y={box.y} onClick={handler} onTap={handler} opacity={isDisabled ? 0.62 : 1}>
       <Rect
         width={box.width}
         height={box.height}
-        fill={isDisabled ? "#1e293b" : "#0f2942"}
-        stroke={isDisabled ? "#334155" : color}
+        fill={isDisabled ? "#344043" : "#273f3e"}
+        stroke={isDisabled ? "#61716e" : color}
         strokeWidth={isDisabled ? 1 : 2}
         cornerRadius={10}
         {...FAST_SHAPE}
       />
-      {stacked ? (
-        <>
-          <Text text={icon} y={3} width={box.width} align="center" fontSize={Math.min(18, box.height * 0.4)} listening={false} />
-          <Text
-            text={label}
-            y={box.height - fontSize - 5}
-            width={box.width}
-            align="center"
-            fontSize={fontSize}
-            fill={isDisabled ? "#94a3b8" : "#f8fafc"}
-            fontStyle="bold"
-            listening={false}
-          />
-        </>
-      ) : (
-        <Text
-          text={`${icon} ${label}`}
-          width={box.width - 24}
-          height={box.height}
-          align="center"
-          verticalAlign="middle"
-          fontSize={fontSize}
-          fill={isDisabled ? "#94a3b8" : "#f8fafc"}
-          fontStyle="bold"
-          listening={false}
-        />
-      )}
-      <Group x={box.width - 14} y={stacked ? 12 : box.height / 2} listening={false}>
+      <Text
+        text={label}
+        width={box.width - 24}
+        height={box.height}
+        align="center"
+        verticalAlign="middle"
+        fontSize={fontSize}
+        fill={isDisabled ? "#bcc7c3" : "#fff8ea"}
+        fontStyle="bold"
+        listening={false}
+      />
+      <Group x={box.width - 14} y={box.height / 2} listening={false}>
         <Circle radius={9} fill={color} />
         <Text
           text={String(count)}
@@ -360,8 +338,8 @@ export const BoardLayer = memo(function BoardLayer({
           );
         }),
       )}
-      <SkillButton box={shuffleBox} label="สลับกระดาน" icon="🔀" count={shuffleCount} color="#22c55e" textScale={textScale} onPress={onShuffle} />
-      <SkillButton box={hintBox} label="คำใบ้" icon="💡" count={hintCount} color="#facc15" textScale={textScale} onPress={onHint} />
+      <SkillButton box={shuffleBox} label="สลับกระดาน" count={shuffleCount} color="#a9dcce" textScale={textScale} onPress={onShuffle} />
+      <SkillButton box={hintBox} label="คำใบ้" count={hintCount} color="#f2d69c" textScale={textScale} onPress={onHint} />
     </Layer>
   );
 });
@@ -443,7 +421,7 @@ const StatCard = memo(function StatCard({
   label,
   value,
   accent,
-  background = "rgba(15, 23, 42, 0.92)",
+  background = "#202e31",
   textScale,
 }: {
   box: Box;
@@ -641,7 +619,7 @@ function Banner({
       <Rect
         width={width}
         height={height}
-        fill="rgba(2, 6, 23, 0.9)"
+        fill="#202e31"
         stroke={color}
         strokeWidth={2}
         cornerRadius={14}
@@ -799,7 +777,7 @@ export function StatusLayer({
             box={layout.hpBar}
             progress={monster.hp / monster.maxHp}
             text={monsterLabel}
-            color="#ef4444"
+            color="#873c39"
             textScale={textScale}
           />
         </>
@@ -829,7 +807,7 @@ export function StatusLayer({
             box={layout.timeBar}
             progress={state.player.hp / state.player.maxHp}
             text={timeBarText}
-            color="#22c55e"
+            color="#285f54"
             textScale={textScale}
           />
           <Text

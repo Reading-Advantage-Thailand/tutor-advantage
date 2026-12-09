@@ -56,7 +56,7 @@ function Preview() {
   const articleData = fixture === "long" ? STRESS_ARTICLE : fixture === "english" ? ENGLISH_ARTICLE
     : fixture === "wizard-long" ? WIZARD_STRESS_ARTICLE : ARTICLE;
   const [result, setResult] = useState<string | null>(null);
-  const hasIllustratedResult = gameId === "wizard-vs-zombie";
+  const hasIllustratedResult = gameId === "wizard-vs-zombie" || gameId === "enchanted-library" || gameId === "rune-match";
 
   return (
     <div className="relative h-dvh">

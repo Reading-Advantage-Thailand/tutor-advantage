@@ -8,6 +8,8 @@
     "./dragon-flight": "./src/dragon-flight/index.tsx",
     "./wizard-vs-zombie": "./src/wizard-vs-zombie/index.tsx",
     "./wizard-vs-zombie/chase": "./src/wizard-vs-zombie/chase.ts",
+    "./enchanted-library": "./src/enchanted-library/index.tsx",
+    "./rune-match": "./src/rune-match/index.tsx",
     "./castle-defense": "./src/castle-defense/index.tsx",
     "./potion-rush": "./src/potion-rush/index.tsx"
   },
