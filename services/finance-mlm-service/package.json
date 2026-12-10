@@ -14,7 +14,7 @@
     "@tutor-advantage/database": "*",
     "@tutor-advantage/shared-config": "*",
     "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
+    "dotenv": "^18.0.10",
     "express": "^4.22.3",
     "express-rate-limit": "^8.5.2",
     "helmet": "^8.1.0",
