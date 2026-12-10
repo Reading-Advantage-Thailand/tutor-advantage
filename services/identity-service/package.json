@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.64",
-    "@google-cloud/storage": "^7.19.0",
+    "@google-cloud/storage": "^9.0.0",
     "@tutor-advantage/database": "*",
     "@tutor-advantage/shared-config": "*",
     "ai": "^6.0.168",
