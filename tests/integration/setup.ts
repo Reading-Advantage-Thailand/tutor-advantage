@@ -158,7 +158,9 @@ export function createIdTracker() {
 export async function seedTutor(overrides: Partial<{
   displayName: string;
   sponsorTutorId: string | null;
+  tutorApprovalStatus: string;
 }> = {}): Promise<string> {
+  const tutorApprovalStatus = overrides.tutorApprovalStatus ?? "APPROVED";
   const user = await prisma.user.create({
     data: {
       role: "TUTOR",
@@ -167,6 +169,8 @@ export async function seedTutor(overrides: Partial<{
       isActive: true,
       sponsorTutorId: overrides.sponsorTutorId ?? null,
       verificationStatus: "VERIFIED",
+      tutorApprovalStatus,
+      tutorApprovedAt: tutorApprovalStatus === "APPROVED" ? new Date() : null,
       settings: { omiseRecipientId: `recp_${uuidv4().slice(0, 12)}` },
     },
   });

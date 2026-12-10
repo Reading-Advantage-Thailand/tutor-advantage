@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCatalog";
-import { ChevronDown, DoorOpen, SearchX } from "lucide-react";
+import { ChevronDown, ChevronRight, DoorOpen, LifeBuoy, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import AssessmentPanel from "@/components/AssessmentPanel";
 import { BottomActionBar, ErrorState, Notice, Screen, StatusScreen } from "@/components/mobile";
@@ -221,6 +221,16 @@ export default function ClassDetailPage({ params, searchParams }: PageProps) {
     <>
       <AttendanceSection attendance={attendance} />
       <TutorSection cls={cls} />
+      <Link
+        href={`/support/new?category=CLASS&classId=${encodeURIComponent(id)}`}
+        className="pressable flex min-h-14 items-center justify-between gap-3 rounded-[var(--radius-card)] border border-hairline bg-surface px-4 py-3 text-sm font-semibold text-fg shadow-[var(--shadow-card)] hover:bg-row-hover"
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <LifeBuoy aria-hidden="true" className="size-4 shrink-0 text-brand-fg" />
+          <span className="truncate">แจ้งปัญหาการสอน / ขอเปลี่ยนผู้สอน</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+      </Link>
     </>
   );
 

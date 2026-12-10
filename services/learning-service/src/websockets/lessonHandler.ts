@@ -24,6 +24,7 @@ import * as dbWriter from "../services/SessionDBWriter";
 import { LineNotificationService } from "../services/LineNotificationService";
 import { checkAndUnlockBadges } from "../services/BadgeService";
 import { prisma } from "@tutor-advantage/database";
+import { checkTutorApproved } from "../services/tutorApproval";
 import { setupAssessmentSocket } from "./assessmentHandler";
 import { publishLessonEvent, startLessonSocketBus } from "./LessonSocketBus";
 import {
@@ -644,6 +645,13 @@ export const setupLessonSocket = (io: Server) => {
       if (!socket.connected) return;
 
       const tutorId = actor.userId;
+      if (!(await checkTutorApproved(tutorId))) {
+        socket.emit("error", {
+          code: "TUTOR_APPROVAL_REQUIRED",
+          message: "บัญชีผู้สอนต้องได้รับการอนุมัติจากทีมงานก่อนเริ่มห้องเรียน",
+        });
+        return;
+      }
       const isDemo = demo === true;
       logger.info(`[Socket] Tutor ${tutorId} creating ${isDemo ? "DEMO " : ""}session for class: ${classId}`);
       let claimedLock: { classId: string; sessionId: string } | undefined;

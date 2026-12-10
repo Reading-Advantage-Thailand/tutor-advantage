@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { LessonShell } from "@/components/app/LessonShell";
+import { getActiveTutorSession } from "@/lib/tutor-session";
 
 /**
  * Focused full-screen shell for every /lesson/[id]/* page (hub, select,
@@ -12,6 +14,9 @@ export default async function LessonLayout({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
+  const [{ id }, session] = await Promise.all([params, getActiveTutorSession()]);
+  if (session && session.user.tutorApprovalStatus !== "APPROVED") {
+    redirect("/dashboard");
+  }
   return <LessonShell exitHref={`/dashboard/classes/${encodeURIComponent(id)}`}>{children}</LessonShell>;
 }

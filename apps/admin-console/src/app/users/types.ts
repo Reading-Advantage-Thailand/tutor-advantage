@@ -13,6 +13,9 @@ export interface UserListItem {
   status: "ACTIVE" | "INACTIVE";
   accountStatus: "ACTIVE" | "SUSPENDED" | "ANONYMIZED";
   verificationStatus: string;
+  tutorApprovalStatus?: string;
+  tutorApprovedAt?: string | null;
+  hasTutorApplication?: boolean;
   pendingVerificationCount: number;
   guardianSetup: boolean;
   /** Tutors only: soonest passport / work permit expiry (expired or within 30 days), else null. */
@@ -25,5 +28,5 @@ export interface UserListResponse {
   total: number;
   page: number;
   pageSize: number;
-  counts: { all: number; tutors: number; students: number; pendingReview: number; inactive: number };
+  counts: { all: number; tutors: number; students: number; pendingReview: number; pendingTutorApprovals?: number; inactive: number };
 }

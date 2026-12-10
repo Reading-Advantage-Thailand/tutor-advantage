@@ -37,7 +37,7 @@ describe("getAdminOverview", () => {
     vi.clearAllMocks();
     prismaMock.settlementRun.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
     prismaMock.adjustment.count.mockResolvedValue(2);
-    prismaMock.user.count.mockResolvedValue(4);
+    prismaMock.user.count.mockResolvedValueOnce(4).mockResolvedValueOnce(9);
     prismaMock.exception.count.mockResolvedValue(5);
     prismaMock.fraudFlag.count.mockResolvedValueOnce(6).mockResolvedValueOnce(2);
     prismaMock.auditEvent.findMany.mockResolvedValue([
@@ -59,7 +59,7 @@ describe("getAdminOverview", () => {
     await getAdminOverview({ id: "r" } as never, res as never);
     expect(res.statusCode).toBe(200);
     expect(res.body).toMatchObject({
-      workQueues: { settlements: 1, adjustments: 2, verifications: 4, exceptions: 5, fraudFlags: 6, tickets: 8 },
+      workQueues: { settlements: 1, adjustments: 2, verifications: 4, tutorApprovals: 9, exceptions: 5, fraudFlags: 6, tickets: 8 },
       kpis: {
         paymentsLast30Days: { count: 7, amountSatang: 1234500 },
         awaitingApproval: { runs: 1, payoutLines: 3, netPayoutSatang: 99900, oldestPeriodMonth: "2026-08" },

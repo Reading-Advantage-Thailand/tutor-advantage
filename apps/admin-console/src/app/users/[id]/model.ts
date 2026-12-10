@@ -68,6 +68,18 @@ export interface UserDetailV2 {
   hasBankBookImage: boolean;
   verificationStatus: string;
   verificationComment: string | null;
+  tutorApprovalStatus?: string;
+  tutorApprovedAt?: string | null;
+  tutorApprovedBy?: string | null;
+  tutorApprovalComment?: string | null;
+  tutorApplication?: {
+    fullName: string | null;
+    phoneNumber: string | null;
+    lineId: string | null;
+    teachingExperience: string | null;
+    qualifications: string | null;
+    submittedAt: string | null;
+  } | null;
   piiMasked: boolean;
   identity?: UserIdentity;
   settings: {

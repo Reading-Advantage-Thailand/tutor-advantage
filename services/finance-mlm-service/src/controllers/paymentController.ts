@@ -1,6 +1,7 @@
 import {
   CONSENT_STATUS_GRANTED,
   GUARDIAN_CONSENT_TYPE,
+  isTutorApproved,
   isUnderGuardianAge,
   areDevRoutesEnabled,
   logger,
@@ -187,6 +188,22 @@ export async function createPaymentIntent(
         error: {
           code: guardianGate.code,
           message: guardianGate.message,
+          requestId: req.id,
+        },
+      });
+    }
+
+    const classTutor = enrollment.class.tutorUserId
+      ? await prisma.user.findUnique({
+          where: { userId: enrollment.class.tutorUserId },
+          select: { role: true, isActive: true, tutorApprovalStatus: true },
+        })
+      : null;
+    if (!isTutorApproved(classTutor)) {
+      return res.status(403).json({
+        error: {
+          code: "TUTOR_NOT_APPROVED",
+          message: "Class tutor is not approved to accept enrollments",
           requestId: req.id,
         },
       });

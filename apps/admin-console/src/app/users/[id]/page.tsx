@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronRight, Power, ShieldCheck, Trash2, UserRoundX } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Power, ShieldCheck, Trash2, UserCheck, UserRoundX, XCircle } from "lucide-react";
 import {
   AdminStatusChip,
   ConfirmDialog,
@@ -168,6 +168,118 @@ function AccountActions({ user, adminId }: { user: UserDetailV2; adminId: string
   );
 }
 
+function TutorApprovalCard({ user, adminId, canApprove }: { user: UserDetailV2; adminId: string; canApprove: boolean }) {
+  const [dialog, setDialog] = useState<"APPROVED" | "REJECTED" | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const refreshSummary = useRefreshAdminSummary();
+  const status = user.tutorApprovalStatus ?? "PENDING";
+  const app = user.tutorApplication;
+  const anonymized = user.accountStatus === "ANONYMIZED";
+  const suspended = user.accountStatus === "SUSPENDED";
+  const actionable = canApprove && !anonymized && !suspended;
+
+  const open = (next: "APPROVED" | "REJECTED") => {
+    setIdempotencyKey(newIdempotencyKey());
+    setDialog(next);
+  };
+
+  const submit = async (decision: "APPROVED" | "REJECTED", reason: string) => {
+    await api.post(
+      `/v1/users/${user.id}/tutor-approval`,
+      { decision, reason: reason.trim() || undefined },
+      { idempotencyKey },
+    );
+    toast.success(decision === "APPROVED" ? t("userDetail.tutorApprovalApprovedToast") : t("userDetail.tutorApprovalRejectedToast"));
+    invalidateUser(adminId, user.id);
+    refreshSummary();
+  };
+
+  return (
+    <Panel
+      id="user-tutor-approval"
+      icon={<IconTile icon={UserCheck} tone={status === "APPROVED" ? "brand" : status === "REJECTED" ? "red" : "amber"} size="sm" />}
+      title={t("userDetail.tutorApprovalTitle")}
+      action={<AdminStatusChip domain="tutorApproval" status={status} size="md" />}
+      bodyClassName="flex flex-col gap-4 p-4 md:p-5"
+    >
+      <p className="text-[0.8125rem] leading-[1.6] text-fg-muted">{thaiCopy(t("userDetail.tutorApprovalHint"))}</p>
+
+      {app ? (
+        <DescriptionList
+          items={[
+            { label: t("userDetail.tutorAppFullName"), value: app.fullName || PLACEHOLDER },
+            { label: t("userDetail.tutorAppPhone"), value: <span className="tabular">{app.phoneNumber || PLACEHOLDER}</span> },
+            { label: t("userDetail.tutorAppLineId"), value: app.lineId || PLACEHOLDER },
+            {
+              label: t("userDetail.tutorAppSubmittedAt"),
+              value: app.submittedAt ? <span className="tabular">{formatThaiDateTime(app.submittedAt)}</span> : PLACEHOLDER,
+            },
+            { label: t("userDetail.tutorAppExperience"), value: app.teachingExperience || PLACEHOLDER, wide: true },
+            { label: t("userDetail.tutorAppQualifications"), value: app.qualifications || PLACEHOLDER, wide: true },
+          ]}
+        />
+      ) : (
+        <Notice tone={status === "PENDING" ? "warning" : "neutral"}>
+          {t("userDetail.tutorAppNotSubmitted")}
+        </Notice>
+      )}
+
+      {user.tutorApprovedAt && status === "APPROVED" ? (
+        <p className="text-[0.8125rem] text-fg-muted tabular">
+          {t("userDetail.tutorApprovedAtLabel", { date: formatThaiDateTime(user.tutorApprovedAt) })}
+        </p>
+      ) : null}
+
+      {user.tutorApprovalComment ? (
+        <Notice tone={status === "REJECTED" ? "danger" : "neutral"} title={t("userDetail.tutorApprovalNoteLabel")}>
+          {user.tutorApprovalComment}
+        </Notice>
+      ) : null}
+
+      {actionable ? (
+        <div className="flex flex-wrap gap-2 border-t border-hairline pt-3">
+          {status !== "APPROVED" ? (
+            <Button size="sm" onClick={() => open("APPROVED")}>
+              <CheckCircle2 aria-hidden="true" />
+              {t("userDetail.tutorApproveAction")}
+            </Button>
+          ) : null}
+          {status !== "REJECTED" ? (
+            <Button variant="outline" size="sm" onClick={() => open("REJECTED")}>
+              <XCircle aria-hidden="true" />
+              {t("userDetail.tutorRejectAction")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={dialog === "APPROVED"}
+        onOpenChange={(next) => !next && setDialog(null)}
+        title={t("userDetail.tutorApproveConfirmTitle", { name: displayName(user) })}
+        description={t("userDetail.tutorApproveConfirmBody")}
+        confirmLabel={t("userDetail.tutorApproveAction")}
+        onConfirm={({ reason }) => submit("APPROVED", reason)}
+      />
+
+      <ConfirmDialog
+        open={dialog === "REJECTED"}
+        onOpenChange={(next) => !next && setDialog(null)}
+        title={t("userDetail.tutorRejectConfirmTitle", { name: displayName(user) })}
+        description={t("userDetail.tutorRejectConfirmBody")}
+        confirmLabel={t("userDetail.tutorRejectAction")}
+        tone="danger"
+        reason={{
+          label: t("userDetail.tutorRejectReasonLabel"),
+          placeholder: t("userDetail.tutorRejectReasonPlaceholder"),
+          minLength: 5,
+        }}
+        onConfirm={({ reason }) => submit("REJECTED", reason)}
+      />
+    </Panel>
+  );
+}
+
 /** Right rail for tutors: each identity document's status and when it last moved (the status timeline). */
 function VerificationStatusCard({ user }: { user: UserDetailV2 }) {
   return (
@@ -268,6 +380,9 @@ export default function UserProfileTab() {
       {/* Two columns from 1280: facts on the left, the status rail on the right (patterns.md A3). */}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
+          {user.role === "TUTOR" ? (
+            <TutorApprovalCard user={user} adminId={me.userId} canApprove={isAdmin} />
+          ) : null}
           <Panel id="user-contact" title={t("userDetail.contactSection")} bodyClassName="p-4 md:p-5">
             <DescriptionList items={contact} />
           </Panel>

@@ -3,6 +3,7 @@ import { Response } from "express";
 import { prisma } from "@tutor-advantage/database";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { v4 as uuidv4 } from "uuid";
+import { checkTutorApproved, tutorApprovalRequiredResponse } from "../services/tutorApproval";
 
 const STUDENT_APP_PROD_URL = "https://student-liff-1090865515742.asia-southeast1.run.app";
 const STUDENT_APP_DEV_URL = "https://resource-pushpin-tabby.ngrok-free.dev";
@@ -28,6 +29,10 @@ export async function generateReferral(
           requestId: req.id,
         },
       });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
     }
 
     if (!classId) {

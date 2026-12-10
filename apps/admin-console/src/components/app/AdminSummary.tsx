@@ -18,6 +18,7 @@ export interface AdminOverview {
     pendingApprovals: number;
     pendingAdjustments: number;
     pendingVerificationUsers: number;
+    pendingTutorApprovals?: number;
     unresolvedExceptions: number;
     activeFraudFlags: number;
   };
@@ -38,6 +39,7 @@ export const EMPTY_QUEUES: Record<NavBadgeKey, number> = {
   settlements: 0,
   adjustments: 0,
   verifications: 0,
+  tutorApprovals: 0,
   exceptions: 0,
   fraudFlags: 0,
   tickets: 0,

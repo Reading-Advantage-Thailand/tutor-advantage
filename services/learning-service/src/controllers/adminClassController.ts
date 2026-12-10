@@ -35,6 +35,7 @@ const tutorSelect = {
   userId: true,
   role: true,
   isActive: true,
+  tutorApprovalStatus: true,
   displayName: true,
   email: true,
   _count: { select: { oauthIdentities: true } },
@@ -292,12 +293,23 @@ export async function createAdminClass(req: AuthenticatedRequest, res: Response)
         if (existing && !existing.isActive) {
           throw new AdminClassError(409, "TUTOR_SUSPENDED", "This tutor account is suspended");
         }
+        if (existing && existing.tutorApprovalStatus !== "APPROVED") {
+          throw new AdminClassError(409, "TUTOR_NOT_APPROVED", "This tutor has not been approved for teaching yet");
+        }
 
         // An existing tutor keeps their own display name; it is only used for a new account.
         const tutor =
           existing ??
           (await tx.user.create({
-            data: { email: tutorEmail, role: "TUTOR", displayName: tutorDisplayName, isActive: true },
+            data: {
+              email: tutorEmail,
+              role: "TUTOR",
+              displayName: tutorDisplayName,
+              isActive: true,
+              tutorApprovalStatus: "APPROVED",
+              tutorApprovedAt: new Date(),
+              tutorApprovedBy: actorId,
+            },
             select: tutorSelect,
           }));
         const tutorCreated = !existing;

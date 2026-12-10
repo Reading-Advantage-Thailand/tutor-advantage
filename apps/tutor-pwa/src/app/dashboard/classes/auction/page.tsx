@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { EmptyState, Page, PageHeader } from "@/components/app";
+import { TutorApprovalGate } from "@/components/dashboard/TutorApprovalGate";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { LEARNING_URL } from "@/lib/service-urls";
 import { t } from "@/lib/i18n";
+import { getActiveTutorSession } from "@/lib/tutor-session";
 import { AuctionList, type AuctionItem } from "./AuctionList";
 
 async function getAuctions() {
@@ -34,6 +36,21 @@ async function getAuctions() {
 const secondaryLink = buttonVariants({ variant: "outline" });
 
 export default async function AuctionPage() {
+  const session = await getActiveTutorSession();
+  if (session?.user?.tutorApprovalStatus !== "APPROVED") {
+    return (
+      <Page width="medium">
+        <PageHeader
+          title={t("tutorClass.auction.title")}
+          description={t("tutorClass.auction.subtitle")}
+          backHref="/dashboard/classes"
+          backLabel={t("tutorClass.classes.title")}
+        />
+        <TutorApprovalGate user={session?.user ?? {}} />
+      </Page>
+    );
+  }
+
   const abandonedClasses: AuctionItem[] = await getAuctions();
 
   return (

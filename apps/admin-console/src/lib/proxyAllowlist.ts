@@ -64,6 +64,7 @@ export const PROXY_RULES: readonly ProxyRule[] = [
   { methods: ["GET"], path: "/v1/users", service: "finance" },
   { methods: ["GET"], path: "/v1/users/:id", service: "finance" },
   { methods: ["POST"], path: "/v1/users/:id/verify", service: "finance", roles: ADMIN },
+  { methods: ["POST"], path: "/v1/users/:id/tutor-approval", service: "finance", roles: ADMIN },
   { methods: ["POST"], path: "/v1/users/:id/(suspend|anonymize)", service: "finance", roles: ADMIN },
   { methods: ["PATCH"], path: "/v1/users/:id/omise-recipient", service: "finance", roles: ADMIN },
   { methods: ["PATCH"], path: "/v1/users/:id/tax-residency", service: "finance", roles: ADMIN },

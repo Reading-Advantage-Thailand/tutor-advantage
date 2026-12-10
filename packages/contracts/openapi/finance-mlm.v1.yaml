@@ -709,6 +709,13 @@ paths:
           schema:
             type: string
             enum: [REVIEW, UNVERIFIED, PENDING, VERIFIED, REJECTED]
+        - name: tutorApproval
+          in: query
+          required: false
+          description: Tutors only. Teaching approval status.
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
         - name: documents
           in: query
           required: false
@@ -752,6 +759,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminErrorBody"
+  /v1/users/{id}/tutor-approval:
+    post:
+      summary: Approve or reject a tutor's initial teaching application (ADMIN only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [APPROVED, REJECTED]
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        default:
+          $ref: "#/components/responses/AdminError"
+        "200":
+          description: Tutor teaching approval status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminJsonObject"
+        "400":
+          $ref: "#/components/responses/AdminError"
+        "403":
+          $ref: "#/components/responses/AdminError"
+        "404":
+          $ref: "#/components/responses/AdminError"
+        "409":
+          $ref: "#/components/responses/AdminError"
   /v1/users/{id}/audit:
     get:
       summary: Audit events about one user (paged, ADMIN only)

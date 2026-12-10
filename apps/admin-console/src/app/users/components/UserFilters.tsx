@@ -33,10 +33,17 @@ const DOCUMENT_OPTIONS: SelectOption[] = [
   { value: "EXPIRING", label: t("users.documentsExpiring") },
   { value: "EXPIRED", label: t("users.documentsExpired") },
 ];
+const TUTOR_APPROVAL_OPTIONS: SelectOption[] = [
+  { value: "", label: t("users.tutorApprovalAll") },
+  { value: "PENDING", label: statusLabel("tutorApproval", "PENDING") },
+  { value: "APPROVED", label: statusLabel("tutorApproval", "APPROVED") },
+  { value: "REJECTED", label: statusLabel("tutorApproval", "REJECTED") },
+];
 
-type FilterKey = "verification" | "documents" | "status";
+type FilterKey = "verification" | "tutorApproval" | "documents" | "status";
 
 const FILTERS: { key: FilterKey; label: string; options: SelectOption[] }[] = [
+  { key: "tutorApproval", label: t("users.filterTutorApproval"), options: TUTOR_APPROVAL_OPTIONS },
   { key: "verification", label: t("users.filterVerification"), options: VERIFICATION_OPTIONS },
   { key: "documents", label: t("users.filterDocuments"), options: DOCUMENT_OPTIONS },
   { key: "status", label: t("users.filterAccount"), options: ACCOUNT_OPTIONS },
@@ -103,6 +110,6 @@ export function userMoreFilters(table: UseTableStateResult): MoreFilters {
       const value = filter.options.find((option) => option.value === table.filters[filter.key])?.label ?? table.filters[filter.key];
       return { key: filter.key, label: `${filter.label}: ${value}`, onRemove: () => table.setFilter(filter.key, "") };
     }),
-    onReset: () => table.setFilters({ verification: "", documents: "", status: "" }),
+    onReset: () => table.setFilters({ tutorApproval: "", verification: "", documents: "", status: "" }),
   };
 }

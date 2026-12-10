@@ -50,6 +50,8 @@ export const dashboard = {
   queueApprovalsHint: "ตรวจยอดและอนุมัติโอนเงินครู",
   queueAdjustmentsHint: "รายการปรับยอดรอผู้ตรวจอีกคนอนุมัติ",
   queueVerificationsHint: "ครูส่งเอกสารยืนยันตัวตนรอตรวจ",
+  queueTutorApprovalsTitle: "รออนุมัติผู้สอนใหม่",
+  queueTutorApprovalsHint: "ผู้สมัครครูรอตรวจสอบคุณสมบัติก่อนเปิดสอน",
   queueExceptionsHint: "ชำระเงินหรือสิทธิ์เรียนผิดปกติที่ยังไม่ปิด",
   queueFraudHint: "เคสความเสี่ยงที่ยังเปิดอยู่",
   waitingSince: "รอตั้งแต่ {when}",

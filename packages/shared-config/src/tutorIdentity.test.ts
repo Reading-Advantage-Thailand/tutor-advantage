@@ -4,6 +4,8 @@ import {
   computeTutorVerificationStatus,
   documentExpiryWarnings,
   isExpired,
+  isTutorApprovalStatus,
+  isTutorApproved,
   isValidNationality,
   isValidPassportNumber,
   isValidThaiId,
@@ -216,5 +218,25 @@ describe("log redaction", () => {
     expect(redactLogValue({ passportNumber: "AA1234567" })).toEqual({ passportNumber: "[REDACTED]" });
     expect(redactLogValue({ nationalId: "1101700230708" })).toEqual({ nationalId: "[REDACTED]" });
     expect(redactSensitiveText("bad passport AA1234567 given")).toBe("bad passport [REDACTED_DOCUMENT_NUMBER] given");
+  });
+});
+
+describe("tutor approval", () => {
+  it("recognizes valid tutor approval statuses", () => {
+    expect(isTutorApprovalStatus("PENDING")).toBe(true);
+    expect(isTutorApprovalStatus("APPROVED")).toBe(true);
+    expect(isTutorApprovalStatus("REJECTED")).toBe(true);
+    expect(isTutorApprovalStatus("UNVERIFIED")).toBe(false);
+    expect(isTutorApprovalStatus(null)).toBe(false);
+  });
+
+  it("allows only active APPROVED tutors", () => {
+    expect(isTutorApproved({ role: "TUTOR", isActive: true, tutorApprovalStatus: "APPROVED" })).toBe(true);
+    expect(isTutorApproved({ role: "TUTOR", tutorApprovalStatus: "APPROVED" })).toBe(true);
+    expect(isTutorApproved({ role: "TUTOR", isActive: false, tutorApprovalStatus: "APPROVED" })).toBe(false);
+    expect(isTutorApproved({ role: "TUTOR", isActive: true, tutorApprovalStatus: "PENDING" })).toBe(false);
+    expect(isTutorApproved({ role: "TUTOR", isActive: true, tutorApprovalStatus: "REJECTED" })).toBe(false);
+    expect(isTutorApproved({ role: "STUDENT", isActive: true, tutorApprovalStatus: "APPROVED" })).toBe(false);
+    expect(isTutorApproved(null)).toBe(false);
   });
 });

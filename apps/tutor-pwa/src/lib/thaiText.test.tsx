@@ -123,7 +123,7 @@ describe("keepThaiWords: tutor copy", () => {
       `${keep("จัดการคลาส")} ติดตามรายได้ และดูแล${keep("เครือข่าย")}${keep("ของคุณ")}${keep("ได้ในที่เดียว")}`,
     );
     expect(html(thaiCopy(t("app.loginTrustSecure")))).toBe(
-      `${keep("ข้อมูลของคุณ")}ปลอดภัย ${keep("เข้าสู่ระบบ")}ผ่าน${keep("บัญชี Google")}`,
+      `ปลอดภัย ${keep("เข้าสู่ระบบ")}ผ่าน Google พร้อมระบบ${keep("ตรวจสอบ")}และอนุมัติผู้สอน${keep("ก่อนเริ่มสอน")}`,
     );
     expect(html(thaiCopy(t("app.loginBenefitLessons")))).toBe(
       `${keep("เข้าถึง")}แผน${keep("การสอน")} ${keep("18 ขั้นตอน")}${keep("ที่พร้อมใช้")}`,
@@ -186,7 +186,7 @@ describe("keepThaiWords: tutor copy", () => {
       [t("lesson.interactive.pairTutorTip3"), ["2-3 นาที", "อีกฝ่ายพูดบ้าง"]],
       [t("tutorClass.lessons.description"), ["สร้างห้องเรียนได้ทันที"]],
       [t("tutorClass.voice.description"), ["หรือบทสนทนา"]],
-      [t("tutorClass.newClass.meetingUrlHelp"), ["เข้าเรียน", "ที่ชำระเงินแล้ว"]],
+      [t("tutorClass.newClass.meetingUrlHelp"), ["ที่ชำระเงินแล้ว"]],
       [t("lesson.shareClassLinkDescription"), ["QR Code", "ในห้องเรียน"]],
       [t("lesson.teachDescription"), ["ของบทเรียน", "18 ขั้นตอน (4 คาบ)"]],
       [t("lesson.preflow.prepare.guidedPoint1"), ["ของบทเรียน"]],
@@ -222,17 +222,17 @@ describe("keepThaiWords: tutor copy", () => {
       "ที่เข้ารหัส",
       "แพลตฟอร์มของเรา",
       "สื่อประกอบการสอน",
-      "ลิงก์แนะนำของคุณ",
-      "ตามวัตถุประสงค์ที่กำหนด",
       "ที่มีลิขสิทธิ์",
       "เสียชื่อเสียง",
-      "ถือเป็นการยอมรับ",
-      "ที่ระบุ",
-      "ที่ผิดปกติ",
-      "อย่างต่อเนื่อง",
       "เพื่อเชิญนักเรียน",
       "และเป็นปัจจุบัน",
       "ลิงก์ผู้แนะนำ",
+      "จะตรวจสอบ",
+      "ตอบกลับ",
+      "ผู้ปกครอง",
+      "ต่อผู้เรียน",
+      "ความปลอดภัย",
+      "ยืนยันตัวตน",
     ];
     for (const phrase of phrases) {
       const texts = legal.filter((text) => text.includes(phrase));

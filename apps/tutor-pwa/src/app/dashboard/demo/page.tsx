@@ -1,8 +1,10 @@
 import { unstable_rethrow } from "next/navigation";
 import { Gift, Sparkles } from "lucide-react";
 import { CardHeader, Chip, IconTile, Page, PageHeader, SplitLayout, Surface } from "@/components/app";
+import { TutorApprovalGate } from "@/components/dashboard/TutorApprovalGate";
 import { t } from "@/lib/i18n";
 import { thaiCopy } from "@/lib/thaiText";
+import { getActiveTutorSession } from "@/lib/tutor-session";
 import { getBooks, getMyDemoClasses, type Book, type DemoClass } from "./actions";
 import { DemoWorkspace } from "./components/DemoWorkspace";
 
@@ -11,6 +13,24 @@ import { DemoWorkspace } from "./components/DemoWorkspace";
  * "Demo ทำงานยังไง" as three numbered steps in the side rail (below on phones).
  */
 export default async function DemoPage() {
+  const session = await getActiveTutorSession();
+  if (session?.user?.tutorApprovalStatus !== "APPROVED") {
+    return (
+      <Page width="medium">
+        <PageHeader
+          title={t("demo.pageTitle")}
+          description={t("demo.pageDescription")}
+          meta={
+            <Chip tone="brand" icon={Gift}>
+              {t("demo.freeBadge")}
+            </Chip>
+          }
+        />
+        <TutorApprovalGate user={session?.user ?? {}} />
+      </Page>
+    );
+  }
+
   // Server-side reads (previously two server-action POSTs from a useEffect).
   let books: Book[] = [];
   let demoClasses: DemoClass[] = [];

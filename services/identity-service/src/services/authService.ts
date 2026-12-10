@@ -121,6 +121,10 @@ async function processLogin(
     if (normalizedPhone && !user.phoneNumber) updateData.phoneNumber = normalizedPhone;
     if (requestedRole === "TUTOR" && user.role !== "TUTOR") {
       updateData.role = "TUTOR";
+      updateData.tutorApprovalStatus = provider === "dev" ? "APPROVED" : "PENDING";
+      updateData.tutorApprovedAt = provider === "dev" ? new Date() : null;
+      updateData.tutorApprovedBy = null;
+      updateData.tutorApprovalComment = null;
       roleUpgraded = true;
     }
     if (name && (user.displayName?.toLowerCase() === user.email?.toLowerCase() || !user.displayName)) {
@@ -145,6 +149,9 @@ async function processLogin(
       user = await prisma.user.create({
         data: {
           role: requestedRole,
+          ...(requestedRole === "TUTOR" && provider === "dev"
+            ? { tutorApprovalStatus: "APPROVED", tutorApprovedAt: new Date() }
+            : {}),
           displayName: name,
           email: normalizedEmail,
           phoneNumber: normalizedPhone,
@@ -177,6 +184,10 @@ async function processLogin(
       const updateData: Record<string, unknown> = {};
       if (requestedRole === "TUTOR" && user.role === "STUDENT") {
         updateData.role = "TUTOR";
+        updateData.tutorApprovalStatus = provider === "dev" ? "APPROVED" : "PENDING";
+        updateData.tutorApprovedAt = provider === "dev" ? new Date() : null;
+        updateData.tutorApprovedBy = null;
+        updateData.tutorApprovalComment = null;
         roleUpgraded = true;
       }
       if (picture && !user.profilePictureUrl) {

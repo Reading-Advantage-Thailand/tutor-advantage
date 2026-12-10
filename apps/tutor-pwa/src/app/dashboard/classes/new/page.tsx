@@ -1,7 +1,9 @@
 import { cookies } from "next/headers";
 import { Page, PageHeader } from "@/components/app";
+import { TutorApprovalGate } from "@/components/dashboard/TutorApprovalGate";
 import { LEARNING_URL } from "@/lib/service-urls";
 import { t } from "@/lib/i18n";
+import { getActiveTutorSession } from "@/lib/tutor-session";
 import type { BookOption } from "../components/book-options";
 import { NewClassForm } from "./NewClassForm";
 
@@ -24,6 +26,22 @@ async function getBookOptions(): Promise<BookOption[]> {
 }
 
 export default async function NewClassPage() {
+  const session = await getActiveTutorSession();
+  const tutorApproved = session?.user?.tutorApprovalStatus === "APPROVED";
+  if (!tutorApproved) {
+    return (
+      <Page>
+        <PageHeader
+          title={t("tutorClass.newClass.title")}
+          description={t("tutorClass.newClass.subtitle")}
+          backHref="/dashboard/classes"
+          backLabel={t("tutorClass.classes.title")}
+        />
+        <TutorApprovalGate user={session?.user ?? {}} />
+      </Page>
+    );
+  }
+
   const books = await getBookOptions();
   return (
     // Single column, max 720 (patterns.md T4), centred on desktop.

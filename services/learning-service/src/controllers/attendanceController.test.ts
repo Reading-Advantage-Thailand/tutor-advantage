@@ -9,6 +9,9 @@ const prisma = vi.hoisted(() => ({
   enrollment: { findMany: vi.fn(), findFirst: vi.fn() },
   user: { findMany: vi.fn(), findUnique: vi.fn() },
   sessionParticipant: { groupBy: vi.fn() },
+  interactiveSession: { findMany: vi.fn() },
+  tutorReview: { findMany: vi.fn() },
+  article: { findMany: vi.fn() },
   auditEvent: { create: vi.fn() },
 }));
 
@@ -672,13 +675,33 @@ describe("admin view", () => {
   });
 
   it("returns the class with meetings and students, and writes nothing", async () => {
+    prisma.interactiveSession.findMany.mockResolvedValue([]);
+    prisma.tutorReview.findMany.mockResolvedValue([]);
+    prisma.article.findMany.mockResolvedValue([]);
+    prisma.class.findUnique
+      .mockResolvedValueOnce(classRow())
+      .mockResolvedValueOnce({
+        meetingUrl: "https://meet.google.com/abc-defg-hij",
+        scheduleDescription: "ทุกวันศุกร์ 19:00 น.",
+        book: { bookCode: "Reading 3.1", title: "Reading 3.1" },
+      });
     const res = response();
     await getAdminClassAttendance(request(asAdmin), res as never);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(body(res)).toEqual({
-      class: { classId: CLASS_ID, title: "English", tutorName: "ครูบี" },
+      class: {
+        classId: CLASS_ID,
+        title: "English",
+        tutorName: "ครูบี",
+        meetingUrl: "https://meet.google.com/abc-defg-hij",
+        bookCode: "Reading 3.1",
+        bookTitle: "Reading 3.1",
+        scheduleDescription: "ทุกวันศุกร์ 19:00 น.",
+      },
       meetings: [expect.objectContaining({ date: "2026-11-06", start: "19:00", marked: false })],
       students: [expect.objectContaining({ studentUserId: STUDENT, rate: null })],
+      teachingSessions: [],
+      reviews: { averageRating: null, totalCount: 0, items: [] },
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.classMeeting.create).not.toHaveBeenCalled();

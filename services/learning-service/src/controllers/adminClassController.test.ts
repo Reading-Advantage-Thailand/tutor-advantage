@@ -105,6 +105,7 @@ function tutorRow(overrides: Record<string, unknown> = {}) {
     userId: tutorId,
     role: "TUTOR",
     isActive: true,
+    tutorApprovalStatus: "APPROVED",
     displayName: "ครูนกเอี้ยง",
     email: "kasamphon63@gmail.com",
     _count: { oauthIdentities: 1 },
@@ -151,7 +152,14 @@ describe("POST /v1/admin/classes", () => {
     );
     expect(prisma.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { email: "kasamphon63@gmail.com", role: "TUTOR", displayName: "T.นกเอี้ยง", isActive: true },
+        data: expect.objectContaining({
+          email: "kasamphon63@gmail.com",
+          role: "TUTOR",
+          displayName: "T.นกเอี้ยง",
+          isActive: true,
+          tutorApprovalStatus: "APPROVED",
+          tutorApprovedBy: adminId,
+        }),
       }),
     );
     const classData = prisma.class.create.mock.calls[0][0].data;

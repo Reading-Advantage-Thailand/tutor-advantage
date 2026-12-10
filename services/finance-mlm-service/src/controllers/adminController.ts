@@ -2,7 +2,7 @@ import { logger } from "@tutor-advantage/shared-config";
 import { Response } from "express";
 import { prisma } from "@tutor-advantage/database";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
-import { tutorVerificationReviewWhere } from "./userController";
+import { tutorApprovalReviewWhere, tutorVerificationReviewWhere } from "./userController";
 
 /** Fraud statuses that still need a decision (CLEARED is closed). */
 export const ACTIVE_FRAUD_STATUSES = ["OPEN", "INVESTIGATING", "MONITORING", "FROZEN"];
@@ -41,6 +41,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
     const now = Date.now();
     const thirtyDaysAgo = new Date(now - 30 * DAY_MS);
     const verificationWhere = tutorVerificationReviewWhere();
+    const tutorApprovalWhere = tutorApprovalReviewWhere();
     const fraudWhere = { status: { in: ACTIVE_FRAUD_STATUSES } };
 
     const [
@@ -48,6 +49,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
       pendingApprovals,
       pendingAdjustments,
       pendingVerificationUsers,
+      pendingTutorApprovals,
       unresolvedExceptions,
       activeFraudFlags,
       highSeverityFraudFlags,
@@ -57,6 +59,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
       oldestSubmittedRun,
       oldestAdjustment,
       oldestVerification,
+      oldestTutorApproval,
       oldestException,
       oldestFraudFlag,
       awaitingSupportTickets,
@@ -65,6 +68,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
       prisma.settlementRun.count({ where: { status: "SUBMITTED" } }),
       prisma.adjustment.count({ where: { status: "PENDING" } }),
       prisma.user.count({ where: verificationWhere }),
+      prisma.user.count({ where: tutorApprovalWhere }),
       prisma.exception.count({ where: { status: "UNRESOLVED" } }),
       prisma.fraudFlag.count({ where: fraudWhere }),
       prisma.fraudFlag.count({ where: { ...fraudWhere, severity: { in: HIGH_FRAUD_SEVERITIES } } }),
@@ -86,6 +90,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
       }),
       prisma.adjustment.findFirst({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       prisma.user.findFirst({ where: verificationWhere, orderBy: { updatedAt: "asc" }, select: { updatedAt: true } }),
+      prisma.user.findFirst({ where: tutorApprovalWhere, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       prisma.exception.findFirst({ where: { status: "UNRESOLVED" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       prisma.fraudFlag.findFirst({ where: fraudWhere, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       prisma.supportTicket.count({ where: { status: { not: "RESOLVED" }, awaitingSupport: true } }),
@@ -106,6 +111,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
         pendingApprovals,
         pendingAdjustments,
         pendingVerificationUsers,
+        pendingTutorApprovals,
         unresolvedExceptions,
         activeFraudFlags,
       },
@@ -113,6 +119,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
         settlements: pendingApprovals,
         adjustments: pendingAdjustments,
         verifications: pendingVerificationUsers,
+        tutorApprovals: pendingTutorApprovals,
         exceptions: unresolvedExceptions,
         fraudFlags: activeFraudFlags,
         tickets: awaitingSupportTickets,
@@ -122,6 +129,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
         settlements: iso(oldestSubmittedRun?.createdAt),
         adjustments: iso(oldestAdjustment?.createdAt),
         verifications: iso(oldestVerification?.updatedAt),
+        tutorApprovals: iso(oldestTutorApproval?.createdAt),
         exceptions: iso(oldestException?.createdAt),
         fraudFlags: iso(oldestFraudFlag?.createdAt),
       },

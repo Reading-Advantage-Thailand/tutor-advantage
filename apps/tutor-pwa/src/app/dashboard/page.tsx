@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { Notice, Page, PageHeader, StatStrip } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import VerificationBanner from "@/components/dashboard/verification-banner";
+import { TutorApprovalGate } from "@/components/dashboard/TutorApprovalGate";
 import { RoleUpgradeBanner } from "@/components/dashboard/role-upgrade-banner";
 import { formatNumber, formatThaiDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -118,12 +119,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     </>
   );
 
-  const createClassButton = (
+  const tutorApproved = user?.tutorApprovalStatus === "APPROVED";
+  const createClassButton = tutorApproved ? (
     <Button id="btn-create-class" variant="outline" render={<Link href="/dashboard/classes/new" />} nativeButton={false}>
       <Plus aria-hidden="true" />
       {t("tutorClass.classes.create")}
     </Button>
-  );
+  ) : undefined;
 
   const todayCount = schedule.today.length;
 
@@ -136,7 +138,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         eyebrow={<span className="hidden lg:inline">{formatThaiDate(now, "full")}</span>}
         description={t("dashboardHome.subtitle")}
         actions={createClassButton}
-        appBarAction={{ href: "/dashboard/classes/new", label: t("tutorClass.classes.create") }}
+        appBarAction={tutorApproved ? { href: "/dashboard/classes/new", label: t("tutorClass.classes.create") } : undefined}
         // Phones create from the app bar "+", so the header button (and its empty row) hides there.
         // 768px in px, like the app bar's own media query (globals.css): a rem breakpoint (max-md)
         // moves with the browser's default font size and would leave a width with neither action.
@@ -147,6 +149,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <Suspense>
         <RoleUpgradeBanner />
       </Suspense>
+      {!tutorApproved ? <TutorApprovalGate user={user ?? {}} /> : null}
       <VerificationBanner user={user ?? undefined} />
       <DocumentExpiryNotice identity={user?.identity} href="/dashboard/settings#verify" showPayoutBlock />
 

@@ -259,6 +259,14 @@ export function getClassActionErrorMessage(
       if (
         error &&
         typeof error === "object" &&
+        "code" in error &&
+        error.code === "TUTOR_APPROVAL_REQUIRED"
+      ) {
+        return "บัญชีผู้สอนต้องได้รับการอนุมัติจากทีมงานก่อนสร้างคลาสหรือเริ่มสอน";
+      }
+      if (
+        error &&
+        typeof error === "object" &&
         "message" in error &&
         typeof error.message === "string" &&
         error.message.trim()

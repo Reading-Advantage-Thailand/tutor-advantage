@@ -74,6 +74,9 @@ export const users = {
   expiryExpired: "{document}หมดอายุแล้ว",
   // ── Redesign 2026-11 (A2 count tabs, filter chips) ──
   tabPendingDocs: "รอตรวจเอกสาร",
+  tabPendingApproval: "รออนุมัติผู้สอน",
+  filterTutorApproval: "สถานะอนุมัติสอน",
+  tutorApprovalAll: "ทุกสถานะอนุมัติสอน",
   activeFilters: "ตัวกรองที่ใช้อยู่",
   removeFilter: "ลบตัวกรอง {label}",
 } as const;

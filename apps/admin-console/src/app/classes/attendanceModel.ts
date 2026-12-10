@@ -31,10 +31,45 @@ export interface AttendanceStudentStats {
   rate: number | null;
 }
 
+export interface TeachingSessionAuditItem {
+  sessionId: string;
+  articleId: string;
+  articleTitle: string | null;
+  status: string;
+  assessmentMode: string;
+  participantCount: number;
+  answerCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClassReviewAuditItem {
+  reviewId: string;
+  studentName: string | null;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AdminClassAttendanceResponse {
-  class: { classId: string; title: string; tutorName: string | null };
+  class: {
+    classId: string;
+    title: string;
+    tutorName: string | null;
+    meetingUrl?: string | null;
+    bookCode?: string | null;
+    bookTitle?: string | null;
+    scheduleDescription?: string | null;
+  };
   meetings: AttendanceMeetingSummary[];
   students: AttendanceStudentStats[];
+  teachingSessions?: TeachingSessionAuditItem[];
+  reviews?: {
+    averageRating: number | null;
+    totalCount: number;
+    items: ClassReviewAuditItem[];
+  };
 }
 
 export function classAttendanceKey(adminId: string, classId: string): string {

@@ -1,4 +1,4 @@
-# Student service requests — policy version 2026-10-30
+# Student service requests — policy version 2026-12-10
 
 Owner: คุณแจง / support@reading-advantage.com / LINE OA https://lin.ee/5LRn0YM.
 Public wording lives in `apps/student-liff/src/lib/content/legal.ts`; update its version and date when changing policy, and update this runbook to match. The time limits below are commitments in the public policy; escalate before a limit is missed.
@@ -7,14 +7,34 @@ Public wording lives in `apps/student-liff/src/lib/content/legal.ts`; update its
 
 ## Cancellation and refund requests
 
-Students can cancel before payment by leaving checkout. After payment the company does not accept cancellations, except when it cannot open the class as scheduled; that case is refunded in full under the steps below.
+Students can cancel before payment by leaving checkout. After payment the company does not accept cancellations for change of mind, except when:
+- the company cannot open the class as scheduled,
+- a tutor no-shows and the company cannot arrange a make-up within 7 days or substitute tutor within 5 business days, or
+- a requested tutor change cannot be fulfilled with an equivalent class/tutor within 5 business days.
+
+Eligibility: **100% full refund** if the class has not started yet; **pro-rata refund for undelivered hours/sessions** if the class has already started. Statutory rights remain applicable.
 
 1. Record a case reference, request date, class, payment reference, amount, payment method and reason. Do not request passwords, OTPs, CVV or full card numbers.
-2. Verify the requester against the account, enrollment and successful payment. Check whether the company was unable to open the advertised class. Changing one's mind after payment does not qualify under this policy; statutory rights remain applicable. Escalate disputed or exceptional cases to the responsible manager rather than promising a refund.
-3. Notify the customer of the decision within 3 business days of receiving the class name, payment reference and proof of payment. Approved provider-failure cases receive the full package amount, always to the original payment channel. Confirm the planned processing date; do not promise a bank posting date.
+2. Verify the requester against the account, enrollment and successful payment. Check whether the company was unable to open the advertised class, or verify the tutor no-show / unfulfilled tutor-change request against `InteractiveSession`, attendance records, and support logs. Changing one's mind after payment does not qualify under this policy; statutory rights remain applicable. Escalate disputed or exceptional cases to the responsible manager rather than promising a refund.
+3. Notify the customer of the decision within 3 business days of receiving the class name, payment reference and proof of payment. Approved cases receive the full package amount (or pro-rata undelivered amount for partially started classes), always to the original payment channel. Confirm the planned processing date; do not promise a bank posting date.
 4. Card: within 7 business days of approval, authorized finance staff initiate the refund in the Omise dashboard against the original charge (same card). Save its reference and reconcile the resulting refund event. Card posting is subject to the issuer.
 5. PromptPay: Omise does not issue this refund. Ask privately for the bank account used to pay, check that the account name matches the payer, obtain internal approval, and transfer the refund to that account within 7 business days of approval. The company pays the transfer fee; do not deduct it. Record transfer proof and reconcile the payment/enrollment with finance operations; a transfer alone does not change application payment status.
 6. Record decision, approver, amount, processing reference, communication and completion date. Never share another learner's information.
+
+## Tutor change requests
+
+1. Open/assign the `CLASS` ticket (`#123`) and acknowledge/review within **2 business days**.
+2. Verify the learner's active enrollment, current book/curriculum level, and reason for requesting a tutor change.
+3. Coordinate an equivalent class or substitute tutor in the same book/curriculum within **5 business days** at no extra cost to the learner. Record the enrollment transfer and notify the previous tutor of the class/commission adjustment.
+4. If no suitable replacement class or tutor can be arranged within 5 business days, convert the case to `REFUND` under the cancellation/refund steps above.
+
+## Tutor late / no-show complaints
+
+1. Criteria: **Late** = > 10 minutes past scheduled start without prior notice (tutor must make up missed time in full). **No-Show** = > 15 minutes past scheduled start without joining, or cancellation < 24 hours without force majeure.
+2. Check `/classes/:id/attendance` in the admin console (`InteractiveSession` logs, attendance marks, and class `meetingUrl`) and contact the tutor immediately.
+3. Arrange a make-up session within **7 days** or assign a substitute/replacement tutor within **5 business days** at no extra cost.
+4. If neither make-up nor replacement can be provided (or repeated no-shows lead the student to request withdrawal), process a **full refund** (if not started) or **pro-rata refund** (for undelivered hours/sessions) under the refund steps above.
+5. Log tutor offenses per `tutor-quality-and-approval.md` (1st: warning + make-up; 2nd in 90 days: suspend new class creation / transfer class / deduct unearned pay; severe/repeated: permanent account suspension + clawback).
 
 ## Book returns
 

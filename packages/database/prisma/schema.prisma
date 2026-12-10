@@ -34,6 +34,13 @@ model User {
   verificationStatus String                  @default("UNVERIFIED") @map("verification_status")
   verificationComment String?                 @map("verification_comment")
 
+  // Tutor teaching approval (separate from payout KYC verificationStatus)
+  tutorApprovalStatus  String                 @default("PENDING") @map("tutor_approval_status")
+  tutorApprovedAt      DateTime?              @map("tutor_approved_at") @db.Timestamptz
+  tutorApprovedBy      String?                @map("tutor_approved_by") @db.Uuid
+  tutorApprovalComment String?                @map("tutor_approval_comment")
+  tutorApplication     Json?                  @map("tutor_application")
+
   // Identity document (foreign tutors, phase 1). Thai ID stays in settings.nationalId.
   idType              String                  @default("THAI_ID") @map("id_type")
   /// AES-256-GCM ciphertext (shared-config encryptPii); never log or return it.
@@ -79,6 +86,7 @@ model User {
   soloGameProgress        SoloGameProgress[]
   studyTermMastery        StudyTermMastery[]
 
+  @@index([role, tutorApprovalStatus], map: "users_role_tutor_approval_status_idx")
   @@map("users")
   @@schema("identity")
 }

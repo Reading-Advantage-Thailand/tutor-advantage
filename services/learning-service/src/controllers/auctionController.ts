@@ -93,6 +93,7 @@ export const claimAuctionClass = async (req: AuthenticatedRequest, res: Response
         where: { userId },
         select: {
           role: true,
+          tutorApprovalStatus: true,
           verificationStatus: true,
           isActive: true,
         },
@@ -101,6 +102,7 @@ export const claimAuctionClass = async (req: AuthenticatedRequest, res: Response
       if (
         !claimant ||
         claimant.role !== "TUTOR" ||
+        claimant.tutorApprovalStatus !== "APPROVED" ||
         claimant.verificationStatus !== "VERIFIED" ||
         !claimant.isActive
       ) {

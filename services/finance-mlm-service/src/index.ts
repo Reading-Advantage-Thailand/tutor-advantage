@@ -70,6 +70,7 @@ import {
   getUsers,
   getUserDetails,
   verifyUser,
+  reviewTutorApproval,
   suspendUser,
   anonymizeUser,
   updateOmiseRecipient,
@@ -416,6 +417,7 @@ app.get("/v1/users/:id/payments", authMiddleware, financeStaffOnly, getUserPayme
 app.get("/v1/users/:id/audit", authMiddleware, adminOnly, getUserAuditEvents);
 // ADMIN only: checkers get masked PII and cannot see documents, so they cannot review them.
 app.post("/v1/users/:id/verify", authMiddleware, adminOnly, verifyUser);
+app.post("/v1/users/:id/tutor-approval", authMiddleware, adminOnly, reviewTutorApproval);
 app.post("/v1/users/:id/suspend", authMiddleware, adminOnly, suspendUser);
 app.post("/v1/users/:id/anonymize", authMiddleware, adminOnly, anonymizeUser);
 app.patch("/v1/users/:id/omise-recipient", authMiddleware, adminOnly, updateOmiseRecipient);

@@ -546,6 +546,8 @@ paths:
           description: Class created
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
   /v1/classes/{classId}/close:
     post:
       summary: Close Class
@@ -589,6 +591,10 @@ paths:
                     type: string
                   qrPayload:
                     type: string
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
   /v1/enroll/{referralToken}:
     post:
       summary: Enroll via Referral Token
@@ -625,6 +631,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
   /v1/classes/{classId}/attendance:
     get:
       summary: Attendance history. The owning tutor gets every meeting and student; a student gets only their own marks
@@ -710,8 +718,48 @@ paths:
                       classId: { type: string, format: uuid }
                       title: { type: string }
                       tutorName: { type: [string, "null"] }
+                      meetingUrl: { type: [string, "null"] }
+                      bookCode: { type: [string, "null"] }
+                      bookTitle: { type: [string, "null"] }
+                      scheduleDescription: { type: [string, "null"] }
                   meetings: { type: array, items: { $ref: "#/components/schemas/AttendanceMeetingSummary" } }
                   students: { type: array, items: { $ref: "#/components/schemas/AttendanceStudentStats" } }
+                  teachingSessions:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [sessionId, articleId, articleTitle, status, assessmentMode, participantCount, answerCount, createdAt, updatedAt]
+                      properties:
+                        sessionId: { type: string }
+                        articleId: { type: string }
+                        articleTitle: { type: [string, "null"] }
+                        status: { type: string }
+                        assessmentMode: { type: string }
+                        participantCount: { type: integer, minimum: 0 }
+                        answerCount: { type: integer, minimum: 0 }
+                        createdAt: { type: string }
+                        updatedAt: { type: string }
+                  reviews:
+                    type: object
+                    additionalProperties: false
+                    required: [averageRating, totalCount, items]
+                    properties:
+                      averageRating: { type: [number, "null"] }
+                      totalCount: { type: integer, minimum: 0 }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [reviewId, studentName, rating, comment, createdAt, updatedAt]
+                          properties:
+                            reviewId: { type: string }
+                            studentName: { type: [string, "null"] }
+                            rating: { type: integer, minimum: 1, maximum: 5 }
+                            comment: { type: [string, "null"] }
+                            createdAt: { type: string }
+                            updatedAt: { type: string }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/AttendanceError" }

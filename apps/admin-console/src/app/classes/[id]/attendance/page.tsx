@@ -2,10 +2,25 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { CalendarDays, ClipboardCheck, ClipboardX, FileQuestion, UserCheck, Users } from "lucide-react";
 import {
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardX,
+  ExternalLink,
+  FileQuestion,
+  MessageSquareText,
+  Presentation,
+  Star,
+  UserCheck,
+  Users,
+  Video,
+} from "lucide-react";
+import {
+  Card,
   Chip,
   DataTable,
+  DescriptionList,
   EmptyState,
   ErrorState,
   IdentityCell,
@@ -26,7 +41,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useCachedResource } from "@/lib/cachedResource";
-import { formatNumber, formatPercent } from "@/lib/format";
+import { formatNumber, formatPercent, formatThaiDateTime, PLACEHOLDER } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { statusLabel, type StatusTone } from "@/lib/status";
 import {
@@ -44,6 +59,7 @@ import {
   type AttendanceStudentStats,
   type MeetingNote,
   type MeetingProgress,
+  type TeachingSessionAuditItem,
 } from "../../attendanceModel";
 import "@/locales/th/classes";
 
@@ -207,6 +223,61 @@ function MeetingsTable({ rows }: { rows: AttendanceMeetingSummary[] }) {
   );
 }
 
+function TeachingSessionsTable({ rows }: { rows: TeachingSessionAuditItem[] }) {
+  const columns: DataTableColumn<TeachingSessionAuditItem>[] = [
+    {
+      key: "createdAt",
+      header: t("classes.attendance.colSessionDate"),
+      sticky: true,
+      mobile: "primary",
+      cell: (row) => <span className="whitespace-nowrap tabular">{formatThaiDateTime(row.createdAt)}</span>,
+    },
+    {
+      key: "article",
+      header: t("classes.attendance.colArticle"),
+      mobile: "secondary",
+      cell: (row) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <BookOpen aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+          <span className="truncate font-medium text-fg">{row.articleTitle || row.articleId}</span>
+        </span>
+      ),
+    },
+    {
+      key: "participants",
+      header: t("classes.attendance.colParticipants"),
+      align: "right",
+      cell: (row) => <span className="tabular">{formatNumber(row.participantCount)}</span>,
+    },
+    {
+      key: "answers",
+      header: t("classes.attendance.colAnswers"),
+      align: "right",
+      cell: (row) => <span className="tabular">{formatNumber(row.answerCount)}</span>,
+    },
+    {
+      key: "status",
+      header: t("classes.attendance.colSessionStatus"),
+      mobile: "trailing",
+      cell: (row) => (
+        <Chip tone={row.status === "FINISHED" || row.status === "COMPLETED" ? "success" : "info"} size="sm">
+          {row.status}
+        </Chip>
+      ),
+    },
+  ];
+
+  return (
+    <DataTable
+      caption={t("classes.attendance.sessionsTitle")}
+      columns={columns}
+      rows={rows}
+      getRowKey={(row) => row.sessionId}
+      empty={<EmptyState as="h3" icon={Presentation} title={t("classes.attendance.sessionsEmpty")} />}
+    />
+  );
+}
+
 /**
  * Totals for the summary strip, from the meetings already on the page:
  * how many meetings are marked (complete / partial / not yet) and the class
@@ -339,6 +410,74 @@ export default function ClassAttendancePage({ params }: { params: Promise<{ id: 
         {...backProps}
       />
       <AttendanceSummary data={data} />
+      <Section title={t("classes.attendance.curriculumTitle")} description={t("classes.attendance.curriculumDescription")}>
+        <Card padding="md">
+          <DescriptionList
+            items={[
+              {
+                label: t("classes.attendance.bookLabel"),
+                value: data.class.bookTitle || data.class.bookCode || PLACEHOLDER,
+              },
+              {
+                label: t("classes.attendance.scheduleLabel"),
+                value: data.class.scheduleDescription || PLACEHOLDER,
+              },
+              {
+                label: t("classes.attendance.meetingUrlLabel"),
+                wide: true,
+                value: data.class.meetingUrl ? (
+                  <a
+                    href={data.class.meetingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-medium break-all text-brand-fg underline underline-offset-4"
+                  >
+                    <Video aria-hidden="true" className="size-4 shrink-0" />
+                    <span>{data.class.meetingUrl}</span>
+                    <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+                  </a>
+                ) : (
+                  <span className="text-fg-muted">{t("classes.attendance.meetingUrlNone")}</span>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      </Section>
+      <Section title={t("classes.attendance.sessionsTitle")} description={t("classes.attendance.sessionsDescription")}>
+        <TeachingSessionsTable rows={data.teachingSessions ?? []} />
+      </Section>
+      <Section
+        title={t("classes.attendance.reviewsTitle")}
+        description={
+          data.reviews && data.reviews.totalCount > 0 && data.reviews.averageRating !== null
+            ? t("classes.attendance.reviewsDescription", {
+                avg: data.reviews.averageRating.toFixed(1),
+                count: formatNumber(data.reviews.totalCount),
+              })
+            : t("classes.attendance.reviewsCountEmpty")
+        }
+      >
+        {data.reviews && data.reviews.items.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {data.reviews.items.map((review) => (
+              <Card key={review.reviewId} padding="md" className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-fg">{review.studentName || t("classes.attendance.anonymousStudent")}</span>
+                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-warning-fg tabular">
+                    <Star aria-hidden="true" className="size-4 fill-warning-solid text-warning-solid" />
+                    {review.rating}/5
+                  </span>
+                </div>
+                {review.comment ? <p className="text-sm leading-[1.6] text-fg-muted">{review.comment}</p> : null}
+                <p className="mt-auto text-xs text-fg-subtle tabular">{formatThaiDateTime(review.updatedAt)}</p>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <EmptyState as="h3" icon={MessageSquareText} title={t("classes.attendance.reviewsEmpty")} />
+        )}
+      </Section>
       <Section title={t("classes.attendance.studentsTitle")} description={t("classes.attendance.studentsDescription")}>
         <StudentsTable rows={data.students} />
       </Section>

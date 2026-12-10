@@ -33,7 +33,7 @@ import { handleOAuthCallback } from "./controllers/authController";
 import { handleDevLogin } from "./controllers/devAuthController";
 import { getSession, issueSocketToken } from "./controllers/sessionController";
 import { getGuardianConsentStatus, submitGuardianConsent, submitUserConsent } from "./controllers/consentController";
-import { getCurrentUser, submitVerification, updateCurrentUserProfile } from "./controllers/userController";
+import { getCurrentUser, submitTutorApplication, submitVerification, updateCurrentUserProfile } from "./controllers/userController";
 import { getSettings, updateSettings } from "./controllers/settingController";
 import { uploadFile } from "./controllers/uploadController";
 import { scanPassportPhoto } from "./controllers/passportScanController";
@@ -138,6 +138,7 @@ app.patch("/v1/users/me/profile", authMiddleware, updateCurrentUserProfile);
 app.get("/v1/users/me/settings", authMiddleware, getSettings);
 app.patch("/v1/users/me/settings", authMiddleware, updateSettings);
 app.post("/v1/users/me/verification", authMiddleware, submitVerification);
+app.post("/v1/users/me/tutor-application", authMiddleware, requireRoles("TUTOR"), submitTutorApplication);
 app.post("/v1/upload", authMiddleware, uploadLimiter, upload.single("file"), uploadFile);
 app.post(
   "/v1/users/me/passport-scan",

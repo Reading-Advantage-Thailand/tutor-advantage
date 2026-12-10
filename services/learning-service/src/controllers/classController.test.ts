@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
   $transaction: vi.fn(),
+  user: {
+    findUnique: vi.fn(),
+  },
   book: {
     findFirst: vi.fn(),
   },
@@ -86,6 +89,11 @@ function pendingClass(overrides: Record<string, unknown> = {}) {
 
 describe("POST /v1/classes/:classId/setup", () => {
   beforeEach(() => {
+    prisma.user.findUnique.mockResolvedValue({
+      role: "TUTOR",
+      isActive: true,
+      tutorApprovalStatus: "APPROVED",
+    });
     prisma.class.findUnique.mockResolvedValue(pendingClass());
     prisma.class.updateMany.mockResolvedValue({ count: 1 });
     prisma.class.findUniqueOrThrow.mockResolvedValue({
@@ -369,5 +377,20 @@ describe("shared class validation keeps existing behaviour", () => {
       error: expect.objectContaining({ code: "HOURS_EXCEEDED", message: expect.stringContaining("24-hour limit") }),
     });
     expect(prisma.class.update).not.toHaveBeenCalled();
+  });
+
+  it("blocks unapproved tutors from creating classes with 403 TUTOR_APPROVAL_REQUIRED", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({
+      role: "TUTOR",
+      isActive: true,
+      tutorApprovalStatus: "PENDING",
+    });
+    const res = response();
+    await createClass(createRequest({}) as never, res as never);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({
+      error: expect.objectContaining({ code: "TUTOR_APPROVAL_REQUIRED" }),
+    });
+    expect(prisma.book.findFirst).not.toHaveBeenCalled();
   });
 });
