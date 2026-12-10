@@ -1,0 +1,381 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches:
+      - staging
+  workflow_dispatch:
+    inputs:
+      services:
+        description: "Comma-separated service names to deploy, or 'all'"
+        required: true
+        default: "all"
+      run_migrations:
+        description: "Run Prisma migrate deploy against tutor_advantage_staging before deploying"
+        type: boolean
+        required: true
+        default: true
+
+concurrency:
+  group: deploy-staging-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: reading-advantage
+  REGION: asia-southeast1
+  REGISTRY: asia-southeast1-docker.pkg.dev/reading-advantage/tutor-advantage
+  ENVIRONMENT: staging
+  STAGING_DATABASE_SECRET: ${{ vars.STAGING_DATABASE_SECRET_NAME || 'ta-staging-database_url' }}
+  WIF_PROVIDER: ${{ vars.STAGING_WIF_PROVIDER || 'projects/1090865515742/locations/global/workloadIdentityPools/github-actions/providers/tutor-advantage' }}
+  DEPLOYER_SA: ${{ vars.STAGING_DEPLOYER_SA || 'ta-deployer@reading-advantage.iam.gserviceaccount.com' }}
+  AI_VOICE_ENABLED: ${{ vars.AI_VOICE_ENABLED || 'false' }}
+  AI_VOICE_MODEL: gpt-realtime-2.1-mini
+  PAYOUT_HOLD_DAYS_CARD: ${{ vars.PAYOUT_HOLD_DAYS_CARD || '60' }}
+  PAYOUT_HOLD_DAYS_OTHER: ${{ vars.PAYOUT_HOLD_DAYS_OTHER || '7' }}
+  RISK_NEW_TUTOR_DAYS: ${{ vars.RISK_NEW_TUTOR_DAYS || '90' }}
+  RISK_NEW_TUTOR_CARD_LIMIT_THB: ${{ vars.RISK_NEW_TUTOR_CARD_LIMIT_THB || '30000' }}
+  RISK_MAX_STUDENTS_PER_CARD: ${{ vars.RISK_MAX_STUDENTS_PER_CARD || '3' }}
+  VERIFICATION_BUCKET_NAME: ${{ vars.STAGING_VERIFICATION_BUCKET_NAME || 'tutor-advantage-verification' }}
+  STAGING_STORYTIME_APP_ORIGIN: ${{ vars.STAGING_STORYTIME_APP_ORIGIN || 'https://storytime-staging-hxamzdhgwa-as.a.run.app' }}
+  STAGING_STUDENT_ORIGIN: ${{ vars.STAGING_STUDENT_ORIGIN || 'https://student-liff-staging-hxamzdhgwa-as.a.run.app' }}
+  STAGING_TEACHER_ORIGIN: ${{ vars.STAGING_TEACHER_ORIGIN || 'https://tutor-pwa-staging-hxamzdhgwa-as.a.run.app' }}
+  STAGING_LEARNING_ORIGIN: ${{ vars.STAGING_LEARNING_ORIGIN || 'https://learning-service-staging-hxamzdhgwa-as.a.run.app' }}
+  STAGING_IDENTITY_ORIGIN: ${{ vars.STAGING_IDENTITY_ORIGIN || 'https://identity-service-staging-hxamzdhgwa-as.a.run.app' }}
+  STAGING_FINANCE_ORIGIN: ${{ vars.STAGING_FINANCE_ORIGIN || 'https://finance-mlm-service-staging-hxamzdhgwa-as.a.run.app' }}
+  STAGING_ADMIN_ORIGIN: ${{ vars.STAGING_ADMIN_ORIGIN || 'https://admin-console-staging-hxamzdhgwa-as.a.run.app' }}
+  STAGING_ALLOWED_ORIGINS: >-
+    ${{ vars.STAGING_ALLOWED_ORIGINS || 'https://student-liff-staging-hxamzdhgwa-as.a.run.app,https://tutor-pwa-staging-hxamzdhgwa-as.a.run.app,https://admin-console-staging-hxamzdhgwa-as.a.run.app' }}
+
+jobs:
+  plan:
+    name: Resolve staging deploy plan
+    runs-on: ubuntu-latest
+    outputs:
+      run_migrations: ${{ steps.resolve.outputs.run_migrations }}
+      learning-service: ${{ steps.resolve.outputs.learning-service }}
+      identity-service: ${{ steps.resolve.outputs.identity-service }}
+      finance-mlm-service: ${{ steps.resolve.outputs.finance-mlm-service }}
+      tutor-pwa: ${{ steps.resolve.outputs.tutor-pwa }}
+      student-liff: ${{ steps.resolve.outputs.student-liff }}
+      admin-console: ${{ steps.resolve.outputs.admin-console }}
+      storytime: ${{ steps.resolve.outputs.storytime }}
+    steps:
+      - name: Verify production isolation guardrails
+        run: |
+          if [[ "${{ env.STAGING_DATABASE_SECRET }}" == "ta-database_url" ]]; then
+            echo "ERROR: STAGING_DATABASE_SECRET cannot point to production ta-database_url" >&2
+            exit 1
+          fi
+
+      - name: Resolve target services
+        id: resolve
+        shell: bash
+        run: |
+          INPUT="${{ github.event.inputs.services || 'all' }}"
+          RUN_MIGRATIONS="${{ github.event.inputs.run_migrations || 'true' }}"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            INPUT="all"
+            RUN_MIGRATIONS="true"
+          fi
+          echo "run_migrations=${RUN_MIGRATIONS}" >> "$GITHUB_OUTPUT"
+
+          ALL_SERVICES=(learning-service identity-service finance-mlm-service tutor-pwa student-liff admin-console storytime)
+          if [[ "$INPUT" == "all" ]]; then
+            for svc in "${ALL_SERVICES[@]}"; do
+              echo "${svc}=true" >> "$GITHUB_OUTPUT"
+            done
+          else
+            IFS=',' read -ra SELECTED <<< "$INPUT"
+            for svc in "${ALL_SERVICES[@]}"; do
+              matched="false"
+              for item in "${SELECTED[@]}"; do
+                trimmed="${item// /}"
+                if [[ "$trimmed" == "$svc" ]]; then
+                  matched="true"
+                  break
+                fi
+              done
+              echo "${svc}=${matched}" >> "$GITHUB_OUTPUT"
+            done
+          fi
+
+  migrate:
+    name: Apply staging database migrations
+    runs-on: ubuntu-latest
+    needs: plan
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    if: >-
+      needs.plan.outputs.run_migrations == 'true' &&
+      (needs.plan.outputs.learning-service == 'true' ||
+      needs.plan.outputs.identity-service == 'true' ||
+      needs.plan.outputs.finance-mlm-service == 'true')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push staging migration image
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          docker build \
+            -f packages/database/Dockerfile.migrate \
+            -t ${{ env.REGISTRY }}/database-migrate:staging-${DEPLOY_SHA} \
+            .
+          docker push ${{ env.REGISTRY }}/database-migrate:staging-${DEPLOY_SHA}
+
+      - name: Deploy staging migration job
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          gcloud run jobs deploy tutor-advantage-db-migrate-staging \
+            --image=${{ env.REGISTRY }}/database-migrate:staging-${DEPLOY_SHA} \
+            --region=${{ env.REGION }} \
+            --service-account=ta-db-migrate@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
+            --set-cloudsql-instances=reading-advantage:asia-southeast1:cloud-sql \
+            --set-secrets=DATABASE_URL=${{ env.STAGING_DATABASE_SECRET }}:latest \
+            --max-retries=0 \
+            --task-timeout=10m \
+            --quiet
+
+      - name: Execute staging migration gate
+        run: |
+          gcloud run jobs execute tutor-advantage-db-migrate-staging \
+            --region=${{ env.REGION }} \
+            --wait \
+            --quiet
+
+  deploy:
+    name: Deploy ${{ matrix.target_service }}
+    runs-on: ubuntu-latest
+    needs: [plan, migrate]
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    if: >-
+      always() &&
+      needs.plan.result == 'success' &&
+      (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: learning-service
+            target_service: learning-service-staging
+            dockerfile: services/learning-service/Dockerfile
+            enabled: ${{ needs.plan.outputs.learning-service }}
+            needs_db: true
+            runtime_sa: ta-learning-run
+          - service: identity-service
+            target_service: identity-service-staging
+            dockerfile: services/identity-service/Dockerfile
+            enabled: ${{ needs.plan.outputs.identity-service }}
+            needs_db: true
+            runtime_sa: ta-identity-run
+          - service: finance-mlm-service
+            target_service: finance-mlm-service-staging
+            dockerfile: services/finance-mlm-service/Dockerfile
+            enabled: ${{ needs.plan.outputs.finance-mlm-service }}
+            needs_db: true
+            runtime_sa: ta-finance-run
+          - service: tutor-pwa
+            target_service: tutor-pwa-staging
+            dockerfile: apps/tutor-pwa/Dockerfile
+            enabled: ${{ needs.plan.outputs.tutor-pwa }}
+            needs_db: false
+            runtime_sa: ta-tutor-pwa-run
+          - service: student-liff
+            target_service: student-liff-staging
+            dockerfile: apps/student-liff/Dockerfile
+            enabled: ${{ needs.plan.outputs.student-liff }}
+            needs_db: false
+            runtime_sa: ta-student-liff-run
+          - service: admin-console
+            target_service: admin-console-staging
+            dockerfile: apps/admin-console/Dockerfile
+            enabled: ${{ needs.plan.outputs.admin-console }}
+            needs_db: false
+            runtime_sa: ta-admin-console-run
+          - service: storytime
+            target_service: storytime-staging
+            dockerfile: apps/storytime/Dockerfile
+            enabled: ${{ needs.plan.outputs.storytime }}
+            needs_db: false
+            runtime_sa: ta-storytime-run
+
+    steps:
+      - name: Skip if not selected
+        if: matrix.enabled != 'true'
+        run: echo "Skipping ${{ matrix.target_service }}."
+
+      - name: Assert staging target naming
+        if: matrix.enabled == 'true'
+        run: |
+          if [[ "${{ matrix.target_service }}" != *-staging ]]; then
+            echo "ERROR: target_service (${{ matrix.target_service }}) must end with -staging" >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        if: matrix.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        if: matrix.enabled == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+
+      - name: Set up Cloud SDK
+        if: matrix.enabled == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        if: matrix.enabled == 'true'
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build staging Docker image
+        if: matrix.enabled == 'true'
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          docker build \
+            -f ${{ matrix.dockerfile }} \
+            -t ${{ env.REGISTRY }}/${{ matrix.service }}:staging-${DEPLOY_SHA} \
+            -t ${{ env.REGISTRY }}/${{ matrix.service }}:staging-latest \
+            --build-arg NEXT_PUBLIC_LIFF_ID=${{ secrets.STAGING_NEXT_PUBLIC_LIFF_ID || secrets.NEXT_PUBLIC_LIFF_ID }} \
+            .
+
+      - name: Push staging Docker image
+        if: matrix.enabled == 'true'
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          docker push ${{ env.REGISTRY }}/${{ matrix.service }}:staging-${DEPLOY_SHA}
+          docker push ${{ env.REGISTRY }}/${{ matrix.service }}:staging-latest
+
+      - name: Deploy to Cloud Run (staging)
+        if: matrix.enabled == 'true'
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          DEPLOY_FLAGS=()
+          DEPLOY_FLAGS+=(
+            "--update-env-vars=^@^ENVIRONMENT=staging"
+          )
+
+          if [[ "${{ matrix.needs_db }}" == "true" ]]; then
+            DEPLOY_FLAGS+=(
+              "--add-cloudsql-instances=reading-advantage:asia-southeast1:cloud-sql"
+              "--update-secrets=DATABASE_URL=${{ env.STAGING_DATABASE_SECRET }}:latest"
+              "--update-secrets=JWT_SECRET=ta-staging-jwt_secret:latest"
+              "--update-env-vars=^@^ALLOWED_ORIGINS=${STAGING_ALLOWED_ORIGINS}"
+            )
+          fi
+
+          if [[ "${{ matrix.service }}" == "storytime" ]]; then
+            DEPLOY_FLAGS+=(
+              "--update-secrets=STORYTIME_SERVICE_SECRET=ta-staging-storytime-service-secret:latest"
+              "--update-secrets=STORYTIME_STORAGE_ACCESS_KEY=ta-storytime-storage-access-key:latest"
+              "--update-secrets=STORYTIME_STORAGE_SECRET_KEY=ta-storytime-storage-secret-key:latest"
+              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_MEDIA_BASE=${{ vars.STORYTIME_MEDIA_BASE || 'gs://reading-advantage-storytime-app-media-1090865515742' }}@STORYTIME_TUTOR_API_ORIGIN=${STAGING_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STAGING_STUDENT_ORIGIN},${STAGING_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STAGING_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STAGING_TEACHER_ORIGIN}"
+            )
+          fi
+
+          if [[ "${{ matrix.service }}" == "admin-console" ]]; then
+            DEPLOY_FLAGS+=(
+              "--add-cloudsql-instances=reading-advantage:asia-southeast1:cloud-sql"
+              "--update-secrets=DATABASE_URL=${{ env.STAGING_DATABASE_SECRET }}:latest"
+              "--update-secrets=JWT_SECRET=ta-staging-jwt_secret:latest"
+              "--update-secrets=AUTH_GOOGLE_ID=ta-auth_google_id:latest"
+              "--update-secrets=AUTH_GOOGLE_SECRET=ta-auth_google_secret:latest"
+              "--update-env-vars=^@^NODE_ENV=production@NEXT_PUBLIC_FINANCE_API_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.STAGING_GOOGLE_CLIENT_ID || '1090865515742-2va7ui46kpb426bqvssi7jfb40oe9eol.apps.googleusercontent.com' }}"
+            )
+          fi
+
+          if [[ "${{ matrix.service }}" == "student-liff" ]]; then
+            DEPLOY_FLAGS+=(
+              "--update-secrets=JWT_SECRET=ta-staging-jwt_secret:latest"
+              "--update-env-vars=^@^NODE_ENV=production@IDENTITY_SERVICE_URL=${STAGING_IDENTITY_ORIGIN}@LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@FINANCE_SERVICE_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@NEXT_PUBLIC_LIFF_ID=${{ secrets.STAGING_NEXT_PUBLIC_LIFF_ID || '2009812443-PsEa9hbH' }}@STORYTIME_APP_ORIGIN=${STAGING_STORYTIME_APP_ORIGIN}"
+            )
+          fi
+
+          if [[ "${{ matrix.service }}" == "tutor-pwa" ]]; then
+            DEPLOY_FLAGS+=(
+              "--update-secrets=JWT_SECRET=ta-staging-jwt_secret:latest"
+              "--update-secrets=GOOGLE_TRANSLATE_API_KEY=ta-google_translate_api_key:latest"
+              "--update-env-vars=^@^NODE_ENV=production@IDENTITY_SERVICE_URL=${STAGING_IDENTITY_ORIGIN}@LEARNING_API_BASE_URL=${STAGING_LEARNING_ORIGIN}@FINANCE_API_BASE_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.STAGING_GOOGLE_CLIENT_ID || '1090865515742-2va7ui46kpb426bqvssi7jfb40oe9eol.apps.googleusercontent.com' }}@STORYTIME_APP_ORIGIN=${STAGING_STORYTIME_APP_ORIGIN}"
+            )
+          fi
+
+          if [[ "${{ matrix.service }}" == "learning-service" ]]; then
+            DEPLOY_FLAGS+=(
+              "--update-secrets=STORYTIME_SERVICE_SECRET=ta-staging-storytime-service-secret:latest"
+              "--update-secrets=DATABASE_URL_READING_ADVANTAGE=ta-database_url_reading_advantage:latest"
+              "--update-secrets=DATABASE_URL_PRIMARY_ADVANTAGE=ta-database_url_primary_advantage:latest"
+              "--update-secrets=GOOGLE_GENERATIVE_AI_API_KEY=ta-google_generative_ai_api_key:latest"
+              "--update-secrets=LINE_CHANNEL_ACCESS_TOKEN=ta-line_channel_access_token:latest"
+              "--update-secrets=LINE_CHANNEL_SECRET=ta-line_channel_secret:latest"
+              "--update-secrets=INTERNAL_API_KEY=ta-staging-internal_api_key:latest"
+              "--update-env-vars=^@^STORYTIME_INTEGRATION_ENABLED=true@STORYTIME_CATALOG_ENABLED=true@AI_VOICE_ENABLED=${AI_VOICE_ENABLED}@AI_VOICE_MODEL=${AI_VOICE_MODEL}@ADMIN_CONSOLE_URL=${STAGING_ADMIN_ORIGIN}@TUTOR_PWA_URL=${STAGING_TEACHER_ORIGIN}@LIFF_URL=${STAGING_STUDENT_ORIGIN}"
+            )
+            if [[ -n "${{ secrets.OPENAI_API_KEY_SECRET_NAME }}" ]]; then
+              DEPLOY_FLAGS+=(
+                "--update-secrets=OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY_SECRET_NAME }}:latest"
+              )
+            fi
+          fi
+
+          if [[ "${{ matrix.service }}" == "finance-mlm-service" ]]; then
+            DEPLOY_FLAGS+=(
+              "--update-secrets=OMISE_PRIVATE_KEY=ta-staging-omise_private_key:latest"
+              "--update-secrets=OMISE_PUBLIC_KEY=ta-staging-omise_public_key:latest"
+              "--update-secrets=OMISE_WEBHOOK_SECRET=ta-staging-omise_webhook_secret:latest"
+              "--update-secrets=PII_ENCRYPTION_KEY=ta-staging-pii_encryption_key:latest"
+              "--update-secrets=INTERNAL_API_KEY=ta-staging-internal_api_key:latest"
+              "--update-env-vars=^@^NODE_ENV=production@COMMISSION_BASE_RATE=0.10@OMISE_API_BASE_URL=https://api.omise.co@GCS_BUCKET_NAME=${VERIFICATION_BUCKET_NAME}@TUTOR_APP_BASE_URL=${STAGING_TEACHER_ORIGIN}@STUDENT_APP_BASE_URL=${STAGING_STUDENT_ORIGIN}@NEXT_PUBLIC_BASE_URL=${STAGING_ADMIN_ORIGIN}@STORYTIME_CATALOG_ENABLED=true@PAYOUT_HOLD_DAYS_CARD=${PAYOUT_HOLD_DAYS_CARD}@PAYOUT_HOLD_DAYS_OTHER=${PAYOUT_HOLD_DAYS_OTHER}@RISK_NEW_TUTOR_DAYS=${RISK_NEW_TUTOR_DAYS}@RISK_NEW_TUTOR_CARD_LIMIT_THB=${RISK_NEW_TUTOR_CARD_LIMIT_THB}@RISK_MAX_STUDENTS_PER_CARD=${RISK_MAX_STUDENTS_PER_CARD}@VERIFICATION_BUCKET_NAME=${VERIFICATION_BUCKET_NAME}"
+            )
+          fi
+
+          if [[ "${{ matrix.service }}" == "identity-service" ]]; then
+            DEPLOY_FLAGS+=(
+              "--update-secrets=AUTH_GOOGLE_ID=ta-auth_google_id:latest"
+              "--update-secrets=AUTH_GOOGLE_SECRET=ta-auth_google_secret:latest"
+              "--update-secrets=LINE_CHANNEL_ACCESS_TOKEN=ta-line_channel_access_token:latest"
+              "--update-secrets=GOOGLE_GENERATIVE_AI_API_KEY=ta-google_generative_ai_api_key:latest"
+              "--update-secrets=PII_ENCRYPTION_KEY=ta-staging-pii_encryption_key:latest"
+              "--update-secrets=INTERNAL_API_KEY=ta-staging-internal_api_key:latest"
+              "--update-env-vars=^@^NODE_ENV=production@GCS_BUCKET_NAME=${VERIFICATION_BUCKET_NAME}@GOOGLE_PROJECT_ID=${PROJECT_ID}@NEXT_PUBLIC_LIFF_ID=${{ secrets.STAGING_NEXT_PUBLIC_LIFF_ID || '2009812443-PsEa9hbH' }}@OAUTH_REDIRECT_URI=${STAGING_IDENTITY_ORIGIN}/v1/auth/callback@VERIFICATION_BUCKET_NAME=${VERIFICATION_BUCKET_NAME}"
+            )
+          fi
+
+          gcloud run deploy ${{ matrix.target_service }} \
+            --image=${{ env.REGISTRY }}/${{ matrix.service }}:staging-${DEPLOY_SHA} \
+            --region=${{ env.REGION }} \
+            --service-account=${{ matrix.runtime_sa }}@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
+            "${DEPLOY_FLAGS[@]}" \
+            --quiet
+
+      - name: Show staging service URL
+        if: matrix.enabled == 'true'
+        run: |
+          gcloud run services describe ${{ matrix.target_service }} \
+            --region=${{ env.REGION }} \
+            --format='value(status.url)'
