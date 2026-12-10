@@ -1,16 +1,16 @@
 # Tutor Advantage
 
 Tutor Advantage is a TypeScript monorepo containing three backend services and
-three Next.js applications:
+four Next.js applications:
 
 - `identity-service` — authentication, profiles, roles, and guardian consent
 - `learning-service` — classes, enrollment, lessons, and realtime sessions
 - `finance-mlm-service` — payments, settlement, payouts, and finance operations
-- `student-liff`, `tutor-pwa`, and `admin-console` — user-facing applications
+- `student-liff`, `tutor-pwa`, `admin-console`, and `storytime` — user-facing applications
 
 ## Prerequisites
 
-- Node.js 20
+- Node.js 22 (`>=22.23.4 <23`)
 - npm
 - PostgreSQL 16 for integration tests and local services
 
@@ -94,7 +94,7 @@ tests, integration tests, and all builds. Deployment is allowed only for the
 same commit after CI succeeds. A one-off migration job runs before application
 services; a failed migration blocks deployment.
 
-Service Dockerfiles use Node.js 20 and build shared packages from source. The
+Service Dockerfiles use Node.js 22 and build shared packages from source. The
 OpenAPI specifications under `packages/contracts/openapi` are copied into each
 runtime image.
 

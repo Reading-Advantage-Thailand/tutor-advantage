@@ -104,7 +104,8 @@ embed). Setup script: `infra/monitoring/apply-monitoring.sh`.
 `TA: service down (<service>)` — the uptime check `TA uptime: <service>`
 (HTTPS GET every 5 min, 10 s timeout) failed from 2+ regions for 5 minutes.
 Backends check `/health` (which runs `SELECT 1`, so a Cloud SQL outage shows up
-here too); frontends check `/` and accept 2xx or 3xx.
+here too); `storytime` checks `/api/health` (2xx), and the other frontends check
+`/` and accept 2xx or 3xx.
 - Cloud Run → the service → Revisions: is the latest revision ready? Did a deploy just happen?
 - Logs around the start time: startup errors, missing secrets, `db_unreachable`.
 - If every backend is down at once, check Cloud SQL (`cloud-sql` instance) first.

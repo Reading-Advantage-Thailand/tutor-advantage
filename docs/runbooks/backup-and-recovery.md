@@ -571,6 +571,8 @@ can be undone; destroying one cannot.
 | `ta-auth_google_id`, `ta-auth_google_secret` | identity, admin-console | Google Cloud OAuth client |
 | `ta-discord-webhook-url`, `ta-discord-tickets-webhook-url` | backends; learning | create a new webhook in the channel |
 | `ta-google_generative_ai_api_key`, `ta-openai_api_key`, `ta-google_translate_api_key` | identity and learning; learning; tutor-pwa | re-issue at the provider |
+| `ta-storytime-service-secret` | learning, storytime | generate a new shared secret and roll new revisions of learning-service and storytime |
+| `ta-storytime-storage-access-key`, `ta-storytime-storage-secret-key` | storytime | create a new GCS HMAC key for the Storytime media reader service account and update both secrets |
 
 A runtime service account must have `roles/secretmanager.secretAccessor` on a
 secret **before** a revision mounts it, or the revision fails to start.
@@ -581,7 +583,7 @@ Snapshot it after any manual change and before a rebuild, and store the file
 privately. It contains plain env values and secret **names**, no secret
 values:
 ```bash
-for s in identity-service learning-service finance-mlm-service admin-console student-liff tutor-pwa; do
+for s in identity-service learning-service finance-mlm-service admin-console student-liff tutor-pwa storytime; do
   gcloud run services describe "$s" --region=$R --project=$P \
     --format='yaml(spec.template.spec.serviceAccountName,spec.template.metadata.annotations,spec.template.spec.containers[0].env)'
 done > ta-run-config-$(date -u +%Y%m%d).yaml
@@ -598,7 +600,7 @@ Plain env vars worth knowing on 2026-11-05:
 commit can be rebuilt from git with the Dockerfiles.
 
 **Service accounts.** Runtime accounts are
-`ta-{identity,learning,finance,admin-console,student-liff,tutor-pwa}-run`.
+`ta-{identity,learning,finance,admin-console,student-liff,tutor-pwa,storytime}-run`.
 Migrations run as `ta-db-migrate`, and deploys as `ta-deployer` through WIF.
 
 ## Buckets

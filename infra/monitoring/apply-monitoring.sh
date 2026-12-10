@@ -10,7 +10,7 @@
 # Env overrides:
 #   PROJECT (reading-advantage), REGION (asia-southeast1)
 #   IDENTITY_SERVICE_URL, LEARNING_SERVICE_URL, FINANCE_MLM_SERVICE_URL,
-#   STUDENT_LIFF_URL, TUTOR_PWA_URL, ADMIN_CONSOLE_URL
+#   STUDENT_LIFF_URL, TUTOR_PWA_URL, ADMIN_CONSOLE_URL, STORYTIME_URL
 #     Base URL of each Cloud Run service. Default: gcloud run services describe.
 #     In DRY_RUN a missing one becomes https://<service>.example.invalid.
 #   RELAY_URL      full relay endpoint (default <identity>/v1/internal/alerts/monitoring)
@@ -40,7 +40,7 @@ EMAIL_CHANNEL_NAME="Tutor Advantage → email backup"
 ALERT_EMAIL="${ALERT_EMAIL:-}"
 
 BACKENDS=(identity-service learning-service finance-mlm-service)
-FRONTENDS=(student-liff tutor-pwa admin-console)
+FRONTENDS=(student-liff tutor-pwa admin-console storytime)
 
 is_dry_run() { [[ "$DRY_RUN" == "1" || "$DRY_RUN" == "true" ]]; }
 
@@ -71,7 +71,7 @@ import json, os, sys, urllib.parse
 
 RUNBOOK = "docs/runbooks/monitoring-alerts.md"
 TA_SERVICES = ["identity-service", "learning-service", "finance-mlm-service",
-               "student-liff", "tutor-pwa", "admin-console"]
+               "student-liff", "tutor-pwa", "admin-console", "storytime"]
 CHANNEL_NAME = os.environ["CHANNEL_NAME"]
 EMAIL_CHANNEL_NAME = os.environ["EMAIL_CHANNEL_NAME"]
 PROJECT = os.environ["PROJECT"]
@@ -147,7 +147,12 @@ def cmd_email_channel(out):
 
 def cmd_uptime(out, service, base_url, kind):
     # kind, not a path argument: Git Bash on Windows rewrites "/health" into a file path.
-    path, allow_redirects = ("/health", False) if kind == "backend" else ("/", True)
+    if kind == "backend":
+        path, allow_redirects = "/health", False
+    elif kind == "api-health":
+        path, allow_redirects = "/api/health", False
+    else:
+        path, allow_redirects = "/", True
     host = base_url.split("://", 1)[-1].split("/", 1)[0]
     codes = [{"statusClass": "STATUS_CLASS_2XX"}]
     if allow_redirects:
@@ -459,6 +464,8 @@ for service in "${BACKENDS[@]}" "${FRONTENDS[@]}"; do
   base="$(service_url "$service")"
   if [[ " ${BACKENDS[*]} " == *" $service "* ]]; then
     gen uptime "$WORK/uptime-$service.json" "$service" "$base" backend
+  elif [[ "$service" == "storytime" ]]; then
+    gen uptime "$WORK/uptime-$service.json" "$service" "$base" api-health
   else
     gen uptime "$WORK/uptime-$service.json" "$service" "$base" frontend
   fi
