@@ -1,4 +1,4 @@
-FROM node:22.23.4-slim AS builder
+FROM node:26.14.0-slim AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/storytime/package.json ./apps/storytime/package.json
@@ -7,7 +7,7 @@ COPY apps/storytime ./apps/storytime
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build -w storytime
 
-FROM node:22.23.4-slim AS runner
+FROM node:26.14.0-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=8080
 COPY --from=builder --chown=node:node /app/apps/storytime/.next/standalone ./
