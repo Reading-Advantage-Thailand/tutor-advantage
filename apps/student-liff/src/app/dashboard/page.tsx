@@ -19,6 +19,7 @@ import { MyClasses } from "./_components/MyClasses";
 import { NextUpCard } from "./_components/NextUpCard";
 import { PendingPaymentNotice } from "./_components/PendingPaymentNotice";
 import { QuickActions } from "./_components/QuickActions";
+import { StudyPracticeCard } from "./_components/StudyPracticeCard";
 import { TodayHistory } from "./_components/TodayHistory";
 import { useUnreadChime } from "./_components/useUnreadChime";
 
@@ -89,6 +90,8 @@ export default function DashboardPage() {
         {model.primary && model.nextUpKind === "upcoming" ? (
           <NextUpCard enrollment={model.primary} kind="upcoming" needsPayment={false} />
         ) : null}
+
+        {model.studySummary ? <StudyPracticeCard summary={model.studySummary} /> : null}
 
         {model.isEmpty ? (
           <EmptyState

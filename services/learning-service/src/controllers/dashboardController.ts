@@ -8,6 +8,7 @@ import { getSessionAnswerKind } from "../services/sessionAnswerKind";
 import { compareArticlesByCatalogOrder, formatNextSession, isCatalogArticleVisible } from "./classController";
 import { v4 as uuidv4 } from "uuid";
 import { assessmentArticleIds } from "../services/articleAssessmentBank";
+import { buildWeeklyPracticeGrid } from "../services/bangkokTime";
 
 const STUDENT_APP_PROD_URL = "https://student-liff-1090865515742.asia-southeast1.run.app";
 const STUDENT_APP_DEV_URL = "https://resource-pushpin-tabby.ngrok-free.dev";
@@ -228,6 +229,94 @@ async function getDashboardHistory(userId: string, from: Date, to: Date) {
   }));
 }
 
+function isMissingStudyTableError(error: unknown): boolean {
+  const err = error as { code?: string; message?: string } | null;
+  if (!err) return false;
+  return (
+    err.code === "P2021" ||
+    Boolean(err.message && /does not exist|solo_game_progress|study_term_mastery/i.test(err.message))
+  );
+}
+
+async function getStudentStudySummary(userId: string, fallbackArticleId: string) {
+  let masteryRows: Array<{ articleId: string; status: string; lastReviewedAt: Date }> = [];
+  let soloRows: Array<{ articleId: string; playCount: number; lastPlayedAt: Date }> = [];
+
+  if ((prisma as any).studyTermMastery?.findMany) {
+    try {
+      masteryRows = await (prisma as any).studyTermMastery.findMany({
+        where: { studentUserId: userId },
+        select: { articleId: true, status: true, lastReviewedAt: true },
+      });
+    } catch (err) {
+      if (!isMissingStudyTableError(err)) throw err;
+    }
+  }
+
+  if ((prisma as any).soloGameProgress?.findMany) {
+    try {
+      soloRows = await (prisma as any).soloGameProgress.findMany({
+        where: { studentUserId: userId },
+        select: { articleId: true, playCount: true, lastPlayedAt: true },
+      });
+    } catch (err) {
+      if (!isMissingStudyTableError(err)) throw err;
+    }
+  }
+
+  let needsReviewCount = 0;
+  let masteredCount = 0;
+  let totalSoloPlays = 0;
+  const activityDates: Date[] = [];
+  let latestArticleId: string | null = null;
+  let latestActivityMs = 0;
+
+  for (const row of masteryRows) {
+    if (row.status === "MASTERED") {
+      masteredCount++;
+    } else {
+      needsReviewCount++;
+    }
+    if (row.lastReviewedAt) {
+      const d = new Date(row.lastReviewedAt);
+      if (!Number.isNaN(d.getTime())) {
+        activityDates.push(d);
+        if (d.getTime() > latestActivityMs && row.articleId) {
+          latestActivityMs = d.getTime();
+          latestArticleId = row.articleId;
+        }
+      }
+    }
+  }
+
+  for (const row of soloRows) {
+    totalSoloPlays += Number(row.playCount || 0);
+    if (row.lastPlayedAt) {
+      const d = new Date(row.lastPlayedAt);
+      if (!Number.isNaN(d.getTime())) {
+        activityDates.push(d);
+        if (d.getTime() > latestActivityMs && row.articleId) {
+          latestActivityMs = d.getTime();
+          latestArticleId = row.articleId;
+        }
+      }
+    }
+  }
+
+  const grid = buildWeeklyPracticeGrid(activityDates);
+  return {
+    needsReviewCount,
+    masteredCount,
+    totalSoloPlays,
+    activeDaysThisWeek: grid.activeDaysThisWeek,
+    weeklyGoal: 3,
+    weekDays: grid.weekDays,
+    todayIndex: grid.todayIndex,
+    practicedToday: grid.practicedToday,
+    recommendedArticleId: latestArticleId || fallbackArticleId || "current",
+  };
+}
+
 export async function getDashboardSummary(
   req: AuthenticatedRequest,
   res: Response,
@@ -396,9 +485,15 @@ export async function getDashboardSummary(
 
       const historyFrom = getValidDateQuery(req.query.historyFrom);
       const historyTo = getValidDateQuery(req.query.historyTo);
-      const [totalUnreadMessages, todayHistory] = await Promise.all([
+      const hasStudyEligibleClass = enrollments.some((e) => !isStorytimeBook(e.class.book?.bookCode));
+      const latestReadArticleId = [...readParticipations]
+        .sort((a, b) => new Date(b.joinedAt || b.session.createdAt).getTime() - new Date(a.joinedAt || a.session.createdAt).getTime())
+        .find((p) => Boolean(p.session?.articleId))?.session.articleId;
+
+      const [totalUnreadMessages, todayHistory, studySummary] = await Promise.all([
         getUnreadMessageCount(userId),
         historyFrom && historyTo ? getDashboardHistory(userId, historyFrom, historyTo) : Promise.resolve([]),
+        hasStudyEligibleClass ? getStudentStudySummary(userId, latestReadArticleId ?? "current") : Promise.resolve(null),
       ]);
 
       return res.status(200).json({
@@ -409,6 +504,7 @@ export async function getDashboardSummary(
         shareableClasses: classSummaries,
         unreadMessages: totalUnreadMessages,
         todayHistory,
+        studySummary,
       });
     }
 

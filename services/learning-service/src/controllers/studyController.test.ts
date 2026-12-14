@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  getClassStudySummary,
   getStudentStudyHub,
   saveStudentSoloArcadeResult,
   saveStudentStudyReview,
 } from "./studyController";
+import { bangkokWeekStartKey, bangkokWeekdayIndex, buildWeeklyPracticeGrid } from "../services/bangkokTime";
 
 const mocks = vi.hoisted(() => ({
+  classFindUnique: vi.fn(),
+  userFindMany: vi.fn(),
+  interactiveSessionFindMany: vi.fn(),
   enrollmentFindMany: vi.fn(),
   sessionParticipantFindMany: vi.fn(),
   sessionParticipantFindFirst: vi.fn(),
@@ -23,6 +28,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tutor-advantage/database", () => ({
   prisma: {
+    class: { findUnique: mocks.classFindUnique },
+    user: { findMany: mocks.userFindMany },
+    interactiveSession: { findMany: mocks.interactiveSessionFindMany },
     enrollment: { findMany: mocks.enrollmentFindMany },
     sessionParticipant: {
       findMany: mocks.sessionParticipantFindMany,
@@ -247,5 +255,138 @@ describe("studyController", () => {
       update: expect.objectContaining({ bestScore: score, bestCorrect: correct, bestTotal: 6, lastScore: score }),
     }));
     expect(mocks.studyTermMasteryUpsert).toHaveBeenCalledTimes(missed.length);
+  });
+
+  it("returns per-student practice summary and ranked tricky terms for the owning tutor", async () => {
+    const now = new Date();
+    mocks.classFindUnique.mockResolvedValue({
+      classId: "class-1",
+      tutorUserId: "tutor-1",
+      bookId: "book-1",
+      bookCycles: [{ bookId: "book-1" }],
+      enrollments: [
+        { studentUserId: "stu-1" },
+        { studentUserId: "stu-2" },
+      ],
+    });
+    mocks.userFindMany.mockResolvedValue([
+      { userId: "stu-1", displayName: "น้องมิน" },
+      { userId: "stu-2", displayName: "น้องต้น" },
+    ]);
+    mocks.interactiveSessionFindMany.mockResolvedValue([{ articleId: "art-1" }]);
+    mocks.articleFindMany.mockResolvedValue([{ articleId: "art-1" }, { articleId: "art-2" }]);
+    mocks.studyTermMasteryFindMany.mockResolvedValue([
+      {
+        studentUserId: "stu-1",
+        articleId: "art-1",
+        termKey: "rescue",
+        kind: "VOCAB",
+        status: "NEEDS_REVIEW",
+        reviewCount: 2,
+        lastReviewedAt: now,
+      },
+      {
+        studentUserId: "stu-1",
+        articleId: "art-1",
+        termKey: "forest",
+        kind: "VOCAB",
+        status: "MASTERED",
+        reviewCount: 4,
+        lastReviewedAt: now,
+      },
+      {
+        studentUserId: "stu-2",
+        articleId: "art-1",
+        termKey: "rescue",
+        kind: "VOCAB",
+        status: "NEEDS_REVIEW",
+        reviewCount: 1,
+        lastReviewedAt: new Date("2025-01-01T00:00:00Z"),
+      },
+    ]);
+    mocks.soloGameProgressFindMany.mockResolvedValue([
+      {
+        studentUserId: "stu-1",
+        articleId: "art-1",
+        category: "vocabulary",
+        playCount: 3,
+        missedTerms: [{ term: "rescue" }, { term: "castle" }],
+        lastPlayedAt: now,
+      },
+    ]);
+
+    const req: any = {
+      user: { userId: "tutor-1", role: "TUTOR" },
+      params: { classId: "class-1" },
+    };
+    const res = createRes();
+
+    await getClassStudySummary(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.totals).toEqual({
+      activeStudents: 2,
+      practicedThisWeekCount: 1,
+      totalReviews: 7,
+      totalSoloPlays: 3,
+      masteredTerms: 1,
+    });
+    expect(payload.trickyTerms[0]).toMatchObject({
+      termKey: "rescue",
+      studentCount: 2,
+      missCount: 3,
+    });
+    expect(payload.students[0]).toMatchObject({
+      userId: "stu-1",
+      practicedThisWeek: true,
+      masteredCount: 1,
+      needsReviewCount: 1,
+      soloPlayCount: 3,
+    });
+    expect(payload.students[1]).toMatchObject({
+      userId: "stu-2",
+      practicedThisWeek: false,
+      needsReviewCount: 1,
+    });
+  });
+
+  it("blocks another tutor from reading a class study summary", async () => {
+    mocks.classFindUnique.mockResolvedValue({
+      classId: "class-1",
+      tutorUserId: "tutor-owner",
+      bookId: "book-1",
+      bookCycles: [],
+      enrollments: [],
+    });
+
+    const req: any = {
+      user: { userId: "tutor-other", role: "TUTOR" },
+      params: { classId: "class-1" },
+    };
+    const res = createRes();
+
+    await getClassStudySummary(req, res);
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+
+  it("computes Bangkok Monday-Sunday practice grid accurately", () => {
+    // 2026-12-16 is Wednesday in Bangkok
+    const wednesdayBkk = new Date("2026-12-16T05:00:00Z"); // 12:00 ICT
+    expect(bangkokWeekdayIndex(wednesdayBkk)).toBe(2);
+    expect(bangkokWeekStartKey(wednesdayBkk)).toBe("2026-12-14");
+
+    const grid = buildWeeklyPracticeGrid(
+      [
+        new Date("2026-12-13T17:30:00Z"), // Monday 00:30 ICT (counts as Mon!)
+        new Date("2026-12-16T02:00:00Z"), // Wednesday 09:00 ICT (today)
+        new Date("2026-12-10T05:00:00Z"), // Previous week (ignored)
+      ],
+      wednesdayBkk,
+    );
+    expect(grid.todayIndex).toBe(2);
+    expect(grid.practicedToday).toBe(true);
+    expect(grid.activeDaysThisWeek).toBe(2);
+    expect(grid.weekDays).toEqual([true, false, true, false, false, false, false]);
   });
 });

@@ -2,6 +2,7 @@
  * Pure routing decision for the "/" entry (LIFF endpoint + marketing page).
  * No imports from "@/…": vitest maps "@" to another app.
  */
+import { DEFAULT_LOGIN_REDIRECT, getSafeRedirect } from "../(auth)/login/_components/loginRedirect";
 
 /**
  * - "splash": LIFF is still starting — branded splash, never the marketing page.
@@ -25,10 +26,28 @@ export interface LandingState {
 
 export function decideLandingView(state: LandingState): LandingView {
   if (!state.isReady) return "splash";
-  // Same condition as before the redesign: ready + LINE login + profile → dashboard.
+  // Same condition as before the redesign: ready + LINE login + profile → target.
   if (state.isLoggedIn && state.hasProfile) return "redirect";
   if (!state.inLine && !state.hasLiffState) return "marketing";
   return state.hasError ? "error" : "lineLogin";
+}
+
+/**
+ * Where a logged-in user goes from "/": the `?redirect=` of a LINE deep link
+ * (LineNotificationService.buildLiffDeepLink), otherwise the dashboard.
+ * LIFF's liff.state step reloads "/" with that query before liff.init resolves.
+ * "/" itself would leave the user on the splash, and API routes are not pages.
+ */
+export function resolveLandingTarget(search: string | null | undefined): string {
+  const target = getSafeRedirect(search);
+  const { pathname } = new URL(target, "https://same-origin.invalid");
+  if (pathname === "/" || pathname === "/api" || pathname.startsWith("/api/")) return DEFAULT_LOGIN_REDIRECT;
+  return target;
+}
+
+/** The login button keeps the deep link, so a first login still ends on the linked page. */
+export function landingLoginHref(target: string): string {
+  return target === DEFAULT_LOGIN_REDIRECT ? "/login" : `/login?redirect=${encodeURIComponent(target)}`;
 }
 
 /** LINE's in-app browser user agent contains " Line/<version>" (same check as LiffProvider telemetry). */

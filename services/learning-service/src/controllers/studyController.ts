@@ -4,6 +4,7 @@ import { prisma } from "@tutor-advantage/database";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { DEMO_LESSONS } from "../services/demoLessons";
 import { getArticleDetails } from "../services/ReadingAdvantageDB";
+import { bangkokDateKey, bangkokWeekStartKey } from "../services/bangkokTime";
 import { compareArticlesByCatalogOrder, isCatalogArticleVisible } from "./classController";
 import { resolveArticleAccess, sessionBelongsToBookCycle } from "./dashboardController";
 
@@ -830,6 +831,303 @@ export async function saveStudentSoloArcadeResult(req: AuthenticatedRequest, res
     logger.error("Save Student Solo Arcade Result Error:", error);
     return res.status(500).json({
       error: { code: "INTERNAL_SERVER_ERROR", message: "ไม่สามารถบันทึกคะแนนเกมได้" },
+    });
+  }
+}
+
+function parseMissedTerms(raw: unknown): Array<{ term: string; kind: "VOCAB" | "SENTENCE" }> {
+  if (!Array.isArray(raw)) return [];
+  const results: Array<{ term: string; kind: "VOCAB" | "SENTENCE" }> = [];
+  for (const entry of raw) {
+    if (typeof entry === "string" && entry.trim()) {
+      results.push({ term: entry.trim(), kind: "VOCAB" });
+    } else if (entry && typeof entry === "object") {
+      const obj = entry as Record<string, unknown>;
+      const term = String(obj.term ?? obj.word ?? obj.text ?? "").trim();
+      if (!term) continue;
+      results.push({ term, kind: obj.kind === "SENTENCE" ? "SENTENCE" : "VOCAB" });
+    }
+  }
+  return results;
+}
+
+/**
+ * GET /v1/classes/:classId/study-summary
+ * Gives the owning tutor (or admin) visibility into students' between-class
+ * Smart Review & Solo Arcade practice plus the most frequently missed words.
+ */
+export async function getClassStudySummary(req: AuthenticatedRequest, res: Response) {
+  try {
+    const userId = req.user?.userId;
+    const role = req.user?.role;
+    if (!userId) {
+      return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "Unauthorized" } });
+    }
+
+    const classId = String(req.params.classId || "").trim();
+    if (!classId) {
+      return res.status(400).json({ error: { code: "BAD_REQUEST", message: "classId is required" } });
+    }
+
+    const cls = (await prisma.class.findUnique({
+      where: { classId },
+      include: {
+        bookCycles: { select: { bookId: true } },
+        enrollments: {
+          where: { status: "ACTIVE" },
+          select: { studentUserId: true },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    })) as any;
+
+    if (!cls) {
+      return res.status(404).json({ error: { code: "NOT_FOUND", message: "Class not found" } });
+    }
+    if (cls.tutorUserId !== userId && role !== "ADMIN") {
+      return res.status(403).json({ error: { code: "FORBIDDEN", message: "Access denied" } });
+    }
+
+    const activeEnrollments: Array<{ studentUserId: string }> = cls.enrollments ?? [];
+    const studentIds = activeEnrollments.map((e) => e.studentUserId);
+
+    if (studentIds.length === 0) {
+      return res.status(200).json({
+        classId,
+        totals: {
+          activeStudents: 0,
+          practicedThisWeekCount: 0,
+          totalReviews: 0,
+          totalSoloPlays: 0,
+          masteredTerms: 0,
+        },
+        trickyTerms: [],
+        students: [],
+      });
+    }
+
+    const studentUsers = await prisma.user.findMany({
+      where: { userId: { in: studentIds } },
+      select: { userId: true, displayName: true },
+    });
+    const studentNameMap = new Map(studentUsers.map((u) => [u.userId, u.displayName ?? null]));
+
+    const bookIds = Array.from(
+      new Set<string>([
+        ...(cls.bookId ? [cls.bookId] : []),
+        ...((cls.bookCycles ?? []).map((c: any) => c.bookId).filter(Boolean)),
+      ]),
+    );
+
+    const [classSessions, bookArticles] = await Promise.all([
+      prisma.interactiveSession.findMany({
+        where: { classId },
+        select: { articleId: true },
+      }),
+      bookIds.length > 0
+        ? prisma.article.findMany({
+            where: { bookId: { in: bookIds } },
+            select: { articleId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const classArticleIds = Array.from(
+      new Set<string>([
+        ...classSessions.map((s: any) => s.articleId).filter(Boolean),
+        ...bookArticles.map((a: any) => a.articleId).filter(Boolean),
+      ]),
+    );
+
+    let masteryRows: any[] = [];
+    let soloRows: any[] = [];
+    const articleFilter = classArticleIds.length > 0 ? { articleId: { in: classArticleIds } } : {};
+
+    if ((prisma as any).studyTermMastery?.findMany) {
+      try {
+        masteryRows = await (prisma as any).studyTermMastery.findMany({
+          where: { studentUserId: { in: studentIds }, ...articleFilter },
+          select: {
+            studentUserId: true,
+            articleId: true,
+            termKey: true,
+            kind: true,
+            status: true,
+            reviewCount: true,
+            lastReviewedAt: true,
+          },
+        });
+      } catch (err) {
+        if (!isMissingTableError(err)) throw err;
+      }
+    }
+
+    if ((prisma as any).soloGameProgress?.findMany) {
+      try {
+        soloRows = await (prisma as any).soloGameProgress.findMany({
+          where: { studentUserId: { in: studentIds }, ...articleFilter },
+          select: {
+            studentUserId: true,
+            articleId: true,
+            category: true,
+            playCount: true,
+            missedTerms: true,
+            lastPlayedAt: true,
+          },
+        });
+      } catch (err) {
+        if (!isMissingTableError(err)) throw err;
+      }
+    }
+
+    const weekStartKey = bangkokWeekStartKey(new Date());
+    const masteryByStudent = new Map<string, any[]>();
+    const soloByStudent = new Map<string, any[]>();
+
+    for (const row of masteryRows) {
+      const list = masteryByStudent.get(row.studentUserId) ?? [];
+      list.push(row);
+      masteryByStudent.set(row.studentUserId, list);
+    }
+    for (const row of soloRows) {
+      const list = soloByStudent.get(row.studentUserId) ?? [];
+      list.push(row);
+      soloByStudent.set(row.studentUserId, list);
+    }
+
+    const trickyMap = new Map<
+      string,
+      { termKey: string; label: string; kind: "VOCAB" | "SENTENCE"; students: Set<string>; missCount: number }
+    >();
+
+    const recordTricky = (rawTerm: string, kind: "VOCAB" | "SENTENCE", studentUserId: string, weight = 1) => {
+      const key = normalizeTermKey(rawTerm);
+      if (!key) return;
+      const existing = trickyMap.get(key);
+      if (existing) {
+        existing.students.add(studentUserId);
+        existing.missCount += weight;
+      } else {
+        trickyMap.set(key, {
+          termKey: key,
+          label: rawTerm.trim(),
+          kind,
+          students: new Set([studentUserId]),
+          missCount: weight,
+        });
+      }
+    };
+
+    let totalReviews = 0;
+    let totalSoloPlays = 0;
+    let masteredTerms = 0;
+    let practicedThisWeekCount = 0;
+
+    const students = activeEnrollments.map((enrollment) => {
+      const sid = enrollment.studentUserId;
+      const sMastery = masteryByStudent.get(sid) ?? [];
+      const sSolo = soloByStudent.get(sid) ?? [];
+
+      let masteredCount = 0;
+      let needsReviewCount = 0;
+      let reviewCount = 0;
+      let soloPlayCount = 0;
+      let latestMs = 0;
+      let practicedThisWeek = false;
+      const studentMissed = new Set<string>();
+
+      const touchDate = (value: unknown) => {
+        if (!value) return;
+        const d = new Date(value as string | Date);
+        if (Number.isNaN(d.getTime())) return;
+        if (d.getTime() > latestMs) latestMs = d.getTime();
+        if (bangkokDateKey(d) >= weekStartKey) practicedThisWeek = true;
+      };
+
+      for (const m of sMastery) {
+        const count = Number(m.reviewCount || 0);
+        reviewCount += count;
+        if (m.status === "MASTERED") {
+          masteredCount++;
+        } else {
+          needsReviewCount++;
+          if (m.status === "NEEDS_REVIEW") {
+            const kind: "VOCAB" | "SENTENCE" = m.kind === "SENTENCE" ? "SENTENCE" : "VOCAB";
+            studentMissed.add(m.termKey);
+            recordTricky(m.termKey, kind, sid, 1);
+          }
+        }
+        touchDate(m.lastReviewedAt);
+      }
+
+      for (const g of sSolo) {
+        soloPlayCount += Number(g.playCount || 0);
+        touchDate(g.lastPlayedAt);
+        const fallbackKind: "VOCAB" | "SENTENCE" = g.category === "sentence" ? "SENTENCE" : "VOCAB";
+        for (const item of parseMissedTerms(g.missedTerms)) {
+          const termKind = item.kind === "SENTENCE" ? "SENTENCE" : fallbackKind;
+          studentMissed.add(item.term);
+          recordTricky(item.term, termKind, sid, 1);
+        }
+      }
+
+      totalReviews += reviewCount;
+      totalSoloPlays += soloPlayCount;
+      masteredTerms += masteredCount;
+      if (practicedThisWeek) practicedThisWeekCount++;
+
+      return {
+        userId: sid,
+        displayName: studentNameMap.get(sid) ?? null,
+        practicedThisWeek,
+        masteredCount,
+        needsReviewCount,
+        reviewCount,
+        soloPlayCount,
+        lastActivityAt: latestMs > 0 ? new Date(latestMs).toISOString() : null,
+        topMissedTerms: Array.from(studentMissed).slice(0, 4),
+      };
+    });
+
+    students.sort((a, b) => {
+      if (a.practicedThisWeek !== b.practicedThisWeek) return a.practicedThisWeek ? -1 : 1;
+      const aTime = a.lastActivityAt ? Date.parse(a.lastActivityAt) : 0;
+      const bTime = b.lastActivityAt ? Date.parse(b.lastActivityAt) : 0;
+      if (aTime !== bTime) return bTime - aTime;
+      return (a.displayName || "").localeCompare(b.displayName || "", "th");
+    });
+
+    const trickyTerms = Array.from(trickyMap.values())
+      .map((entry) => ({
+        termKey: entry.termKey,
+        label: entry.label,
+        kind: entry.kind,
+        studentCount: entry.students.size,
+        missCount: entry.missCount,
+      }))
+      .sort((a, b) => {
+        if (b.studentCount !== a.studentCount) return b.studentCount - a.studentCount;
+        if (b.missCount !== a.missCount) return b.missCount - a.missCount;
+        return a.termKey.localeCompare(b.termKey);
+      })
+      .slice(0, 8);
+
+    return res.status(200).json({
+      classId,
+      totals: {
+        activeStudents: studentIds.length,
+        practicedThisWeekCount,
+        totalReviews,
+        totalSoloPlays,
+        masteredTerms,
+      },
+      trickyTerms,
+      students,
+    });
+  } catch (error) {
+    logger.error("Get Class Study Summary Error:", error);
+    return res.status(500).json({
+      error: { code: "INTERNAL_SERVER_ERROR", message: "ไม่สามารถโหลดสรุปการฝึกเองของห้องเรียนได้" },
     });
   }
 }
