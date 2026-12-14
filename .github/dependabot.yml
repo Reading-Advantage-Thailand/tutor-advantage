@@ -22,75 +22,33 @@ updates:
       time: "09:00"
       timezone: "Asia/Bangkok"
     open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker"
-    directory: "/apps/admin-console"
+    directories:
+      - "/apps/admin-console"
+      - "/apps/storytime"
+      - "/apps/student-liff"
+      - "/apps/tutor-pwa"
+      - "/packages/database"
+      - "/services/finance-mlm-service"
+      - "/services/identity-service"
+      - "/services/learning-service"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "09:00"
       timezone: "Asia/Bangkok"
     open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directory: "/apps/storytime"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Bangkok"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directory: "/apps/student-liff"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Bangkok"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directory: "/apps/tutor-pwa"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Bangkok"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directory: "/packages/database"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Bangkok"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directory: "/services/finance-mlm-service"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Bangkok"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directory: "/services/identity-service"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Bangkok"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directory: "/services/learning-service"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Bangkok"
-    open-pull-requests-limit: 5
+    groups:
+      docker-base-images:
+        patterns:
+          - "*"
+    ignore:
+      # Keep Docker Node major aligned with package.json engines (Node 22 LTS) and CI.
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
