@@ -14,7 +14,7 @@
     "./potion-rush": "./src/potion-rush/index.tsx"
   },
   "peerDependencies": {
-    "react": "^19.0.0"
+    "react": "^19.3.1"
   },
   "dependencies": {
     "lucide-react": "^0.575.0",
