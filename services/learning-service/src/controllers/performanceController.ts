@@ -406,3 +406,164 @@ export const getPerformanceSummary = async (req: AuthenticatedRequest, res: Resp
     res.status(500).json({ error: "Internal server error" });
   }
 };
+
+export type TeamCoachingStatus = "needs_support" | "new_tutor" | "on_track";
+export type TeamCoachingReason = "low_rating" | "low_accuracy" | "no_recent_sessions" | "no_active_classes";
+
+/**
+ * GET /v1/tutors/team-coaching
+ * Upline coaching view (FR-013): returns teaching quality and student-growth
+ * metrics for the tutor's direct downline trainees.
+ */
+export const getTeamCoachingSummary = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    const downlines = await prisma.user.findMany({
+      where: { sponsorTutorId: userId, role: "TUTOR", isActive: true },
+      select: { userId: true, displayName: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (downlines.length === 0) {
+      return res.status(200).json({
+        teamSize: 0,
+        activeTraineesCount: 0,
+        needsCoachingCount: 0,
+        trainees: [],
+      });
+    }
+
+    const traineeIds = downlines.map((u) => u.userId);
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const [activeClasses, sessions, answers, reviewRows] = await Promise.all([
+      prisma.class.findMany({
+        where: { tutorUserId: { in: traineeIds }, isDemo: false, status: { in: ["OPEN", "FULL"] } },
+        select: { tutorUserId: true, enrolledCount: true },
+      }),
+      prisma.interactiveSession.findMany({
+        where: { tutorUserId: { in: traineeIds } },
+        select: { tutorUserId: true, createdAt: true },
+      }),
+      prisma.sessionAnswer.findMany({
+        where: { session: { tutorUserId: { in: traineeIds } }, isCorrect: { not: null } },
+        select: { isCorrect: true, session: { select: { tutorUserId: true } } },
+      }),
+      prisma
+        .$queryRaw<Array<{ tutor_user_id: string; average: number | null; total: number | bigint }>>`
+          SELECT "tutor_user_id"::text AS "tutor_user_id", AVG("rating")::float AS "average", COUNT("rating")::int AS "total"
+          FROM "learning"."tutor_reviews"
+          WHERE "tutor_user_id" = ANY(${traineeIds}::uuid[])
+          GROUP BY "tutor_user_id"
+        `
+        .catch(() => [] as Array<{ tutor_user_id: string; average: number | null; total: number | bigint }>),
+    ]);
+
+    const classStats = new Map<string, { classes: number; students: number }>();
+    for (const cls of activeClasses) {
+      const current = classStats.get(cls.tutorUserId) ?? { classes: 0, students: 0 };
+      current.classes += 1;
+      current.students += Number(cls.enrolledCount || 0);
+      classStats.set(cls.tutorUserId, current);
+    }
+
+    const sessionStats = new Map<string, { total: number; last30Days: number }>();
+    for (const session of sessions) {
+      const current = sessionStats.get(session.tutorUserId) ?? { total: 0, last30Days: 0 };
+      current.total += 1;
+      if (new Date(session.createdAt) >= thirtyDaysAgo) {
+        current.last30Days += 1;
+      }
+      sessionStats.set(session.tutorUserId, current);
+    }
+
+    const answerStats = new Map<string, { total: number; correct: number }>();
+    for (const ans of answers) {
+      const tid = ans.session?.tutorUserId;
+      if (!tid) continue;
+      const current = answerStats.get(tid) ?? { total: 0, correct: 0 };
+      current.total += 1;
+      if (ans.isCorrect === true) current.correct += 1;
+      answerStats.set(tid, current);
+    }
+
+    const reviewStats = new Map<string, { avg: number | null; count: number }>();
+    for (const row of reviewRows) {
+      const count = Number(row.total || 0);
+      const avg = count > 0 && row.average != null ? Number(Number(row.average).toFixed(1)) : null;
+      reviewStats.set(String(row.tutor_user_id), { avg, count });
+    }
+
+    let activeTraineesCount = 0;
+    let needsCoachingCount = 0;
+
+    const trainees = downlines.map((tutor) => {
+      const cls = classStats.get(tutor.userId) ?? { classes: 0, students: 0 };
+      const sess = sessionStats.get(tutor.userId) ?? { total: 0, last30Days: 0 };
+      const ans = answerStats.get(tutor.userId) ?? { total: 0, correct: 0 };
+      const rev = reviewStats.get(tutor.userId) ?? { avg: null, count: 0 };
+
+      const studentAccuracyPct = ans.total > 0 ? Math.round((ans.correct / ans.total) * 100) : null;
+      let coachingStatus: TeamCoachingStatus = "on_track";
+      let coachingReason: TeamCoachingReason | null = null;
+
+      if (cls.classes === 0 && sess.total === 0) {
+        coachingStatus = "new_tutor";
+        coachingReason = "no_active_classes";
+      } else if (rev.avg !== null && rev.avg < 4.2) {
+        coachingStatus = "needs_support";
+        coachingReason = "low_rating";
+      } else if (studentAccuracyPct !== null && studentAccuracyPct < 70) {
+        coachingStatus = "needs_support";
+        coachingReason = "low_accuracy";
+      } else if (sess.last30Days === 0) {
+        coachingStatus = "needs_support";
+        coachingReason = "no_recent_sessions";
+      }
+
+      if (sess.last30Days > 0) activeTraineesCount += 1;
+      if (coachingStatus === "needs_support") needsCoachingCount += 1;
+
+      return {
+        userId: tutor.userId,
+        displayName: tutor.displayName || "ครูในทีม",
+        joinedAt: tutor.createdAt.toISOString(),
+        activeClassesCount: cls.classes,
+        activeStudentsCount: cls.students,
+        sessionsLast30Days: sess.last30Days,
+        totalSessions: sess.total,
+        studentAccuracyPct,
+        avgRating: rev.avg,
+        reviewCount: rev.count,
+        coachingStatus,
+        coachingReason,
+      };
+    });
+
+    const statusOrder: Record<TeamCoachingStatus, number> = {
+      needs_support: 0,
+      new_tutor: 1,
+      on_track: 2,
+    };
+
+    trainees.sort((a, b) => {
+      const diff = statusOrder[a.coachingStatus] - statusOrder[b.coachingStatus];
+      if (diff !== 0) return diff;
+      return b.sessionsLast30Days - a.sessionsLast30Days;
+    });
+
+    return res.status(200).json({
+      teamSize: trainees.length,
+      activeTraineesCount,
+      needsCoachingCount,
+      trainees,
+    });
+  } catch (error) {
+    logger.error("Failed to fetch team coaching summary", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};

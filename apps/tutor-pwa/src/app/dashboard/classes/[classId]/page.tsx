@@ -6,7 +6,7 @@ import { CalendarDays, Settings2 } from "lucide-react";
 import { ListSkeleton, Notice, Page, Skeleton } from "@/components/app";
 import { formatThaiDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { LEARNING_URL } from "@/lib/service-urls";
+import { LEARNING_URL, STUDENT_APP_URL } from "@/lib/service-urls";
 import { classSetupHref, sumScheduledHours } from "@/lib/tutorClassFlow";
 import type { BookOption } from "../components/book-options";
 import { ArticleSelector } from "./components/ArticleSelector";
@@ -21,6 +21,7 @@ import { DevClassSimulator } from "./components/DevClassSimulator";
 import { MeetingUrlEditor } from "./components/MeetingUrlEditor";
 import { PanelCard } from "./components/PanelCard";
 import { ReferralLink } from "./components/ReferralLink";
+import { buildPublicCourseUrl } from "./components/salesKit";
 import { RescheduleClassButton } from "./components/RescheduleClassButton";
 import { StudentsPanel } from "./components/StudentsPanel";
 import { StudyPracticeSection, type ClassStudySummary } from "./components/StudyPracticeSection";
@@ -245,7 +246,21 @@ export default async function ClassDetailPage({
               {!storytime && <ClassProgressCard bookCycles={bookCycles} articleCount={cls.articleCount} />}
               <ScheduleCard cls={cls} classId={classId} />
               <MeetingUrlEditor classId={classId} initialUrl={cls.meetingUrl} />
-              <ReferralLink referralLink={cls.referralLink} />
+              <ReferralLink
+                referralLink={cls.referralLink}
+                publicCourseUrl={buildPublicCourseUrl(classId, STUDENT_APP_URL)}
+                classInfo={{
+                  classId,
+                  name: cls.name,
+                  book: cls.book,
+                  cefr: cls.cefr || "",
+                  schedule: cls.schedule || "",
+                  price: Number(cls.price || 0),
+                  students: cls.students ?? 0,
+                  maxStudents: cls.maxStudents ?? 0,
+                  tutorName: cls.tutor?.name || "",
+                }}
+              />
             </aside>
           </TabPanel>
         </div>
