@@ -73,7 +73,7 @@ jobs:
       admin-console: ${{ steps.filter.outputs.admin-console }}
       storytime: ${{ steps.filter.outputs.storytime }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
@@ -154,7 +154,7 @@ jobs:
       needs.changes.outputs.finance-mlm-service == 'true'
     steps:
       - name: Checkout validated commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
@@ -271,7 +271,7 @@ jobs:
 
       - name: Checkout
         if: matrix.changed == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
