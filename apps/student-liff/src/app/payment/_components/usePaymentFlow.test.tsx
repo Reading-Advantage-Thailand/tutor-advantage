@@ -33,7 +33,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("../../../lib/cachedResource", () => ({ invalidateResource }));
 vi.mock("../../../components/providers/LiffProvider", () => ({
-  useLiff: () => ({ profile: { userId: "u1" } }),
+  useLiff: () => ({ profile: { userId: "u1" }, isReady: true, error: null, errorCode: null }),
 }));
 vi.mock("./omise", () => omise);
 

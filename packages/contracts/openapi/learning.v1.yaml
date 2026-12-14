@@ -287,6 +287,19 @@ paths:
           description: Class voice summaries without transcripts or audio
           content: { application/json: { schema: { type: object, required: [sessions], properties: { sessions: { type: array, items: { $ref: "#/components/schemas/VoiceSessionSummary" } } } } } }
         "403": { $ref: "#/components/responses/VoiceError" }
+  /v1/classes/{classId}/study-summary:
+    get:
+      summary: Get between-class Smart Review and Solo Arcade summary for the owning tutor
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: classId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: Per-student independent study summary and top tricky terms
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/BadRequestError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
   /v1/admin/voice-operations:
     get:
       summary: Admin-only operational rates and measured Realtime cost for voice sessions

@@ -67,6 +67,7 @@ import {
   getStudentStudyHub,
   saveStudentStudyReview,
   saveStudentSoloArcadeResult,
+  getClassStudySummary,
 } from "./controllers/studyController";
 import {
   getConversations,
@@ -264,6 +265,7 @@ app.post("/v1/voice-sessions/:sessionId/connected", authMiddleware, connectVoice
 app.post("/v1/voice-sessions/:sessionId/end", authMiddleware, endVoiceSession);
 app.post("/v1/voice-sessions/:sessionId/reading-intent", authMiddleware, submitReadingIntent);
 app.get("/v1/classes/:classId/voice-practice-summary", authMiddleware, getClassVoiceSummary);
+app.get("/v1/classes/:classId/study-summary", authMiddleware, getClassStudySummary);
 // Route-level role guard (defence in depth; the controller re-checks ADMIN).
 app.get("/v1/admin/voice-operations", authMiddleware, requireRoles("ADMIN"), getVoiceOperationsMetrics);
 

@@ -95,7 +95,7 @@ const POLICY_REQUIRED_MESSAGE = "กรุณาอ่านและยอม�
  */
 export function usePaymentFlow({ classId, cycleId, referralToken, returnedPaymentIntentId }: PaymentFlowParams) {
   const router = useRouter();
-  const { profile } = useLiff();
+  const { profile, isReady, error: liffError, errorCode } = useLiff();
 
   const [method, setMethod] = useState<PaymentMethod>("promptpay");
   const [step, setStepState] = useState<PaymentStep>("select");
@@ -154,6 +154,7 @@ export function usePaymentFlow({ classId, cycleId, referralToken, returnedPaymen
 
   // ── Age / guardian ──
   const [profileStatus, setProfileStatus] = useState<LoadStatus>("loading");
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [guardianName, setGuardianName] = useState("");
   const [guardianRelation, setGuardianRelation] = useState("");
@@ -212,8 +213,10 @@ export function usePaymentFlow({ classId, cycleId, referralToken, returnedPaymen
 
   // E1: class details (with the book-cycle override). A failure now shows an
   // error with retry instead of silently keeping the 3,000 fallback on screen.
+  // Opened from a LINE link the session exchange may still be running, so API
+  // calls would get 401: wait for LIFF start-up, like the other private pages.
   useEffect(() => {
-    if (!classId) return;
+    if (!classId || !isReady) return;
     let active = true;
     setClassStatus("loading");
     studentApi
@@ -236,13 +239,21 @@ export function usePaymentFlow({ classId, cycleId, referralToken, returnedPaymen
     return () => {
       active = false;
     };
-  }, [classId, cycleId, classAttempt]);
+  }, [classId, cycleId, classAttempt, isReady]);
 
-  const retryClass = useCallback(() => setClassAttempt((attempt) => attempt + 1), []);
+  const retryClass = useCallback(() => {
+    setClassAttempt((attempt) => attempt + 1);
+    // A failed birthday/consent check would otherwise stay failed for the page's lifetime.
+    if (profileStatus === "error") {
+      setProfileStatus("loading");
+      setProfileAttempt((attempt) => attempt + 1);
+    }
+  }, [profileStatus]);
 
   // E2: saved date of birth + guardian consent. Errors fall through to the
   // age check as before; "proceed" waits for this so adults are not sent there.
   useEffect(() => {
+    if (!isReady) return;
     let active = true;
     Promise.all([studentApi.getCurrentUser(), studentApi.checkGuardianConsent()])
       .then(([user, consent]) => {
@@ -258,11 +269,11 @@ export function usePaymentFlow({ classId, cycleId, referralToken, returnedPaymen
     return () => {
       active = false;
     };
-  }, []);
+  }, [isReady, profileAttempt]);
 
   // E3: returned intent (3DS return URL carries paymentIntentId).
   useEffect(() => {
-    if (!returnedPaymentIntentId) return;
+    if (!returnedPaymentIntentId || !isReady) return;
     let active = true;
     setLoading(true);
     studentApi
@@ -297,7 +308,7 @@ export function usePaymentFlow({ classId, cycleId, referralToken, returnedPaymen
     };
     // qr.loadQr, setIntent, setStep and mergeCheckout are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [returnedPaymentIntentId]);
+  }, [returnedPaymentIntentId, isReady]);
 
   // Fix: Home/classes/history show the new enrollment right away.
   const userId = profile?.userId;
@@ -748,6 +759,8 @@ export function usePaymentFlow({ classId, cycleId, referralToken, returnedPaymen
     classStatus,
     display,
     retryClass,
+    /** LIFF start-up failed and it broke a data call: retrying cannot help, only a reload or new login can. */
+    startupFailed: Boolean(liffError || errorCode) && (classStatus === "error" || profileStatus === "error"),
     profileLoading: profileStatus === "loading",
     canProceed,
     policyAccepted,

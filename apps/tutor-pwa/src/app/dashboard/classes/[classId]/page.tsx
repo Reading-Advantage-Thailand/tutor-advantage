@@ -23,6 +23,7 @@ import { PanelCard } from "./components/PanelCard";
 import { ReferralLink } from "./components/ReferralLink";
 import { RescheduleClassButton } from "./components/RescheduleClassButton";
 import { StudentsPanel } from "./components/StudentsPanel";
+import { StudyPracticeSection, type ClassStudySummary } from "./components/StudyPracticeSection";
 import { VoicePracticeSection } from "./components/VoicePracticeSection";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -44,6 +45,19 @@ async function getVoiceSummary(classId: string, token: string) {
   if (!res.ok) return [];
   const data = (await res.json()) as { sessions?: any[] };
   return data.sessions || [];
+}
+
+async function getStudySummary(classId: string, token: string): Promise<ClassStudySummary | null> {
+  try {
+    const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/study-summary`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ClassStudySummary;
+  } catch {
+    return null;
+  }
 }
 
 /** Same requests as the getClassArticles / getBooks actions, made on the server for the first paint. */
@@ -155,7 +169,11 @@ export default async function ClassDetailPage({
   const cookieStore = await cookies();
   const token = cookieStore.get("tutor_session")?.value || "";
 
-  const [response, voiceSessions] = await Promise.all([getClassData(classId, token), getVoiceSummary(classId, token)]);
+  const [response, voiceSessions, studySummary] = await Promise.all([
+    getClassData(classId, token),
+    getVoiceSummary(classId, token),
+    getStudySummary(classId, token),
+  ]);
   if (!response || !response.class) {
     return notFound();
   }
@@ -212,6 +230,7 @@ export default async function ClassDetailPage({
               <Suspense fallback={<ListSkeleton rows={2} />}>
                 <AttendanceEntryCard classId={classId} token={token} />
               </Suspense>
+              {!storytime && <StudyPracticeSection summary={studySummary} />}
               {!storytime && <VoicePracticeSection sessions={voiceSessions} />}
             </TabPanel>
             {process.env.NODE_ENV === "development" ? (

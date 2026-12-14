@@ -34,6 +34,18 @@ export interface LessonHistoryItem {
   score: number;
 }
 
+export interface StudentStudySummary {
+  needsReviewCount: number;
+  masteredCount: number;
+  totalSoloPlays: number;
+  activeDaysThisWeek: number;
+  weeklyGoal: number;
+  weekDays: boolean[];
+  todayIndex: number;
+  practicedToday: boolean;
+  recommendedArticleId: string;
+}
+
 export interface DashboardSummary {
   unreadMessages: number;
   weekStreak: number;
@@ -41,6 +53,7 @@ export interface DashboardSummary {
   recentClasses: Enrollment[];
   shareableClasses?: Enrollment[];
   todayHistory?: LessonHistoryItem[];
+  studySummary?: StudentStudySummary | null;
 }
 
 /** String heuristic for an enrollment that still waits for payment (unchanged from Home). */

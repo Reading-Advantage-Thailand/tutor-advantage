@@ -2,7 +2,9 @@
 
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AppBar, Screen } from "@/components/mobile";
 import { t } from "@/lib/i18n";
+import { LiffErrorState } from "../../dashboard/_components/LiffErrorState";
 import { AgeCheckStep } from "../_components/AgeCheckStep";
 import { CardFormStep } from "../_components/CardFormStep";
 import { PaymentSkeleton } from "../_components/PaymentSkeleton";
@@ -89,6 +91,18 @@ function PaymentFlowScreen(params: PaymentFlowParams) {
         />
       );
     default:
+      if (flow.startupFailed) {
+        return (
+          <Screen>
+            <AppBar
+              title={t("payment.select.title")}
+              back
+              fallbackHref={params.classId ? `/classes/${params.classId}` : "/classes"}
+            />
+            <LiffErrorState className="flex-1 justify-center" />
+          </Screen>
+        );
+      }
       return (
         <SelectMethodStep
           policyAccepted={flow.policyAccepted}
