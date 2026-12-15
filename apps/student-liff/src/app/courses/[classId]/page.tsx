@@ -14,6 +14,7 @@ import { CatalogRetry } from "@/components/courses/CatalogRetry";
 import { AppBar } from "@/components/mobile/AppBar";
 import { PublicFooter } from "@/components/courses/PublicFooter";
 import { getPublicCourse } from "@/lib/publicCourseServer";
+import { buildCourseMetadata } from "./courseMetadata";
 import { formatSatang } from "@/lib/format";
 import { checkoutPolicy } from "@/lib/content/legal";
 import { keepThaiWords, thaiCopy } from "@/lib/thaiText";
@@ -21,8 +22,13 @@ import { getLevelTone, levelToneClass } from "@/lib/cefr";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "รายละเอียดคลาสภาษาอังกฤษ - Tutor Advantage" };
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ classId: string }> }): Promise<Metadata> {
+  const { classId } = await params;
+  const course = await getPublicCourse(classId).catch(() => undefined);
+  return buildCourseMetadata(course);
+}
 
 /**
  * One section of the detail page: a container card (rim, no ledge) with a tile + Kodchasan title.

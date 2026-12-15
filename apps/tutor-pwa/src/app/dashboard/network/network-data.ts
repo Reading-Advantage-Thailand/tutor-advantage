@@ -44,6 +44,31 @@ export type NetworkResponse = {
   downlines: TutorSummary[];
 };
 
+export type TeamCoachingStatus = "needs_support" | "new_tutor" | "on_track";
+export type TeamCoachingReason = "low_rating" | "low_accuracy" | "no_recent_sessions" | "no_active_classes";
+
+export type TeamCoachingTrainee = {
+  userId: string;
+  displayName: string;
+  joinedAt: string;
+  activeClassesCount: number;
+  activeStudentsCount: number;
+  sessionsLast30Days: number;
+  totalSessions: number;
+  studentAccuracyPct: number | null;
+  avgRating: number | null;
+  reviewCount: number;
+  coachingStatus: TeamCoachingStatus;
+  coachingReason: TeamCoachingReason | null;
+};
+
+export type TeamCoachingResponse = {
+  teamSize: number;
+  activeTraineesCount: number;
+  needsCoachingCount: number;
+  trainees: TeamCoachingTrainee[];
+};
+
 export const EMPTY_NETWORK_SUMMARY: NetworkSummary = {
   directDownlines: 0,
   totalDownlines: 0,

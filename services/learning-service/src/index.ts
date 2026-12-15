@@ -79,7 +79,7 @@ import {
   getAuctionClasses,
   claimAuctionClass,
 } from "./controllers/auctionController";
-import { getPerformanceSummary } from "./controllers/performanceController";
+import { getPerformanceSummary, getTeamCoachingSummary } from "./controllers/performanceController";
 import { getMyTutorReviewForClass, submitTutorReview } from "./controllers/reviewController";
 import { getNotificationSummary } from "./controllers/notificationsController";
 import {
@@ -297,6 +297,7 @@ app.post(
 
 // Protected Performance Route
 app.get("/v1/tutors/performance", authMiddleware, getPerformanceSummary);
+app.get("/v1/tutors/team-coaching", authMiddleware, getTeamCoachingSummary);
 
 // Protected Review Routes
 app.get("/v1/classes/:classId/review", authMiddleware, getMyTutorReviewForClass);
