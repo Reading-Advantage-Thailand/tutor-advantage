@@ -13,7 +13,7 @@ export function learningRateLimitKey(req: Request) {
   const token = sessionTokenFromHeaders(req.headers);
   if (token) {
     try {
-      const { userId } = jwt.verify(token, getJwtSecret()) as { userId?: unknown };
+      const { userId } = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] }) as { userId?: unknown };
       if (typeof userId === "string" && userId) return `user:${userId}`;
     } catch {
       // An invalid token earns no budget of its own; count it by IP.

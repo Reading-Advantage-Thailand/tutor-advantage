@@ -4,7 +4,7 @@
   "description": "Learning Service for Tutor Advantage",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "ts-node-dev --respawn src/index.ts",
+    "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run --root ../.. services/learning-service/src"

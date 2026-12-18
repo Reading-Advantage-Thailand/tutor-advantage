@@ -1,7 +1,7 @@
 # Build context: monorepo root
 # docker build -f services/finance-mlm-service/Dockerfile .
-FROM node:22.23.4-slim AS builder
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+FROM node:22.24.0-slim AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -25,8 +25,8 @@ RUN npx prisma generate --schema=packages/database/prisma/schema.prisma
 RUN npm run build -w @tutor-advantage/database
 RUN npm run build -w finance-mlm-service
 
-FROM node:22.23.4-slim AS runner
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+FROM node:22.24.0-slim AS runner
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -47,6 +47,8 @@ COPY --from=builder /app/services/finance-mlm-service/dist ./services/finance-ml
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/packages/database/prisma ./packages/database/prisma
 COPY --from=builder /app/packages/contracts/openapi ./packages/contracts/openapi
+
+USER node
 
 EXPOSE 8080
 

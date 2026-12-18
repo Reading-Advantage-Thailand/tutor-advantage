@@ -73,7 +73,7 @@ jobs:
       admin-console: ${{ steps.filter.outputs.admin-console }}
       storytime: ${{ steps.filter.outputs.storytime }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
@@ -85,15 +85,16 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
-          base=$(gh api "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?branch=${{ github.event.workflow_run.head_branch }}&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)
+          base=$(gh api "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?branch=${HEAD_BRANCH}&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)
           if [[ -z "$base" ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$base" HEAD; then
             echo "No usable last-deploy commit; falling back to HEAD^"
             base=$(git rev-parse HEAD^)
           fi
           echo "Comparing ${base} .. $(git rev-parse HEAD)"
           echo "base=${base}" >> "$GITHUB_OUTPUT"
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter
         with:
           base: ${{ steps.refs.outputs.base }}
@@ -154,18 +155,18 @@ jobs:
       needs.changes.outputs.finance-mlm-service == 'true'
     steps:
       - name: Checkout validated commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER_SA }}
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
 
       - name: Configure Docker
         run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
@@ -271,20 +272,20 @@ jobs:
 
       - name: Checkout
         if: matrix.changed == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Authenticate to Google Cloud
         if: matrix.changed == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER_SA }}
 
       - name: Set up Cloud SDK
         if: matrix.changed == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
 
       - name: Configure Docker
         if: matrix.changed == 'true'
@@ -314,6 +315,7 @@ jobs:
         if: matrix.changed == 'true'
         env:
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+          STORYTIME_MEDIA_BASE: ${{ vars.STORYTIME_MEDIA_BASE || 'gs://reading-advantage-storytime-app-media-1090865515742' }}
         run: |
           DEPLOY_FLAGS=()
           if [[ "${{ matrix.needs_db }}" == "true" ]]; then
@@ -333,7 +335,7 @@ jobs:
               "--update-secrets=STORYTIME_SERVICE_SECRET=ta-storytime-service-secret:latest"
               "--update-secrets=STORYTIME_STORAGE_ACCESS_KEY=ta-storytime-storage-access-key:latest"
               "--update-secrets=STORYTIME_STORAGE_SECRET_KEY=ta-storytime-storage-secret-key:latest"
-              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_MEDIA_BASE=${{ vars.STORYTIME_MEDIA_BASE || 'gs://reading-advantage-storytime-app-media-1090865515742' }}@STORYTIME_TUTOR_API_ORIGIN=${STORYTIME_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STORYTIME_STUDENT_ORIGIN},${STORYTIME_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STORYTIME_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STORYTIME_TEACHER_ORIGIN}"
+              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_MEDIA_BASE=${STORYTIME_MEDIA_BASE}@STORYTIME_TUTOR_API_ORIGIN=${STORYTIME_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STORYTIME_STUDENT_ORIGIN},${STORYTIME_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STORYTIME_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STORYTIME_TEACHER_ORIGIN}"
             )
           fi
 

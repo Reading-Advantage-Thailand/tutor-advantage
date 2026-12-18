@@ -22,7 +22,7 @@ import { learningRateLimitKey } from "./middlewares/rateLimitKey";
 // Load the monorepo .env file from both ts-node src/ and compiled dist/ starts.
 dotenv.config({
   path: path.resolve(__dirname, "../../../.env"),
-  override: true,
+  override: process.env.NODE_ENV !== "production",
 });
 // Log crashes and stray rejections at error level (Error Reporting + Discord).
 installProcessErrorHandlers("learning-service");
