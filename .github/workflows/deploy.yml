@@ -94,7 +94,7 @@ jobs:
           fi
           echo "Comparing ${base} .. $(git rev-parse HEAD)"
           echo "base=${base}" >> "$GITHUB_OUTPUT"
-      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           base: ${{ steps.refs.outputs.base }}
