@@ -36,3 +36,8 @@ conductor/
 # Cloud SQL proxy (local dev only)
 cloud-sql-proxy.exe
 service-account.json
+*.key.json
+.gha-key.json
+.tmp/
+.agents/
+.impeccable/

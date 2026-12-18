@@ -105,24 +105,24 @@ grant_secret() {
     --quiet
 }
 
-grant_secret ta-staging-database_url ta-db-migrate
-grant_secret ta-staging-database_url ta-admin-console-run
-for sa in ta-identity-run ta-learning-run ta-finance-run; do
+grant_secret ta-staging-database_url ta-staging-db-migrate
+grant_secret ta-staging-database_url ta-staging-admin-console-run
+for sa in ta-staging-identity-run ta-staging-learning-run ta-staging-finance-run; do
   grant_secret ta-staging-database_url "$sa"
   grant_secret ta-staging-jwt_secret "$sa"
   grant_secret ta-staging-internal_api_key "$sa"
 done
-for sa in ta-admin-console-run ta-student-liff-run ta-tutor-pwa-run; do
+for sa in ta-staging-admin-console-run ta-staging-student-liff-run ta-staging-tutor-pwa-run; do
   grant_secret ta-staging-jwt_secret "$sa"
 done
 
-grant_secret ta-staging-pii_encryption_key ta-identity-run
-grant_secret ta-staging-pii_encryption_key ta-finance-run
-grant_secret ta-staging-omise_private_key ta-finance-run
-grant_secret ta-staging-omise_public_key ta-finance-run
-grant_secret ta-staging-omise_webhook_secret ta-finance-run
-grant_secret ta-staging-storytime-service-secret ta-learning-run
-grant_secret ta-staging-storytime-service-secret ta-storytime-run
+grant_secret ta-staging-pii_encryption_key ta-staging-identity-run
+grant_secret ta-staging-pii_encryption_key ta-staging-finance-run
+grant_secret ta-staging-omise_private_key ta-staging-finance-run
+grant_secret ta-staging-omise_public_key ta-staging-finance-run
+grant_secret ta-staging-omise_webhook_secret ta-staging-finance-run
+grant_secret ta-staging-storytime-service-secret ta-staging-learning-run
+grant_secret ta-staging-storytime-service-secret ta-staging-storytime-run
 
 echo ""
 echo "=== 4. Manual follow-up checklist before running Deploy to Staging ==="

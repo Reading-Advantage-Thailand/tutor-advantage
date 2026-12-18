@@ -10,7 +10,7 @@ four Next.js applications:
 
 ## Prerequisites
 
-- Node.js 22 (`>=22.23.4 <23`)
+- Node.js 22 (`>=22.24.0 <23`)
 - npm
 - PostgreSQL 16 for integration tests and local services
 

@@ -85,6 +85,12 @@ const passportScanLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: perUserKey,
 });
+const monitoringAlertLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
 
 app.use(helmet());
 app.use(
@@ -153,7 +159,7 @@ app.post("/v1/guardian/consent", authMiddleware, submitGuardianConsent);
 app.post("/v1/users/me/consents", authMiddleware, submitUserConsent);
 
 // Cloud Monitoring alert relay → Discord (HTTP Basic auth with INTERNAL_API_KEY, NOT JWT)
-app.post("/v1/internal/alerts/monitoring", relayMonitoringAlert);
+app.post("/v1/internal/alerts/monitoring", monitoringAlertLimiter, relayMonitoringAlert);
 
 // Admin Routes
 app.get("/v1/admin/roles", authMiddleware, requireRoles("ADMIN"), getSystemRoles);

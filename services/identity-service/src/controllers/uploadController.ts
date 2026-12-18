@@ -33,7 +33,7 @@ export async function uploadFile(req: AuthenticatedRequest, res: Response) {
     return res.status(500).json({
       error: {
         code: "INTERNAL_SERVER_ERROR",
-        message: `Could not upload file: ${err.message}`,
+        message: "Could not upload file",
         requestId: req.id,
       },
     });

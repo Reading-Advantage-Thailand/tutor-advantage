@@ -35,7 +35,7 @@ env:
   RISK_NEW_TUTOR_DAYS: ${{ vars.RISK_NEW_TUTOR_DAYS || '90' }}
   RISK_NEW_TUTOR_CARD_LIMIT_THB: ${{ vars.RISK_NEW_TUTOR_CARD_LIMIT_THB || '30000' }}
   RISK_MAX_STUDENTS_PER_CARD: ${{ vars.RISK_MAX_STUDENTS_PER_CARD || '3' }}
-  VERIFICATION_BUCKET_NAME: ${{ vars.STAGING_VERIFICATION_BUCKET_NAME || 'tutor-advantage-verification' }}
+  VERIFICATION_BUCKET_NAME: ${{ vars.STAGING_VERIFICATION_BUCKET_NAME || '' }}
   STAGING_STORYTIME_APP_ORIGIN: ${{ vars.STAGING_STORYTIME_APP_ORIGIN || 'https://storytime-staging-hxamzdhgwa-as.a.run.app' }}
   STAGING_STUDENT_ORIGIN: ${{ vars.STAGING_STUDENT_ORIGIN || 'https://student-liff-staging-hxamzdhgwa-as.a.run.app' }}
   STAGING_TEACHER_ORIGIN: ${{ vars.STAGING_TEACHER_ORIGIN || 'https://tutor-pwa-staging-hxamzdhgwa-as.a.run.app' }}
@@ -61,19 +61,29 @@ jobs:
       storytime: ${{ steps.resolve.outputs.storytime }}
     steps:
       - name: Verify production isolation guardrails
+        env:
+          STAGING_VERIFICATION_BUCKET_NAME: ${{ env.VERIFICATION_BUCKET_NAME }}
         run: |
           if [[ "${{ env.STAGING_DATABASE_SECRET }}" == "ta-database_url" ]]; then
             echo "ERROR: STAGING_DATABASE_SECRET cannot point to production ta-database_url" >&2
+            exit 1
+          fi
+          if [[ -z "$STAGING_VERIFICATION_BUCKET_NAME" || "$STAGING_VERIFICATION_BUCKET_NAME" == "tutor-advantage-verification" ]]; then
+            echo "ERROR: STAGING_VERIFICATION_BUCKET_NAME must be configured to a non-production bucket" >&2
             exit 1
           fi
 
       - name: Resolve target services
         id: resolve
         shell: bash
+        env:
+          SERVICES_INPUT: ${{ github.event.inputs.services || 'all' }}
+          RUN_MIGRATIONS_INPUT: ${{ github.event.inputs.run_migrations || 'true' }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          INPUT="${{ github.event.inputs.services || 'all' }}"
-          RUN_MIGRATIONS="${{ github.event.inputs.run_migrations || 'true' }}"
-          if [[ "${{ github.event_name }}" == "push" ]]; then
+          INPUT="$SERVICES_INPUT"
+          RUN_MIGRATIONS="$RUN_MIGRATIONS_INPUT"
+          if [[ "$EVENT_NAME" == "push" ]]; then
             INPUT="all"
             RUN_MIGRATIONS="true"
           fi
@@ -114,16 +124,16 @@ jobs:
       needs.plan.outputs.finance-mlm-service == 'true')
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER_SA }}
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
 
       - name: Configure Docker
         run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
@@ -145,7 +155,7 @@ jobs:
           gcloud run jobs deploy tutor-advantage-db-migrate-staging \
             --image=${{ env.REGISTRY }}/database-migrate:staging-${DEPLOY_SHA} \
             --region=${{ env.REGION }} \
-            --service-account=ta-db-migrate@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
+            --service-account=ta-staging-db-migrate@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
             --set-cloudsql-instances=reading-advantage:asia-southeast1:cloud-sql \
             --set-secrets=DATABASE_URL=${{ env.STAGING_DATABASE_SECRET }}:latest \
             --max-retries=0 \
@@ -181,43 +191,43 @@ jobs:
             dockerfile: services/learning-service/Dockerfile
             enabled: ${{ needs.plan.outputs.learning-service }}
             needs_db: true
-            runtime_sa: ta-learning-run
+            runtime_sa: ta-staging-learning-run
           - service: identity-service
             target_service: identity-service-staging
             dockerfile: services/identity-service/Dockerfile
             enabled: ${{ needs.plan.outputs.identity-service }}
             needs_db: true
-            runtime_sa: ta-identity-run
+            runtime_sa: ta-staging-identity-run
           - service: finance-mlm-service
             target_service: finance-mlm-service-staging
             dockerfile: services/finance-mlm-service/Dockerfile
             enabled: ${{ needs.plan.outputs.finance-mlm-service }}
             needs_db: true
-            runtime_sa: ta-finance-run
+            runtime_sa: ta-staging-finance-run
           - service: tutor-pwa
             target_service: tutor-pwa-staging
             dockerfile: apps/tutor-pwa/Dockerfile
             enabled: ${{ needs.plan.outputs.tutor-pwa }}
             needs_db: false
-            runtime_sa: ta-tutor-pwa-run
+            runtime_sa: ta-staging-tutor-pwa-run
           - service: student-liff
             target_service: student-liff-staging
             dockerfile: apps/student-liff/Dockerfile
             enabled: ${{ needs.plan.outputs.student-liff }}
             needs_db: false
-            runtime_sa: ta-student-liff-run
+            runtime_sa: ta-staging-student-liff-run
           - service: admin-console
             target_service: admin-console-staging
             dockerfile: apps/admin-console/Dockerfile
             enabled: ${{ needs.plan.outputs.admin-console }}
             needs_db: false
-            runtime_sa: ta-admin-console-run
+            runtime_sa: ta-staging-admin-console-run
           - service: storytime
             target_service: storytime-staging
             dockerfile: apps/storytime/Dockerfile
             enabled: ${{ needs.plan.outputs.storytime }}
             needs_db: false
-            runtime_sa: ta-storytime-run
+            runtime_sa: ta-staging-storytime-run
 
     steps:
       - name: Skip if not selected
@@ -234,18 +244,18 @@ jobs:
 
       - name: Checkout
         if: matrix.enabled == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Authenticate to Google Cloud
         if: matrix.enabled == 'true'
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER_SA }}
 
       - name: Set up Cloud SDK
         if: matrix.enabled == 'true'
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
 
       - name: Configure Docker
         if: matrix.enabled == 'true'
@@ -255,12 +265,23 @@ jobs:
         if: matrix.enabled == 'true'
         env:
           DEPLOY_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_LIFF_ID: ${{ secrets.STAGING_NEXT_PUBLIC_LIFF_ID || secrets.NEXT_PUBLIC_LIFF_ID }}
         run: |
+          BUILD_ARGS=(
+            "--build-arg" "NEXT_PUBLIC_LIFF_ID=${NEXT_PUBLIC_LIFF_ID}"
+          )
+          if [[ "${{ matrix.service }}" == "student-liff" ]]; then
+            BUILD_ARGS+=(
+              "--build-arg" "LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}"
+              "--build-arg" "IDENTITY_SERVICE_URL=${STAGING_IDENTITY_ORIGIN}"
+              "--build-arg" "FINANCE_SERVICE_URL=${STAGING_FINANCE_ORIGIN}"
+            )
+          fi
           docker build \
             -f ${{ matrix.dockerfile }} \
             -t ${{ env.REGISTRY }}/${{ matrix.service }}:staging-${DEPLOY_SHA} \
             -t ${{ env.REGISTRY }}/${{ matrix.service }}:staging-latest \
-            --build-arg NEXT_PUBLIC_LIFF_ID=${{ secrets.STAGING_NEXT_PUBLIC_LIFF_ID || secrets.NEXT_PUBLIC_LIFF_ID }} \
+            "${BUILD_ARGS[@]}" \
             .
 
       - name: Push staging Docker image
@@ -275,6 +296,9 @@ jobs:
         if: matrix.enabled == 'true'
         env:
           DEPLOY_SHA: ${{ github.sha }}
+          STORYTIME_MEDIA_BASE: ${{ vars.STORYTIME_MEDIA_BASE || 'gs://reading-advantage-storytime-app-media-1090865515742' }}
+          STAGING_GOOGLE_CLIENT_ID: ${{ vars.STAGING_GOOGLE_CLIENT_ID || '1090865515742-2va7ui46kpb426bqvssi7jfb40oe9eol.apps.googleusercontent.com' }}
+          STAGING_LIFF_ID: ${{ secrets.STAGING_NEXT_PUBLIC_LIFF_ID || '2009812443-PsEa9hbH' }}
         run: |
           DEPLOY_FLAGS=()
           DEPLOY_FLAGS+=(
@@ -295,7 +319,7 @@ jobs:
               "--update-secrets=STORYTIME_SERVICE_SECRET=ta-staging-storytime-service-secret:latest"
               "--update-secrets=STORYTIME_STORAGE_ACCESS_KEY=ta-storytime-storage-access-key:latest"
               "--update-secrets=STORYTIME_STORAGE_SECRET_KEY=ta-storytime-storage-secret-key:latest"
-              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_MEDIA_BASE=${{ vars.STORYTIME_MEDIA_BASE || 'gs://reading-advantage-storytime-app-media-1090865515742' }}@STORYTIME_TUTOR_API_ORIGIN=${STAGING_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STAGING_STUDENT_ORIGIN},${STAGING_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STAGING_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STAGING_TEACHER_ORIGIN}"
+              "--update-env-vars=^@^STORYTIME_TUTOR_ENABLED=1@STORYTIME_MEDIA_BASE=${STORYTIME_MEDIA_BASE}@STORYTIME_TUTOR_API_ORIGIN=${STAGING_LEARNING_ORIGIN}@STORYTIME_TUTOR_LAUNCH_ORIGINS=${STAGING_STUDENT_ORIGIN},${STAGING_TEACHER_ORIGIN}@STORYTIME_TUTOR_STUDENT_ORIGIN=${STAGING_STUDENT_ORIGIN}@STORYTIME_TUTOR_TEACHER_ORIGIN=${STAGING_TEACHER_ORIGIN}"
             )
           fi
 
@@ -306,14 +330,14 @@ jobs:
               "--update-secrets=JWT_SECRET=ta-staging-jwt_secret:latest"
               "--update-secrets=AUTH_GOOGLE_ID=ta-auth_google_id:latest"
               "--update-secrets=AUTH_GOOGLE_SECRET=ta-auth_google_secret:latest"
-              "--update-env-vars=^@^NODE_ENV=production@NEXT_PUBLIC_FINANCE_API_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.STAGING_GOOGLE_CLIENT_ID || '1090865515742-2va7ui46kpb426bqvssi7jfb40oe9eol.apps.googleusercontent.com' }}"
+              "--update-env-vars=^@^NODE_ENV=production@NEXT_PUBLIC_FINANCE_API_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_GOOGLE_CLIENT_ID=${STAGING_GOOGLE_CLIENT_ID}"
             )
           fi
 
           if [[ "${{ matrix.service }}" == "student-liff" ]]; then
             DEPLOY_FLAGS+=(
               "--update-secrets=JWT_SECRET=ta-staging-jwt_secret:latest"
-              "--update-env-vars=^@^NODE_ENV=production@IDENTITY_SERVICE_URL=${STAGING_IDENTITY_ORIGIN}@LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@FINANCE_SERVICE_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@NEXT_PUBLIC_LIFF_ID=${{ secrets.STAGING_NEXT_PUBLIC_LIFF_ID || '2009812443-PsEa9hbH' }}@STORYTIME_APP_ORIGIN=${STAGING_STORYTIME_APP_ORIGIN}"
+              "--update-env-vars=^@^NODE_ENV=production@IDENTITY_SERVICE_URL=${STAGING_IDENTITY_ORIGIN}@LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@FINANCE_SERVICE_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@NEXT_PUBLIC_LIFF_ID=${STAGING_LIFF_ID}@STORYTIME_APP_ORIGIN=${STAGING_STORYTIME_APP_ORIGIN}"
             )
           fi
 
@@ -321,7 +345,7 @@ jobs:
             DEPLOY_FLAGS+=(
               "--update-secrets=JWT_SECRET=ta-staging-jwt_secret:latest"
               "--update-secrets=GOOGLE_TRANSLATE_API_KEY=ta-google_translate_api_key:latest"
-              "--update-env-vars=^@^NODE_ENV=production@IDENTITY_SERVICE_URL=${STAGING_IDENTITY_ORIGIN}@LEARNING_API_BASE_URL=${STAGING_LEARNING_ORIGIN}@FINANCE_API_BASE_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.STAGING_GOOGLE_CLIENT_ID || '1090865515742-2va7ui46kpb426bqvssi7jfb40oe9eol.apps.googleusercontent.com' }}@STORYTIME_APP_ORIGIN=${STAGING_STORYTIME_APP_ORIGIN}"
+              "--update-env-vars=^@^NODE_ENV=production@IDENTITY_SERVICE_URL=${STAGING_IDENTITY_ORIGIN}@LEARNING_API_BASE_URL=${STAGING_LEARNING_ORIGIN}@FINANCE_API_BASE_URL=${STAGING_FINANCE_ORIGIN}@NEXT_PUBLIC_LEARNING_SERVICE_URL=${STAGING_LEARNING_ORIGIN}@NEXT_PUBLIC_GOOGLE_CLIENT_ID=${STAGING_GOOGLE_CLIENT_ID}@STORYTIME_APP_ORIGIN=${STAGING_STORYTIME_APP_ORIGIN}"
             )
           fi
 

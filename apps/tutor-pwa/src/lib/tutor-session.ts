@@ -23,7 +23,7 @@ async function loadActiveTutorSession(): Promise<ActiveTutorSession | null> {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, jwtSecret());
+    const { payload } = await jwtVerify(token, jwtSecret(), { algorithms: ["HS256"] });
     if (payload.role !== "TUTOR") return null;
   } catch {
     return null;
