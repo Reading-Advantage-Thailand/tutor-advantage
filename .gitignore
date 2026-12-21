@@ -39,3 +39,4 @@ packages/database/assessment-manifests/public/
 CLAUDE.md
 brain/
 .agents/
+skills-lock.json
