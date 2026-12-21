@@ -12,7 +12,10 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1073.0",
     "@aws-sdk/s3-request-presigner": "3.1073.0",
+    "@tutor-advantage/design-tokens": "1.0.0",
+    "@tutor-advantage/ui": "1.0.0",
     "clsx": "2.1.1",
+    "lucide-react": "^0.575.0",
     "next": "15.5.29",
     "next-intl": "4.13.0",
     "react": "19.1.0",

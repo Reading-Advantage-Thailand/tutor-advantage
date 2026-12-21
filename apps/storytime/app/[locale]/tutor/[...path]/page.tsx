@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { Check, ChevronRight } from "lucide-react";
 import { readTutorAccess, TUTOR_COOKIE, tutorClassUrl, tutorEnabled, tutorPart } from "../../../../lib/tutor-access";
 import { tutorWeek } from "../../../../lib/tutor-week";
 import { signWeekMedia } from "../../../../lib/media/sign";
@@ -18,7 +19,12 @@ import { StudentWeekHeader } from "./student-week-header";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: "noindex, nofollow" };
-const linkStyle = "inline-flex min-h-12 items-center rounded-xl border-2 border-[#92400e] bg-[#fffaf0] px-4 py-2 font-semibold text-[#78350f]";
+
+const tileLinkStyle =
+  "inline-flex min-h-12 items-center rounded-[var(--radius-ctl)] border-2 border-clay-rim bg-surface px-4 py-2 font-semibold text-fg shadow-[0_var(--ledge-sm)_0_var(--clay-ledge)] transition-[transform,box-shadow,background-color] duration-[var(--duration-press)] ease-[var(--ease-out)] active:translate-y-[2px] active:shadow-[0_1px_0_var(--clay-ledge)]";
+
+const tonalLinkStyle =
+  "inline-flex min-h-12 items-center rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-brand-soft px-4 py-2 font-semibold text-brand-soft-fg shadow-[0_var(--ledge-sm)_0_var(--brand-soft-border)] transition-[transform,box-shadow,background-color] duration-[var(--duration-press)] ease-[var(--ease-out)] active:translate-y-[2px] active:shadow-[0_1px_0_var(--brand-soft-border)]";
 
 /** Renders the student or assigned teacher's authorized workbook on the Storytime host. */
 export default async function TutorPage({ params, searchParams }: {
@@ -34,25 +40,58 @@ export default async function TutorPage({ params, searchParams }: {
   const thai = locale === "th";
   const backHref = tutorClassUrl(access);
   const student = access.role === "student";
-  const returnToClass = <a className={linkStyle} href={backHref}>
-    {thai ? "กลับไปยังคลาส Tutor" : "Return to Tutor class"}
-  </a>;
+  const returnToClass = (
+    <a className={tonalLinkStyle} href={backHref}>
+      {thai ? "กลับไปยังคลาส Tutor" : "Return to Tutor class"}
+    </a>
+  );
   const reviewTitle = thai ? "ทบทวนหน่วยที่ 1" : "Unit 1 review";
   const t = await getTranslations({ locale });
 
   if (path.length === 1 && path[0] === "review") {
     // Review uses previously released materials. The unpublished week 8 file is never loaded.
     const previous = await Promise.all(access.weeks.map(week => tutorWeek(access, week)));
-    return <main className={student ? "mx-auto flex max-w-xl flex-col gap-4 px-4 pb-6" : "mx-auto flex max-w-xl flex-col gap-5 p-6"}>
-      {student ? <StudentWeekHeader locale={locale} level={access.level} week={8} title={reviewTitle}
-        backHref={backHref} weeks={access.weeks} weekTitles={access.weekTitles} /> : <>
-        {returnToClass}<Frame title={reviewTitle} bar="Storytime Advantage" locale={locale} variant="cover" />
-      </>}
-      <p>{thai ? "เลือกสัปดาห์เพื่ออ่านหนังสือและร้องเพลงอีกครั้ง" : "Choose a week to reread the books and sing the song again."}</p>
-      <ul className="grid gap-3">{previous.map(week => week && <li key={week.meta.week}>
-        <a className={linkStyle} href={`${base}/st/2/${week.meta.week}`}>{t("barWeek", { week: week.meta.week })} · {week.meta.title}</a>
-      </li>)}</ul>
-    </main>;
+    return (
+      <main
+        className={student
+          ? "mx-auto flex min-h-dvh max-w-xl flex-col gap-5 px-4 pb-8"
+          : "mx-auto flex min-h-dvh max-w-xl flex-col gap-5 p-6"}
+        data-place={student ? "meadow" : undefined}
+        data-hero={student ? "path" : undefined}
+      >
+        {student ? (
+          <StudentWeekHeader
+            locale={locale}
+            level={access.level}
+            week={8}
+            title={reviewTitle}
+            backHref={backHref}
+            weeks={access.weeks}
+            weekTitles={access.weekTitles}
+          />
+        ) : (
+          <>
+            {returnToClass}
+            <Frame title={reviewTitle} bar="Storytime Advantage" locale={locale} variant="cover" />
+          </>
+        )}
+        <p className="rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface px-4 py-3 text-[16px] leading-[1.65] text-fg shadow-[var(--shadow-card)]">
+          {thai ? "เลือกสัปดาห์เพื่ออ่านหนังสือและร้องเพลงอีกครั้ง" : "Choose a week to reread the books and sing the song again."}
+        </p>
+        <ul className="grid gap-3">
+          {previous.map(week => week && (
+            <li key={week.meta.week}>
+              <a className={`${tileLinkStyle} w-full justify-between gap-3`} href={`${base}/st/2/${week.meta.week}`}>
+                <span>{t("barWeek", { week: week.meta.week })} · {week.meta.title}</span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-soft-fg" aria-hidden="true">
+                  <ChevronRight className="size-5" strokeWidth={2.4} />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </main>
+    );
   }
 
   const [view, level, weekSegment, daySegment] = path;
@@ -73,10 +112,20 @@ export default async function TutorPage({ params, searchParams }: {
     const loopStatus = week.approval?.loops?.status;
     const classroomWeek = { ...week, approval: loopStatus ? { loops: { status: loopStatus } } : undefined };
     const props = { week: classroomWeek, locale, mediaUrls, routePrefix: base, childViewLabel: t("teacherChildViewLink") };
-    if (!daySegment) return <><nav className="p-4">{returnToClass}</nav><TeacherWeekView {...props} /></>;
+    const teacherBar = (
+      <nav className="sticky top-0 z-[var(--z-appbar)] flex flex-wrap items-center justify-between gap-3 border-b border-clay-rim bg-surface-nav px-4 py-3 shadow-[var(--shadow-bar)]">
+        {returnToClass}
+        <p className="text-[14px] leading-[1.5] text-fg-muted">
+          {thai
+            ? "สอนจบแล้วกลับไปบันทึกคาบสอนในคลาส Tutor (40 คาบทั้งหมด)"
+            : "Return to your Tutor class after teaching to record today's period (40 total)."}
+        </p>
+      </nav>
+    );
+    if (!daySegment) return <>{teacherBar}<TeacherWeekView {...props} /></>;
     const day = Number(daySegment);
     if (!week.scripts.some(script => script.day === day)) notFound();
-    return <><nav className="p-4">{returnToClass}</nav><TeacherLessonFlow {...props} day={day} /></>;
+    return <>{teacherBar}<TeacherLessonFlow {...props} day={day} /></>;
   }
 
   const query = await searchParams;
@@ -113,31 +162,101 @@ export default async function TutorPage({ params, searchParams }: {
     }} locale={locale} mediaUrls={mediaUrls} doneKey={doneKey} />
     : part === "song" && learner.song ? <StorytimeSong song={learner.song} mediaUrls={mediaUrls} doneKey={doneKey}
         labels={{ play: t("songPlay"), pause: t("songPause") }} /> : null;
-  return <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 p-6" data-place={places.place} data-hero={places.hero}
-    data-tutor-activity={access.role === "student" ? part : undefined}>
-    {student ? <StudentWeekHeader locale={locale} level={access.level} week={weekNumber} title={week.meta.title} part={part}
-      backHref={backHref} weeks={access.weeks} weekTitles={access.weekTitles} /> : <>
-      {returnToClass}
-      <Frame title={week.meta.title} level={2} week={weekNumber} locale={locale} variant={part && part !== "song" ? "band" : "cover"} />
-    </>}
-    {part ? <>
-      {access.role === "student" ? <PracticeProgress key={`${access.userId}:${access.cycleId}:${weekNumber}:${part}`}
-        userId={access.userId} cycleId={access.cycleId} week={weekNumber} part={part} completed={saved(part)} locale={locale} backHref={backHref}>
-        <section data-part={part}>{player}</section>
-      </PracticeProgress> : player}
-      <a href={home} className={linkStyle}>{t("homeChoosePart")}</a>
-    </> : <>
-      <ul className="grid gap-3">{activities.map(item => <li key={item.part}>
-        <a href={`${home}?part=${item.part}`} className={`${linkStyle} w-full gap-3`}>
-          {item.image?.file && mediaUrls[item.image.file] && <img alt="" className="h-16 w-16 rounded-lg object-cover" src={mediaUrls[item.image.file]} />}
-          <span>{item.label} · {item.title}</span>{saved(item.part) && <span aria-label={t("partDone")}>✓</span>}
-        </a>
-      </li>)}</ul>
-      {week.home && <section className="grid gap-2"><h2 className="text-lg font-semibold">{t("homeParentHeading")}</h2>
-        <p>{week.home.line?.[locale]}</p><p lang="en">{week.home.words?.join(" · ")}</p><p>{week.home.activity?.[locale]}</p>
-      </section>}
-      {access.role === "tutor" && <a className={linkStyle} href={`${base}/teacher/2/${weekNumber}`}>{t("stTeacherViewLink")}</a>}
-      <a className={linkStyle} href={`${base}/review`}>{reviewTitle}</a>
-    </>}
-  </main>;
+
+  return (
+    <main
+      className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 p-6"
+      data-place={places.place}
+      data-hero={places.hero}
+      data-tutor-activity={access.role === "student" ? part : undefined}
+    >
+      {student ? (
+        <StudentWeekHeader
+          locale={locale}
+          level={access.level}
+          week={weekNumber}
+          title={week.meta.title}
+          part={part}
+          backHref={backHref}
+          weeks={access.weeks}
+          weekTitles={access.weekTitles}
+        />
+      ) : (
+        <>
+          {returnToClass}
+          <Frame title={week.meta.title} level={2} week={weekNumber} locale={locale} variant={part && part !== "song" ? "band" : "cover"} />
+        </>
+      )}
+      {part ? (
+        <>
+          {access.role === "student" ? (
+            <PracticeProgress
+              key={`${access.userId}:${access.cycleId}:${weekNumber}:${part}`}
+              userId={access.userId}
+              cycleId={access.cycleId}
+              week={weekNumber}
+              part={part}
+              completed={saved(part)}
+              locale={locale}
+              backHref={backHref}
+            >
+              <section data-part={part}>{player}</section>
+            </PracticeProgress>
+          ) : player}
+          <a href={home} className={tonalLinkStyle}>{t("homeChoosePart")}</a>
+        </>
+      ) : (
+        <>
+          <ul className="grid gap-4">
+            {activities.map(item => {
+              const isDone = saved(item.part);
+              return (
+                <li key={item.part} className="relative">
+                  <a href={`${home}?part=${item.part}`} className={`${tileLinkStyle} min-h-[92px] w-full gap-4 rounded-[var(--radius-card)] px-3.5 py-2.5 pr-14 shadow-[var(--shadow-tap)]`}>
+                    {item.image?.file && mediaUrls[item.image.file] && (
+                      <img
+                        alt=""
+                        className="size-[72px] shrink-0 rounded-full border-[3px] border-[var(--st-tile-thumb-ring)] bg-surface-muted object-cover"
+                        src={mediaUrls[item.image.file]}
+                      />
+                    )}
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="font-heading text-[20px] font-bold leading-[1.35] text-fg">{item.label}</span>
+                      <span className="truncate text-[14px] font-normal leading-[1.5] text-fg-muted" lang="en">{item.title}</span>
+                    </span>
+                    {!isDone && (
+                      <span className="absolute right-4 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-brand-soft-border bg-brand-soft text-brand-soft-fg" aria-hidden="true">
+                        <ChevronRight className="size-5" strokeWidth={2.5} />
+                      </span>
+                    )}
+                  </a>
+                  {isDone && (
+                    <span data-done-badge aria-label={t("partDone")}>
+                      <Check className="size-5" strokeWidth={3} aria-hidden="true" />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {week.home && (
+            <section
+              aria-label={t("homeParentHeading")}
+              className="relative grid gap-2 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-5 text-fg shadow-[var(--shadow-card)]"
+            >
+              <span aria-hidden="true" className="pointer-events-none absolute inset-[7px] rounded-[17px] border-[1.5px] border-dashed border-[var(--st-stitch-ring)]" />
+              <h2 className="font-heading text-[18px] font-bold leading-[1.35] text-brand-fg">{t("homeParentHeading")}</h2>
+              <p className="text-[16px] leading-[1.7] text-fg">{week.home.line?.[locale]}</p>
+              <p className="font-heading text-[18px] font-semibold leading-[1.5] text-brand-soft-fg" lang="en">{week.home.words?.join(" · ")}</p>
+              <p className="text-[16px] leading-[1.7] text-fg-muted">{week.home.activity?.[locale]}</p>
+            </section>
+          )}
+          <div className="flex flex-wrap gap-3">
+            {access.role === "tutor" && <a className={tonalLinkStyle} href={`${base}/teacher/2/${weekNumber}`}>{t("stTeacherViewLink")}</a>}
+            <a className={tileLinkStyle} href={`${base}/review`}>{reviewTitle}</a>
+          </div>
+        </>
+      )}
+    </main>
+  );
 }

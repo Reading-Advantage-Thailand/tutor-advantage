@@ -124,7 +124,7 @@ const SentenceView = memo(function SentenceView({
         "font-article rounded px-0.5 text-lg transition-all duration-200 motion-reduce:transition-none md:text-xl",
         active && isCurrent && highlight.playingSentence,
         interactive &&
-          "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#92400e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffaf0]",
+          "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
       )}
       {...(interactive
         ? {
@@ -185,7 +185,7 @@ const SentenceView = memo(function SentenceView({
                   : target && highlight.hoverWord,
                 interactive &&
                   target &&
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#92400e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffaf0]",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
               )}
               {...(target ? { onClick: tap } : {})}
               {...(interactive && target ? { tabIndex: -1, onKeyDown } : {})}

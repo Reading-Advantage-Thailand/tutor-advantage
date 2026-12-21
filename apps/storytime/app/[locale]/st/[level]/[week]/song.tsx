@@ -24,6 +24,7 @@
  * the open player fits the 1920x1080 and 1366x768 viewports with no page scroll. The lyric list
  * scrolls inside its bounded box. The at-home layout stays as it is.
  */
+import { Music, Play } from "lucide-react";
 import { mediaUrl } from "../../../../../lib/media/url";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import type { PlayerSong } from "../../../../../lib/learner-content";
@@ -246,16 +247,16 @@ export function StorytimeSong({
             data-play-mark
             aria-label={labels.play}
             onClick={onPlayMarkTap}
-            className="absolute flex items-center justify-center rounded-full bg-[#fcd34d] text-[#92400e] shadow-lg"
+            className="absolute flex items-center justify-center rounded-full bg-brand-solid text-on-brand shadow-lg"
           >
-            &#9654;
+            <Play className="ml-0.5 size-7 fill-current" aria-hidden="true" />
           </button>
         ) : null}
       </div>
       <button
         type="button"
         onClick={togglePlayback}
-        className="min-h-12 rounded-xl border border-[#92400e] bg-[#fcd34d] px-4 text-[#92400e]"
+        className="min-h-[60px] rounded-[var(--radius-ctl)] bg-brand-solid px-6 font-heading font-semibold text-on-brand shadow-[0_var(--ledge)_0_var(--brand-solid-edge)]"
       >
         {playing ? labels.pause : labels.play}
       </button>
@@ -269,15 +270,20 @@ export function StorytimeSong({
               aria-current={active ? "true" : undefined}
               className={
                 active
-                  ? "flex items-center gap-3 rounded-xl bg-amber-100 p-2"
-                  : "flex items-center gap-3 rounded-xl p-2"
+                  ? "flex items-center gap-3 rounded-2xl border-2 border-[var(--st-lyric-active-border)] bg-[var(--st-lyric-active-bg)] p-3 text-[var(--st-lyric-active-fg)]"
+                  : "flex items-center gap-3 rounded-2xl border-2 border-transparent p-3 text-fg"
               }
             >
+              {active ? (
+                <Music data-lyric-icon className="size-5 shrink-0 text-brand-fg" strokeWidth={2.4} aria-hidden="true" />
+              ) : (
+                <span className="size-5 shrink-0" aria-hidden="true" />
+              )}
               <span className="flex flex-col">
                 <span className="text-lg" lang="en">
                   {line.text}
                 </span>
-                <span data-action-chip className="text-sm text-neutral-600" lang="en">
+                <span data-action-chip className="text-[16px] leading-[1.6] text-[var(--st-gesture-fg)]" lang="en">
                   {line.gesture}
                 </span>
               </span>
