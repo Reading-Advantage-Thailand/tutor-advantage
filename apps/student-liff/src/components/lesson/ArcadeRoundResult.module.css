@@ -1,0 +1,90 @@
+.sky {
+  background: #436b78 url("/games/v3/dragon-flight/portrait.webp") center / cover;
+}
+
+.runeBattleArt {
+  margin-inline: auto;
+  width: min(100%, 19rem);
+  height: clamp(66px, 19dvh, 124px);
+  background: #232944 center / cover;
+  border: 1px solid #8e88af;
+  border-radius: 10px;
+}
+
+.wizardEnding {
+  container-type: size;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.wizardSummary {
+  min-width: 0;
+  max-height: 48cqh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #546e77 #172932;
+  background: #192c36;
+  color: #f7f3df;
+  border-top: 2px solid #8faeae;
+  font-variant-numeric: tabular-nums;
+}
+.wizardReport {
+  max-width: 36rem;
+  margin-inline: auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  font-size: 14px;
+  line-height: 1.5;
+}
+.wizardReport h2 {
+  font-size: clamp(1.2rem, 5cqw, 1.65rem);
+  line-height: 1.35;
+  font-weight: 750;
+  text-wrap: balance;
+}
+.wizardStats {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 22px;
+  row-gap: 2px;
+  margin-block: 5px 1px;
+}
+.wizardStats > div { display: flex; align-items: baseline; gap: 6px; }
+.wizardStats dt { font-weight: 650; }
+.wizardStats dd { font-size: 1.25rem; line-height: 1.3; font-weight: 750; color: #ffdc9a; }
+.wizardReview { margin-top: 7px; border-top: 1px solid #52656a; padding-top: 5px; }
+.wizardReview h3, .wizardReview bdi { font-weight: 650; }
+.wizardReview ul { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.delivery { margin-top: 4px; color: #bad1d1; font-size: 13px; }
+
+.logbook {
+  position: relative;
+  isolation: isolate;
+  padding: 12px 18px 14px;
+  border-radius: 18px;
+  color: #fff5d9;
+  background: #183c49;
+  box-shadow: 0 8px 26px #253e526b;
+}
+
+.mascot {
+  height: clamp(58px, 13dvh, 96px);
+  margin: -4px auto -10px;
+  background: url("/games/v3/dragon-flight/expression-salute.webp") center / contain no-repeat;
+}
+
+.score { color: #ffda8d; }
+
+.logbook dl {
+  display: grid;
+  justify-content: center;
+  margin-block: 12px;
+  padding-block: 8px;
+  border-block: 1px solid #52717b;
+}
+
+.logbook dl > div { justify-content: space-between; }
+
+@media (orientation: landscape) {
+  .sky { background-image: url("/games/v3/dragon-flight/wide.webp"); }
+}

@@ -66,6 +66,8 @@ describe("proxy allowlist", () => {
   it("keeps PND.54 (full passport numbers) and tax residency changes ADMIN-only", () => {
     expect(matchProxyRequest(seg("/v1/settlements/abc/pnd54"), "GET", checker).ok).toBe(false);
     expect(matchProxyRequest(seg("/v1/users/abc/tax-residency"), "PATCH", checker).ok).toBe(false);
+    expect(matchProxyRequest(seg("/v1/users/abc/tutor-approval"), "POST", admin).ok).toBe(true);
+    expect(matchProxyRequest(seg("/v1/users/abc/tutor-approval"), "POST", checker).ok).toBe(false);
   });
 
   it("rejects disallowed methods with 405", () => {

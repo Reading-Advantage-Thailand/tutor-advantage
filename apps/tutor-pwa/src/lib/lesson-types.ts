@@ -62,6 +62,8 @@ export interface GamePhaseResult {
   correct?: number;
   total?: number;
   durationMs?: number;
+  potionRush?: { served: number; serviceMs: number | null };
+  potionRushRank?: number;
   submittedAt: number;
 }
 

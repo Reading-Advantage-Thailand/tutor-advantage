@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@tutor-advantage/database";
-import { logger, STORYTIME_BOOK_CODE, STORYTIME_UNIT, STORYTIME_UNIT_WEEK_TITLES, isStorytimeBook, storytimeSalesEnabled } from "@tutor-advantage/shared-config";
+import { isTutorApproved, logger, STORYTIME_BOOK_CODE, STORYTIME_UNIT, STORYTIME_UNIT_WEEK_TITLES, isStorytimeBook, storytimeSalesEnabled } from "@tutor-advantage/shared-config";
 import { originalPackagePrice } from "../services/classPackagePrice";
 
 // Deliberately separate from getClassById: that handler includes private data
@@ -58,10 +58,16 @@ export function projectPublicClass(cls: PublicRecord, tutorName: string | null) 
 async function projectClasses(classes: PublicRecord[]) {
   const tutors = await prisma.user.findMany({
     where: { userId: { in: [...new Set(classes.map((cls) => cls.tutorUserId))] } },
-    select: { userId: true, displayName: true },
+    select: { userId: true, displayName: true, role: true, isActive: true, tutorApprovalStatus: true },
   });
-  const names = new Map(tutors.map((tutor) => [tutor.userId, tutor.displayName]));
-  return classes.map((cls) => projectPublicClass(cls, names.get(cls.tutorUserId) ?? null))
+  const approvedTutors = new Map(
+    tutors
+      .filter((tutor) => isTutorApproved(tutor))
+      .map((tutor) => [tutor.userId, tutor.displayName]),
+  );
+  return classes
+    .filter((cls) => approvedTutors.has(cls.tutorUserId))
+    .map((cls) => projectPublicClass(cls, approvedTutors.get(cls.tutorUserId) ?? null))
     .filter((cls) => cls.packagePriceSatang > 0);
 }
 

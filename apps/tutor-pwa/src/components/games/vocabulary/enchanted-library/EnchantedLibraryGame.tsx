@@ -53,7 +53,7 @@ import { VirtualDPad } from "@/components/ui/VirtualDPad";
 import { getCachedGameImage, loadGameImage } from "@/lib/games/gameAssetPreloader";
 import { GameAssetLoadFailure } from "@/components/games/GameAssetLoadFailure";
 import { motion } from "framer-motion";
-import { ArrowUp, Book, BookOpen, Ghost, Shield, Sparkles } from "lucide-react";
+import { ArrowUp, Book, BookOpen, Gamepad2, Ghost, Shield, Sparkles } from "lucide-react";
 
 import { useScopedI18n } from "@/locales/client";
 import { SparkleBurst } from "./SparkleBurst";
@@ -102,6 +102,7 @@ interface EnchantedLibraryGameProps {
   tutorialMode?: boolean;
   /** Above 1 on a projected stage: words and the HUD are drawn bigger. Phones never set this. */
   presenterScale?: number;
+  tutorialCardRef?: React.RefObject<HTMLDivElement | null>;
   tutorialStep?: number;
   fullscreen?: boolean;
 }
@@ -223,6 +224,7 @@ export function EnchantedLibraryGame({
   tutorialStep = 0,
   fullscreen = false,
   presenterScale = 1,
+  tutorialCardRef,
 }: EnchantedLibraryGameProps) {
   const { playSound } = useSound();
   const { input, setVirtualInput, triggerCast, consumeCast } =
@@ -760,8 +762,8 @@ export function EnchantedLibraryGame({
       const root = containerRef.current?.getBoundingClientRect();
       if (!root) return;
       const rects: ScreenRect[] = [];
-      [hudRef, promptRef, stickRef, shieldRef].forEach((ref) => {
-        const rect = ref.current?.getBoundingClientRect();
+      [hudRef, promptRef, stickRef, shieldRef, tutorialCardRef].forEach((ref) => {
+        const rect = ref?.current?.getBoundingClientRect();
         if (!rect) return;
         rects.push({
           left: Math.round(rect.left - root.left) - 2,
@@ -773,10 +775,16 @@ export function EnchantedLibraryGame({
       setBlockedRects((prev) => (JSON.stringify(prev) === JSON.stringify(rects) ? prev : rects));
     };
     measure();
+    const tutorialCard = tutorialCardRef?.current;
+    const observer = tutorialCard ? new ResizeObserver(measure) : null;
+    if (tutorialCard) observer?.observe(tutorialCard);
     // Once more after the board's opening scale-in has settled.
     const settle = setTimeout(measure, 500);
-    return () => clearTimeout(settle);
-  }, [dimensions, targetWord, hasAnswered, gamePhase, hasAssets]);
+    return () => {
+      observer?.disconnect();
+      clearTimeout(settle);
+    };
+  }, [dimensions, targetWord, hasAnswered, gamePhase, hasAssets, tutorialCardRef]);
 
   // The label's text only changes with the board, so lay it out once per board.
   const boardLabelsKey = gameState?.books.map((book) => book.translation).join("\u0001") ?? "";
@@ -946,7 +954,8 @@ export function EnchantedLibraryGame({
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
-          className="absolute inset-0"
+          data-arcade-skin="enchanted-library"
+          className="absolute inset-0 bg-[#14251f]"
         >
           {/* HUD Overlay */}
           <div
@@ -957,71 +966,57 @@ export function EnchantedLibraryGame({
           >
             <div
               ref={hudRef}
-              className="flex shrink-0 flex-col gap-1 text-amber-900 font-bold text-sm md:text-xl drop-shadow-[0_2px_4px_rgba(255,255,255,0.8)]"
+              className="flex shrink-0 flex-col gap-1 text-xs font-bold sm:text-sm md:text-base"
             >
               <motion.div
                 key={`mana-${gameState.mana}`}
                 initial={{ scale: 1.25 }}
                 animate={{ scale: 1 }}
                 transition={{ duration: 0.25 }}
-                className={`origin-left px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg ${
-                  gameState.mana <= 10 ? "bg-red-500/90 text-white" : "bg-white/80"
+                className={`arcade-hud-metric origin-left rounded-lg px-2 py-0.5 sm:px-3 sm:py-1 ${
+                  gameState.mana <= 10 ? "text-rose-200" : ""
                 }`}
                 data-testid="hud-mana"
               >
                 {t("hud.mana")}: {gameState.mana}
               </motion.div>
               <div
-                className={`px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg ${
-                  gameState.timeRemaining <= TIME_WARNING_MS
-                    ? "bg-red-500/90 text-white animate-pulse"
-                    : "bg-white/80"
+                className={`arcade-hud-metric rounded-lg px-2 py-0.5 sm:px-3 sm:py-1 ${
+                  gameState.timeRemaining <= TIME_WARNING_MS ? "arcade-motion-decorative animate-pulse text-rose-200" : ""
                 }`}
                 data-testid="hud-time"
               >
                 {t("hud.time")}: {Math.floor(Math.ceil(gameState.timeRemaining / 1000) / 60)}:
                 {String(Math.ceil(gameState.timeRemaining / 1000) % 60).padStart(2, "0")}
               </div>
-              <div className="bg-white/80 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg" data-testid="hud-found">
+              <div className="arcade-hud-metric rounded-lg px-2 py-0.5 sm:px-3 sm:py-1" data-testid="hud-found">
                 พบแล้ว {foundWords}/{gameVocabulary.length}
               </div>
-              <div className="bg-white/80 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg text-blue-600 flex items-center gap-0.5 sm:gap-1">
-                {t("hud.shields")}:{" "}
-                {Array(gameState.player.maxShieldCharges)
-                  .fill(0)
-                  .map((_, i) => (
-                    <span
-                      key={i}
-                      className={
-                        i < gameState.player.shieldCharges
-                          ? "opacity-100"
-                          : "opacity-30"
-                      }
-                    >
-                      🛡️
-                    </span>
-                  ))}
+              <div className="arcade-hud-metric rounded-lg px-2 py-0.5 sm:px-3 sm:py-1 flex items-center gap-0.5 sm:gap-1">
+                <Shield aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{t("hud.shields")}: {gameState.player.shieldCharges}</span>
               </div>
             </div>
 
             <div className="flex min-w-0 flex-1 justify-center">
               <div
                 ref={promptRef}
-                className="max-w-full rounded-2xl border border-yellow-300 bg-gradient-to-r from-yellow-400 to-amber-500 px-3 py-1.5 text-center shadow-lg sm:max-w-[420px] sm:px-5"
+                className="arcade-hud-prompt max-w-full rounded-xl px-3 py-1.5 text-center sm:max-w-[420px] sm:px-5"
                 data-testid="target-prompt"
               >
-                <span className="block text-sm font-bold leading-tight text-amber-950 sm:text-base">
+                <span className="block text-sm font-bold leading-tight sm:text-base">
                   {t("hud.find")}
                 </span>
                 <span
-                  className={`block break-words font-black leading-tight text-amber-950 ${
+                  lang="en"
+                  className={`block break-words font-black leading-tight ${
                     gameState.targetWord.length > 18 ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"
                   }`}
                 >
                   {gameState.targetWord}
                 </span>
                 {!hasAnswered && (
-                  <span className="block text-xs font-bold leading-tight text-amber-950/85 sm:text-sm">
+                  <span className="block text-xs font-bold leading-snug opacity-85 sm:text-sm">
                     เดินไปชนหนังสือคำแปลที่ถูก
                   </span>
                 )}
@@ -1032,7 +1027,7 @@ export function EnchantedLibraryGame({
               <button
                 onClick={() => setShowGrimoire(true)}
                 disabled={tutorialMode}
-                className="pointer-events-auto shrink-0 bg-white/90 p-2 sm:p-3 rounded-full text-amber-900 shadow-lg border-2 border-amber-300 hover:scale-110 transition-transform active:scale-95 min-w-[44px] min-h-[44px] flex items-center justify-center disabled:cursor-default disabled:opacity-70"
+                className="arcade-hud-control pointer-events-auto flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full p-2 transition-transform active:scale-95 sm:p-3"
                 title={tx("My Grimoire")}
               >
                 <Book className="w-6 h-6" />
@@ -1091,11 +1086,8 @@ export function EnchantedLibraryGame({
                 initial={{ opacity: 0, scale: 0.85 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.15 }}
-                className={`max-w-full rounded-2xl border-2 px-4 py-3 text-center text-white shadow-2xl ${
-                  gameState.reveal.kind === "correct"
-                    ? "border-emerald-200 bg-emerald-600"
-                    : "border-red-200 bg-red-600"
-                }`}
+                data-arcade-feedback={gameState.reveal.kind === "correct" ? "correct" : "incorrect"}
+                className="arcade-feedback max-w-full rounded-2xl px-4 py-3 text-center"
               >
                 <p className="text-base font-black leading-tight">
                   {gameState.reveal.kind === "correct" ? "ถูกต้อง! +10" : "ผิด -5"}
@@ -1110,9 +1102,10 @@ export function EnchantedLibraryGame({
           {/* A ghost hit: flash, and what it cost */}
           {gameState.stunMs > 0 && (
             <>
-              <div className="absolute inset-0 z-[15] bg-red-500/25 pointer-events-none" />
+              <div className="absolute inset-0 z-[15] arcade-motion-decorative bg-red-500/25 pointer-events-none" />
               <div
-                className="absolute z-30 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-red-600 px-2.5 py-0.5 text-lg font-black text-white shadow-lg pointer-events-none"
+                data-arcade-feedback="incorrect"
+                className="arcade-feedback pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg px-2.5 py-0.5 text-lg font-black"
                 style={{ left: playerOnScreen.x, top: playerOnScreen.y - 30 * camera.scale }}
                 data-testid="hit-feedback"
               >
@@ -1128,7 +1121,7 @@ export function EnchantedLibraryGame({
               return (
                 <div
                   key={`indicator-${chip.id}`}
-                  className="absolute flex items-center gap-1 rounded-xl border-2 border-amber-300 bg-amber-500/95 px-1 shadow-lg"
+                  className="arcade-hud-prompt absolute flex items-center gap-1 rounded-xl px-1"
                   style={{
                     left: chip.left,
                     top: chip.top,
@@ -1138,12 +1131,12 @@ export function EnchantedLibraryGame({
                   data-testid="book-chip"
                 >
                   <ArrowUp
-                    className="h-5 w-5 shrink-0 text-amber-950"
+                    className="h-5 w-5 shrink-0"
                     strokeWidth={3}
                     style={{ transform: `rotate(${(angle * 180) / Math.PI + 90}deg)` }}
                     data-testid="book-chip-arrow"
                   />
-                  <span className="line-clamp-2 min-w-0 text-xs font-bold leading-tight text-amber-950">
+                  <span className="line-clamp-2 min-w-0 text-xs font-bold leading-tight">
                     {chip.book.translation}
                   </span>
                 </div>
@@ -1152,7 +1145,7 @@ export function EnchantedLibraryGame({
             {ghostMarkers.map((marker) => (
               <div
                 key={`ghost-${marker.id}`}
-                className="absolute flex items-center justify-center gap-1 rounded-full border-2 border-red-200 bg-red-600 text-sm font-black text-white shadow-lg animate-pulse"
+                className="absolute flex items-center justify-center gap-1 rounded-full border-2 border-red-200 bg-red-600 text-sm font-black text-white arcade-motion-decorative shadow-lg animate-pulse"
                 style={{
                   left: marker.left,
                   top: marker.top,
@@ -1177,8 +1170,9 @@ export function EnchantedLibraryGame({
               <VirtualDPad onInput={setVirtualInput} activeVector={tutorialMode ? inputRef.current : undefined} />
             </div>
             {tutorialMode && (tutorialStep === 1 || tutorialStep === 2 || tutorialStep === 3) && (
-              <span className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-cyan-300 px-3.5 py-1 text-xs font-black text-slate-950 shadow-xl animate-bounce">
-                🎮 {inputRef.current.dx === 1 ? "กดขวา ►" : inputRef.current.dx === -1 ? "กดซ้าย ◄" : inputRef.current.dy === 1 ? "กดลง ▼" : inputRef.current.dy === -1 ? "กดขึ้น ▲" : "ปุ่มทิศทาง"}
+              <span className="arcade-hud-panel absolute -top-9 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap px-3.5 py-1 text-xs font-bold">
+                <Gamepad2 aria-hidden="true" className="size-3.5" />
+                {inputRef.current.dx === 1 ? "กดขวา" : inputRef.current.dx === -1 ? "กดซ้าย" : inputRef.current.dy === 1 ? "กดลง" : inputRef.current.dy === -1 ? "กดขึ้น" : "ปุ่มทิศทาง"}
               </span>
             )}
           </div>
@@ -1195,14 +1189,12 @@ export function EnchantedLibraryGame({
                 width: getEffectiveTouchTarget(82),
                 height: getEffectiveTouchTarget(82),
               }}
-              className={`rounded-full border-2 flex flex-col items-center justify-center gap-0.5 font-black text-[12px] uppercase tracking-wide transition-all active:scale-95 touch-none select-none ${
+              className={`arcade-hud-control flex touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full text-xs font-black transition-transform active:scale-95 ${
                 tutorialMode && tutorialStep === 5
-                  ? "bg-blue-500 border-blue-200 text-white ring-8 ring-blue-400/80 scale-110 shadow-[0_0_30px_rgba(59,130,246,0.9)] animate-pulse"
-                  : gameState.player.shieldCharges > 0
-                  ? `bg-blue-600 border-blue-400 text-white shadow-[0_0_15px_rgba(59,130,246,0.5)] ${
-                      ghostWarning && !gameState.shieldActive ? "ring-4 ring-red-400 animate-pulse" : ""
-                    }`
-                  : "bg-slate-400 border-slate-300 text-slate-600 opacity-50"
+                  ? "ring-4 ring-[var(--arcade-accent)]"
+                  : ghostWarning && !gameState.shieldActive && gameState.player.shieldCharges > 0
+                    ? "ring-4 ring-rose-300"
+                    : ""
               }`}
               data-testid="shield-button"
             >
@@ -1210,8 +1202,9 @@ export function EnchantedLibraryGame({
               {t("controls.shield")}
             </button>
             {tutorialMode && tutorialStep === 5 && (
-              <span className="absolute -top-9 right-0 whitespace-nowrap rounded-full bg-blue-300 px-3.5 py-1 text-xs font-black text-slate-950 shadow-xl animate-bounce">
-                🛡️ 6. กดเปิดเกราะบาเรีย
+              <span className="arcade-hud-panel absolute -top-9 right-0 inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1 text-xs font-bold">
+                <Shield aria-hidden="true" className="size-3.5" />
+                กดเปิดเกราะบาเรีย
               </span>
             )}
           </div>
@@ -1333,7 +1326,7 @@ export function EnchantedLibraryGame({
                       <Rect
                         width={width}
                         height={label.height * labelUnit}
-                        fill={gameState.reveal && book.isCorrect ? "rgba(4,120,87,0.95)" : "rgba(0,0,0,0.78)"}
+                        fill={gameState.reveal && book.isCorrect ? "#164a36" : "#27251e"}
                         cornerRadius={5 * labelUnit}
                       />
                       <Text

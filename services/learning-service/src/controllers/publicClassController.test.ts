@@ -33,7 +33,9 @@ describe("public sales catalogue", () => {
     vi.clearAllMocks();
     db.class.findMany.mockResolvedValue([record()]);
     db.class.findFirst.mockResolvedValue(record());
-    db.user.findMany.mockResolvedValue([{ userId: "tutor1", displayName: "Teacher" }]);
+    db.user.findMany.mockResolvedValue([
+      { userId: "tutor1", displayName: "Teacher", role: "TUTOR", isActive: true, tutorApprovalStatus: "APPROVED" },
+    ]);
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
   it("serves anonymous HTTP requests with a response matching the public contract", async () => {
@@ -103,6 +105,14 @@ describe("public sales catalogue", () => {
     expect(res.json).toHaveBeenCalledWith({ classes: [] });
     await getPublicClass({ params: { classId: id } } as never, res as never);
     expect(res.status).toHaveBeenLastCalledWith(404);
+  });
+  it("excludes classes whose tutor is not approved", async () => {
+    db.user.findMany.mockResolvedValueOnce([
+      { userId: "tutor1", displayName: "Pending", role: "TUTOR", isActive: true, tutorApprovalStatus: "PENDING" },
+    ]);
+    const res = response();
+    await getPublicClasses({} as never, res as never);
+    expect(res.json).toHaveBeenCalledWith({ classes: [] });
   });
   it("reports an outage rather than inventing courses or prices", async () => {
     db.class.findMany.mockRejectedValue(new Error("offline"));

@@ -97,6 +97,8 @@ export type RoundClock = {
 
 export type RoundClockOptions = {
   durationMs: number;
+  /** A shared competition deadline on the same timeline as now(). */
+  deadlineAt?: number;
   /** Runs once when time is up. Not called after `stop()`. */
   onExpire?: () => void;
   /** For tests. Must use the same timeline as requestAnimationFrame timestamps. */
@@ -115,7 +117,7 @@ export function splitFrameTime(frameMs: number): number[] {
   return steps;
 }
 
-export function createRoundClock({ durationMs, onExpire, now = () => performance.now() }: RoundClockOptions): RoundClock {
+export function createRoundClock({ durationMs, deadlineAt, onExpire, now = () => performance.now() }: RoundClockOptions): RoundClock {
   let deadline: number | null = null;
   let lastFrame: number | null = null;
   let expired = false;
@@ -153,7 +155,7 @@ export function createRoundClock({ durationMs, onExpire, now = () => performance
     start() {
       if (deadline !== null || stopped) return;
       const at = now();
-      deadline = at + (liveRoundStartedAt === null ? durationMs : resumedRoundMs(durationMs, at - liveRoundStartedAt));
+      deadline = deadlineAt ?? at + (liveRoundStartedAt === null ? durationMs : resumedRoundMs(durationMs, at - liveRoundStartedAt));
       startedRounds.add(endNow);
       timer = setInterval(checkExpired, HIDDEN_TAB_CHECK_MS);
       if (typeof document !== "undefined") document.addEventListener("visibilitychange", checkExpired);

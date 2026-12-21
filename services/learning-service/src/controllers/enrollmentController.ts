@@ -1,4 +1,4 @@
-import { logger, storytimeSaleClosed, isStorytimeBook, STORYTIME_BOOK_CODE } from "@tutor-advantage/shared-config";
+import { isTutorApproved, logger, storytimeSaleClosed, isStorytimeBook, STORYTIME_BOOK_CODE } from "@tutor-advantage/shared-config";
 import { Response } from "express";
 import { prisma } from "@tutor-advantage/database";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
@@ -273,6 +273,14 @@ export async function enrollStudent(req: AuthenticatedRequest, res: Response) {
         throw new Error("TUTOR_CANNOT_ENROLL_OWN_CLASS");
       }
 
+      const classTutor = await tx.user.findUnique({
+        where: { userId: primaryClass.tutorUserId },
+        select: { role: true, isActive: true, tutorApprovalStatus: true },
+      });
+      if (!isTutorApproved(classTutor)) {
+        throw new Error("TUTOR_NOT_APPROVED");
+      }
+
       let targetClass = primaryClass;
       let targetClassId = primaryClass.classId;
 
@@ -428,6 +436,16 @@ export async function enrollStudent(req: AuthenticatedRequest, res: Response) {
       });
     }
 
+    if (error.message === "TUTOR_NOT_APPROVED") {
+      return res.status(403).json({
+        error: {
+          code: "TUTOR_NOT_APPROVED",
+          message: "This tutor is not currently approved for enrollment",
+          requestId: req.id,
+        },
+      });
+    }
+
     logger.error("Enrollment Error:", error);
     return res.status(500).json({
       error: {
@@ -518,6 +536,14 @@ export async function directEnroll(req: AuthenticatedRequest, res: Response) {
 
       if (targetClass.tutorUserId === userId) {
         throw new Error("TUTOR_CANNOT_ENROLL_OWN_CLASS");
+      }
+
+      const classTutor = await tx.user.findUnique({
+        where: { userId: targetClass.tutorUserId },
+        select: { role: true, isActive: true, tutorApprovalStatus: true },
+      });
+      if (!isTutorApproved(classTutor)) {
+        throw new Error("TUTOR_NOT_APPROVED");
       }
 
       // Expired demo classes no longer accept enrollments.
@@ -652,6 +678,16 @@ export async function directEnroll(req: AuthenticatedRequest, res: Response) {
         error: {
           code: "TUTOR_CANNOT_ENROLL_OWN_CLASS",
           message: "Tutors cannot enroll in their own classes",
+          requestId: req.id,
+        },
+      });
+    }
+
+    if (error.message === "TUTOR_NOT_APPROVED") {
+      return res.status(403).json({
+        error: {
+          code: "TUTOR_NOT_APPROVED",
+          message: "This tutor is not currently approved for enrollment",
           requestId: req.id,
         },
       });

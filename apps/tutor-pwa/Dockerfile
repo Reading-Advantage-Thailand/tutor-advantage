@@ -1,6 +1,6 @@
 # Build context: monorepo root
 # docker build -f apps/tutor-pwa/Dockerfile .
-FROM node:22.23.4-slim AS builder
+FROM node:22.24.0-slim AS builder
 RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
@@ -11,6 +11,7 @@ COPY packages/shared-config/package.json ./packages/shared-config/
 COPY packages/design-tokens/package.json ./packages/design-tokens/
 COPY packages/ui/package.json ./packages/ui/
 COPY packages/api-client/package.json ./packages/api-client/
+COPY packages/lesson-arcade/package.json ./packages/lesson-arcade/
 COPY apps/tutor-pwa/package.json ./apps/tutor-pwa/
 
 RUN npm ci
@@ -20,6 +21,7 @@ COPY packages/shared-config/ ./packages/shared-config/
 COPY packages/design-tokens/ ./packages/design-tokens/
 COPY packages/ui/ ./packages/ui/
 COPY packages/api-client/ ./packages/api-client/
+COPY packages/lesson-arcade/ ./packages/lesson-arcade/
 COPY apps/tutor-pwa/ ./apps/tutor-pwa/
 
 ENV NODE_ENV=production
@@ -33,7 +35,7 @@ RUN npm run build -w @tutor-advantage/design-tokens
 RUN npm run build -w @tutor-advantage/api-client
 RUN npm run build -w tutor-pwa
 
-FROM node:22.23.4-slim AS runner
+FROM node:22.24.0-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

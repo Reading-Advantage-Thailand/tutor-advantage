@@ -204,3 +204,28 @@ export function calculateWithholdingAtRate(grossMinor: bigint, ratePercent: numb
 export function whtRatePercentFor(taxResidency: unknown): number {
   return isTaxResidency(taxResidency) ? WHT_RATE_PERCENT_BY_RESIDENCY[taxResidency] : WHT_RATE_PERCENT_BY_RESIDENCY.RESIDENT;
 }
+
+export const TUTOR_APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
+export type TutorApprovalStatus = (typeof TUTOR_APPROVAL_STATUSES)[number];
+
+export function isTutorApprovalStatus(value: unknown): value is TutorApprovalStatus {
+  return typeof value === "string" && (TUTOR_APPROVAL_STATUSES as readonly string[]).includes(value);
+}
+
+export function isTutorApproved(
+  user:
+    | {
+        role?: string | null;
+        isActive?: boolean | null;
+        tutorApprovalStatus?: string | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  return Boolean(
+    user &&
+      user.role === "TUTOR" &&
+      user.isActive !== false &&
+      user.tutorApprovalStatus === "APPROVED",
+  );
+}

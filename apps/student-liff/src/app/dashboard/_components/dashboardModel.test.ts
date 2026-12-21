@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { DashboardSummary, Enrollment } from "../../../lib/enrollmentStatus";
-import { deriveHomeModel, formatBadgeCount, getGreetingKey, getReedyLine, shouldPlayUnreadChime } from "./dashboardModel";
+import {
+  buildStudyHref,
+  deriveHomeModel,
+  formatBadgeCount,
+  getGreetingKey,
+  getReedyLine,
+  shouldPlayUnreadChime,
+} from "./dashboardModel";
 
 function enrollment(overrides: Partial<Enrollment> = {}): Enrollment {
   return {
@@ -119,6 +126,24 @@ describe("deriveHomeModel", () => {
     const share = enrollment({ id: "s" });
     const model = deriveHomeModel(summary({ recentClasses: [enrollment()], shareableClasses: [share] }));
     expect(model.shareable).toEqual([share]);
+  });
+
+  it("carries studySummary and builds a safe 1-tap study URL", () => {
+    const studySummary = {
+      needsReviewCount: 5,
+      masteredCount: 12,
+      totalSoloPlays: 3,
+      activeDaysThisWeek: 2,
+      weeklyGoal: 3,
+      weekDays: [true, false, true, false, false, false, false],
+      todayIndex: 2,
+      practicedToday: true,
+      recommendedArticleId: "art-42",
+    };
+    const model = deriveHomeModel(summary({ recentClasses: [enrollment()], studySummary }));
+    expect(model.studySummary).toEqual(studySummary);
+    expect(buildStudyHref(model.studySummary)).toBe("/study/art-42");
+    expect(buildStudyHref(null)).toBe("/study/current");
   });
 });
 

@@ -10,11 +10,12 @@ import React, {
 } from "react";
 import Konva from "konva";
 import { Group, Image as KonvaImage, Layer, Rect, Stage } from "react-konva";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, Flame, Trophy, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, ArrowRight, Check, Clock3, Flame, Trophy, X } from "lucide-react";
 import { RankingDialog } from "./RankingDialog";
 import { useScopedI18n } from "@/locales/client";
 
+import { lessonGameArtPath } from "@/lib/games/lessonGameArtPath";
 import { withBasePath } from "@/lib/games/basePath";
 import { loadGameImage } from "@/lib/games/gameAssetPreloader";
 import { GameAssetLoadFailure, GameAssetLoading } from "@/components/games/GameAssetLoadFailure";
@@ -1055,6 +1056,7 @@ export function DragonFlightGame({
     gate && layout && gate.progress >= gateOpensAt(gateHeight, stageSize.height),
   );
   const gateIsOpen = gateLabelVisible && !gate?.outcome;
+  const reduceMotion = useReducedMotion();
 
   // The last wrong or missed word stays up until the next gate's answers appear.
   useEffect(() => {
@@ -1118,20 +1120,6 @@ export function DragonFlightGame({
     tutorialMode &&
     (tutorialStep === 1 || (tutorialStep === 2 && gate?.round.correctSide === side));
 
-  const labelTone = (side: GateSide) => {
-    if (!gate?.outcome) {
-      return isTutorialTarget(side)
-        ? "border-amber-300 bg-black/80 ring-8 ring-amber-300/25"
-        : "border-white/10 bg-black/80";
-    }
-    if (gate.round.correctSide === side) {
-      return "border-emerald-300 bg-emerald-800/95 ring-2 ring-emerald-300/70";
-    }
-    return gate.picked === side
-      ? "border-rose-300 bg-rose-800/95 ring-2 ring-rose-300/70"
-      : "border-white/10 bg-black/70";
-  };
-
   const bossDown = isBossPhase && bossHealth <= 0;
   const bossAttacking = isBossPhase && Boolean(layout) && bossY >= (layout?.bossY ?? 0);
   const bossMessage = bossDown
@@ -1150,11 +1138,12 @@ export function DragonFlightGame({
       }`}
       data-testid="dragon-flight"
       data-status={statusLabel}
+      data-arcade-skin={canRenderGame && !showResults ? "dragon-flight" : undefined}
     >
       <div
         className="absolute inset-0 bg-cover bg-center"
         style={{
-          backgroundImage: `url(${withBasePath(ASSETS.loadingBackground)})`,
+          backgroundImage: `url(${withBasePath(lessonGameArtPath(ASSETS.loadingBackground))})`,
         }}
       />
       <div className="absolute inset-0 bg-slate-950/55" />
@@ -1207,21 +1196,20 @@ export function DragonFlightGame({
             {/* Time and dragons */}
             <div className="flex items-center gap-2 sm:gap-4 [@media(max-height:500px)]:order-2 [@media(max-height:500px)]:w-2/5 [@media(max-height:500px)]:shrink-0">
               <div
-                className="relative h-7 min-w-0 flex-1 overflow-hidden rounded-full border border-white/15 bg-black/55 backdrop-blur-sm sm:h-8"
+                className="arcade-hud-metric relative h-7 min-w-0 flex-1 overflow-hidden sm:h-8"
                 role="progressbar"
                 aria-label={appT("interactivePlay.runTimer")}
                 aria-valuenow={Math.max(0, Math.ceil((state.durationMs - state.elapsedMs) / 1000))}
                 aria-valuemin={0}
                 aria-valuemax={Math.ceil(state.durationMs / 1000)}
               >
-                <motion.div
-                  className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 box-shadow-glow"
-                  initial={{ width: "100%" }}
-                  animate={{ width: `${remainingRatio * 100}%` }}
-                  transition={{ duration: 0.2, ease: "linear" }}
-                  style={{ borderRadius: 999 }}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-[var(--arcade-accent)]"
+                  style={{ transform: `scaleX(${remainingRatio})` }}
                 />
-                <div className="absolute inset-0 z-10 flex items-center justify-center text-sm font-bold text-white drop-shadow-md tracking-widest">
+                <div className="absolute inset-0 flex items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
+                  <Clock3 size={14} aria-hidden="true" />
                   {Math.max(
                     0,
                     Math.ceil((state.durationMs - state.elapsedMs) / 1000),
@@ -1229,16 +1217,16 @@ export function DragonFlightGame({
                   s
                 </div>
               </div>
-              <div className={`flex shrink-0 items-center gap-1.5 rounded-full border bg-black/60 px-3 py-1 shadow-lg backdrop-blur-md transition-all sm:px-4 sm:py-1.5 ${tutorialMode && tutorialStep === 3 ? "border-amber-300 ring-8 ring-amber-300/25" : "border-white/15"}`}>
-                <Flame className="h-4 w-4 text-amber-400" />
-                <span className="text-xs font-semibold text-white/80 sm:text-sm">
+              <div className={`arcade-hud-metric flex shrink-0 items-center gap-1.5 px-3 py-1 sm:px-4 sm:py-1.5 ${tutorialMode && tutorialStep === 3 ? "outline-2 outline-offset-2 outline-amber-300" : ""}`}>
+                <Flame className="size-4 text-[var(--arcade-accent)]" aria-hidden="true" />
+                <span className="text-xs font-semibold sm:text-sm">
                   {t("dragonFlight.dragons")}
                 </span>
                 <motion.div
                   key={dragonCount}
                   data-testid="dragon-flight-dragon-count"
-                  className="text-lg font-bold leading-none text-white sm:text-2xl"
-                  initial={{ scale: 0.8 }}
+                  className="text-lg font-bold leading-none tabular-nums sm:text-2xl"
+                  initial={reduceMotion ? false : { scale: 0.8 }}
                   animate={{ scale: 1 }}
                 >
                   {dragonCount}
@@ -1247,14 +1235,14 @@ export function DragonFlightGame({
             </div>
 
             {/* The word to read */}
-            <div className={`min-w-0 flex-1 rounded-2xl border bg-slate-950/85 px-3 py-1.5 shadow-lg backdrop-blur-md transition-all sm:px-5 sm:py-3 ${tutorialMode && tutorialStep === 0 ? "border-amber-300 ring-8 ring-amber-300/25" : "border-white/15"}`}>
+            <div className={`arcade-hud-prompt min-w-0 flex-1 px-3 py-1.5 sm:px-5 sm:py-3 ${tutorialMode && tutorialStep === 0 ? "outline-2 outline-offset-2 outline-amber-300" : ""}`}>
               {isBossPhase ? (
-                <div data-testid="dragon-flight-boss" className="py-1.5 text-center text-lg font-bold leading-tight text-white sm:text-2xl">
+                <div data-testid="dragon-flight-boss" className="py-1.5 text-center text-lg font-bold leading-tight sm:text-2xl">
                   {bossMessage}
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-white/80 sm:text-sm">
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold sm:text-sm">
                     <span>{gate?.bonus ? "รอบโบนัส เก็บมังกรเพิ่ม" : t("dragonFlight.prompt")}</span>
                     {gate && !gate.bonus && (
                       <span data-testid="dragon-flight-word-number" className="tabular-nums">
@@ -1263,8 +1251,9 @@ export function DragonFlightGame({
                     )}
                   </div>
                   <div
+                    lang="en"
                     data-testid="dragon-flight-word"
-                    className={`text-center font-bold leading-tight text-white break-words ${termSizeClass(gate?.round.term ?? "")} [@media(max-height:500px)]:text-xl`}
+                    className={`break-words text-center font-bold leading-tight ${termSizeClass(gate?.round.term ?? "")} [@media(max-height:500px)]:text-xl`}
                   >
                     {gate?.round.term || "—"}
                   </div>
@@ -1276,9 +1265,9 @@ export function DragonFlightGame({
             {reveal && !isBossPhase && (
               <div
                 data-testid="dragon-flight-reveal"
-                className="absolute inset-x-0 top-full mt-1 rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-1 text-center text-sm font-bold text-white shadow-lg sm:text-lg"
+                className="arcade-hud-panel absolute inset-x-0 top-full mt-1 px-3 py-1 text-center text-sm font-bold sm:text-lg"
               >
-                {reveal.term} = <span className="text-emerald-300">{reveal.meaning}</span>
+                <span lang="en">{reveal.term}</span> = {reveal.meaning}
               </div>
             )}
           </div>
@@ -1291,7 +1280,7 @@ export function DragonFlightGame({
             >
               <button
                 type="button"
-                className={`pointer-events-auto flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border bg-white/10 text-white backdrop-blur-md transition-all hover:bg-white/20 active:scale-95 shadow-lg [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:w-12 ${tutorialMode && tutorialStep === 2 && gate?.round.correctSide === "left" ? "border-amber-300 ring-8 ring-amber-300/35 animate-pulse" : "border-white/20"}`}
+                className={`arcade-hud-control pointer-events-auto flex size-12 items-center justify-center sm:size-16 [@media(max-height:500px)]:size-12 ${tutorialMode && tutorialStep === 2 && gate?.round.correctSide === "left" ? "outline-2 outline-offset-2 outline-amber-300" : ""}`}
                 onPointerDown={() => handleGateSelection("left")}
                 aria-label={appT("interactivePlay.chooseLeftGate")}
               >
@@ -1300,7 +1289,7 @@ export function DragonFlightGame({
               </button>
               <button
                 type="button"
-                className={`pointer-events-auto flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border bg-white/10 text-white backdrop-blur-md transition-all hover:bg-white/20 active:scale-95 shadow-lg [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:w-12 ${tutorialMode && tutorialStep === 2 && gate?.round.correctSide === "right" ? "border-amber-300 ring-8 ring-amber-300/35 animate-pulse" : "border-white/20"}`}
+                className={`arcade-hud-control pointer-events-auto flex size-12 items-center justify-center sm:size-16 [@media(max-height:500px)]:size-12 ${tutorialMode && tutorialStep === 2 && gate?.round.correctSide === "right" ? "outline-2 outline-offset-2 outline-amber-300" : ""}`}
                 onPointerDown={() => handleGateSelection("right")}
                 aria-label={appT("interactivePlay.chooseRightGate")}
               >
@@ -1324,7 +1313,8 @@ export function DragonFlightGame({
                   ref={side === "left" ? leftLabelRef : rightLabelRef}
                   data-testid={`dragon-flight-label-${side}`}
                   data-mark={isRight ? "right" : isPickedWrong ? "wrong" : "none"}
-                  className={`absolute z-10 rounded-xl border px-2 py-2 text-center font-bold leading-snug text-white shadow-xl backdrop-blur-md transition-[border-color,box-shadow,background-color] [text-wrap:balance] sm:px-6 sm:py-3 ${labelSizeClass(text)} [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-sm ${labelTone(side)} ${!gateLabelVisible ? "opacity-0" : isOtherWrong ? "opacity-70" : "opacity-100"}`}
+                  data-arcade-feedback={isRight ? "correct" : isPickedWrong ? "incorrect" : undefined}
+                  className={`arcade-hud-panel absolute z-10 px-2 py-2 text-center font-bold leading-snug [text-wrap:balance] sm:px-6 sm:py-3 ${labelSizeClass(text)} [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:text-sm ${isRight || isPickedWrong ? "arcade-feedback" : ""} ${isTutorialTarget(side) ? "outline-2 outline-offset-2 outline-amber-300" : ""} ${!gateLabelVisible ? "opacity-0" : isOtherWrong ? "opacity-80" : "opacity-100"}`}
                   style={{
                     left: labelX[side],
                     top: 0,
@@ -1342,7 +1332,7 @@ export function DragonFlightGame({
 
           {state.status === "running" && !hasAnswered && !tutorialMode && gateIsOpen && (
             <div className="absolute inset-x-0 bottom-3 z-10 text-center sm:bottom-8 [@media(max-height:500px)]:bottom-4">
-              <span data-testid="dragon-flight-hint" className="rounded-full bg-black/75 px-4 py-1.5 text-sm font-bold text-white shadow-lg sm:text-base">
+              <span data-testid="dragon-flight-hint" className="arcade-hud-metric px-4 py-1.5 text-sm font-bold sm:text-base">
                 แตะฝั่งคำตอบที่ถูก
               </span>
             </div>
@@ -1356,17 +1346,12 @@ export function DragonFlightGame({
                   key={`${pill.id}-${pill.tone}`}
                   data-testid="dragon-flight-feedback"
                   data-tone={pill.tone}
-                  className={`flex items-center gap-1.5 rounded-full px-5 py-2 text-base font-bold shadow-xl ${
-                    pill.tone === "correct"
-                      ? "bg-emerald-600 text-white"
-                      : pill.tone === "incorrect"
-                        ? "bg-rose-600 text-white"
-                        : "bg-amber-400 text-slate-950"
-                  }`}
-                  initial={{ opacity: 0, scale: 0.9 }}
+                  data-arcade-feedback={pill.tone === "correct" || pill.tone === "incorrect" ? pill.tone : "info"}
+                  className="arcade-feedback flex items-center gap-1.5 px-5 py-2 text-base font-bold"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.08 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.08 }}
                 >
                   {pill.tone === "correct" && <Check className="size-5" strokeWidth={3} aria-hidden="true" />}
                   {pill.tone === "incorrect" && <X className="size-5" strokeWidth={3} aria-hidden="true" />}
@@ -1377,18 +1362,17 @@ export function DragonFlightGame({
           </div>
 
           {tutorialMode && (
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl items-center gap-3 rounded-3xl border border-amber-300/35 bg-slate-950/90 p-4 text-white shadow-2xl backdrop-blur sm:bottom-5">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-300 text-lg font-black text-slate-950">{tutorialStep + 1}</div>
+            <div className="arcade-hud-panel pointer-events-none absolute inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl items-center gap-3 p-4 sm:bottom-5">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--arcade-accent)] text-lg font-black text-[var(--arcade-ink)]">{tutorialStep + 1}</div>
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">{tx("Dragon Flight Tutorial")}</p>
-                <p className="mt-0.5 text-sm font-black sm:text-base">{[
+                <p className="text-sm font-black sm:text-base">{[
                   "อ่านคำศัพท์เป้าหมายด้านบน",
                   "เปรียบเทียบความหมายของประตูทั้งสองฝั่ง",
                   "สคริปต์กำลังพามังกรบินเข้าประตูที่ถูก",
                   "ตอบถูกแล้ว ฝูงมังกรเพิ่มขึ้น 1 ตัว",
                 ][tutorialStep]}</p>
               </div>
-              <div className="flex gap-1">{[0, 1, 2, 3].map((step) => <span key={step} className={`h-2 rounded-full transition-all ${step === tutorialStep ? "w-7 bg-amber-300" : "w-2 bg-white/20"}`} />)}</div>
+              <div aria-hidden="true" className="flex gap-1">{[0, 1, 2, 3].map((step) => <span key={step} className={`h-1.5 rounded-full ${step === tutorialStep ? "w-4 bg-[var(--arcade-accent)]" : "w-1.5 bg-current/25"}`} />)}</div>
             </div>
           )}
         </div>
@@ -1615,7 +1599,7 @@ export function DragonFlightGame({
                     <div
                       className="w-full h-full animate-dragon-sprite"
                       style={{
-                        backgroundImage: `url(/games/vocabulary/dragon-flight/player-3x3-sheet-facing-camera.png)`,
+                        backgroundImage: `url(${lessonGameArtPath("/games/vocabulary/dragon-flight/player-3x3-sheet-facing-camera.png")})`,
                         backgroundSize: "300% 300%",
                         imageRendering: "pixelated",
                       }}
@@ -1900,6 +1884,7 @@ const DragonFlightCanvas = ({
   bossHealth,
   showBoss,
 }: DragonFlightCanvasProps) => {
+  const reduceMotion = useReducedMotion();
   const bottomLayerRef = useRef<Konva.Layer | null>(null);
   const middleLayerRef = useRef<Konva.Layer | null>(null);
   const topLayerRef = useRef<Konva.Layer | null>(null);
@@ -1983,14 +1968,16 @@ const DragonFlightCanvas = ({
           gameStateRef.current;
 
         // --- Parallax ---
-        PARALLAX_KEYS.forEach((key) => {
-          const period = parallaxPeriods[key];
-          parallaxOffsets.current[key] =
-            (parallaxOffsets.current[key] + delta * PARALLAX_SPEEDS[key]) % period;
-          parallaxGroups.current[key]?.y(
-            Math.round((parallaxOffsets.current[key] - period) * pixelRatio) / pixelRatio,
-          );
-        });
+        if (!reduceMotion) {
+          PARALLAX_KEYS.forEach((key) => {
+            const period = parallaxPeriods[key];
+            parallaxOffsets.current[key] =
+              (parallaxOffsets.current[key] + delta * PARALLAX_SPEEDS[key]) % period;
+            parallaxGroups.current[key]?.y(
+              Math.round((parallaxOffsets.current[key] - period) * pixelRatio) / pixelRatio,
+            );
+          });
+        }
 
         // --- Projectiles ---
         if (showBoss && bossHealth > 0 && layout && bossY >= layout.bossY) {
@@ -2105,7 +2092,7 @@ const DragonFlightCanvas = ({
           });
         }
       },
-      [
+      reduceMotion ? [projectileLayerRef.current] : [
         bottomLayerRef.current,
         middleLayerRef.current,
         topLayerRef.current,
@@ -2117,7 +2104,7 @@ const DragonFlightCanvas = ({
     return () => {
       animation.stop();
     };
-  }, [assets, stageSize.width, stageSize.height]);
+  }, [assets, reduceMotion, stageSize.width, stageSize.height]);
 
   const playerRow = Math.floor(playerFrame / 3);
   const playerCol = playerFrame % 3;
@@ -2248,7 +2235,7 @@ const DragonFlightCanvas = ({
               width={stageSize.width}
               height={stageSize.height}
               fill="red"
-              opacity={bossY < layout.bossY * 0.5 ? 0.2 : 0}
+              opacity={!reduceMotion && bossY < layout.bossY * 0.5 ? 0.2 : 0}
             />
 
             {/* Boss sprite with enhanced effects */}

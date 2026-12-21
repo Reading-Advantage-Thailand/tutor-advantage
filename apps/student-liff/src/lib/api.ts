@@ -114,6 +114,37 @@ export const studentApi = {
     return fetchWithAuth(`/student/progress${qs}`);
   },
   getStudentArticle: (articleId: string) => fetchWithAuth(`/student/articles/${articleId}`),
+  getStudyHub: (articleId: string, params?: { classId?: string; cycleId?: string }) => {
+    const qp = new URLSearchParams();
+    if (params?.classId) qp.set("classId", params.classId);
+    if (params?.cycleId) qp.set("cycleId", params.cycleId);
+    const qs = qp.toString();
+    return fetchWithAuth(`/student/study/${encodeURIComponent(articleId || "current")}${qs ? `?${qs}` : ""}`);
+  },
+  saveStudyReview: (
+    articleId: string,
+    updates: Array<{ termKey: string; kind?: "VOCAB" | "SENTENCE"; remembered: boolean }>,
+  ) =>
+    fetchWithAuth(`/student/study/${encodeURIComponent(articleId)}/review`, {
+      method: "POST",
+      body: JSON.stringify({ updates }),
+    }),
+  saveSoloArcadeResult: (
+    articleId: string,
+    payload: {
+      gameId: string;
+      category?: "vocabulary" | "sentence";
+      score: number;
+      correct: number;
+      total: number;
+      durationMs: number;
+      missed?: Array<{ term: string; meaning?: string }>;
+    },
+  ) =>
+    fetchWithAuth(`/student/study/${encodeURIComponent(articleId)}/arcade`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   getVoiceEntitlement: (cycleId: string) => fetchWithAuth(`/book-cycles/${encodeURIComponent(cycleId)}/voice-entitlement`),
   getVoiceSessions: (cycleId: string) => fetchWithAuth(`/book-cycles/${encodeURIComponent(cycleId)}/voice-sessions`),
   createVoiceSession: (cycleId: string, payload: { articleId: string; sdp: string }) => fetchWithAuth(`/book-cycles/${encodeURIComponent(cycleId)}/voice-sessions`, {

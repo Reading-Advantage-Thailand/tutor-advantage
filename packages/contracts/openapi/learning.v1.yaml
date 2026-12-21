@@ -287,6 +287,19 @@ paths:
           description: Class voice summaries without transcripts or audio
           content: { application/json: { schema: { type: object, required: [sessions], properties: { sessions: { type: array, items: { $ref: "#/components/schemas/VoiceSessionSummary" } } } } } }
         "403": { $ref: "#/components/responses/VoiceError" }
+  /v1/classes/{classId}/study-summary:
+    get:
+      summary: Get between-class Smart Review and Solo Arcade summary for the owning tutor
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: classId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: Per-student independent study summary and top tricky terms
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/BadRequestError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
   /v1/admin/voice-operations:
     get:
       summary: Admin-only operational rates and measured Realtime cost for voice sessions
@@ -546,6 +559,8 @@ paths:
           description: Class created
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
   /v1/classes/{classId}/close:
     post:
       summary: Close Class
@@ -589,6 +604,10 @@ paths:
                     type: string
                   qrPayload:
                     type: string
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
   /v1/enroll/{referralToken}:
     post:
       summary: Enroll via Referral Token
@@ -625,6 +644,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
   /v1/classes/{classId}/attendance:
     get:
       summary: Attendance history. The owning tutor gets every meeting and student; a student gets only their own marks
@@ -710,8 +731,48 @@ paths:
                       classId: { type: string, format: uuid }
                       title: { type: string }
                       tutorName: { type: [string, "null"] }
+                      meetingUrl: { type: [string, "null"] }
+                      bookCode: { type: [string, "null"] }
+                      bookTitle: { type: [string, "null"] }
+                      scheduleDescription: { type: [string, "null"] }
                   meetings: { type: array, items: { $ref: "#/components/schemas/AttendanceMeetingSummary" } }
                   students: { type: array, items: { $ref: "#/components/schemas/AttendanceStudentStats" } }
+                  teachingSessions:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [sessionId, articleId, articleTitle, status, assessmentMode, participantCount, answerCount, createdAt, updatedAt]
+                      properties:
+                        sessionId: { type: string }
+                        articleId: { type: string }
+                        articleTitle: { type: [string, "null"] }
+                        status: { type: string }
+                        assessmentMode: { type: string }
+                        participantCount: { type: integer, minimum: 0 }
+                        answerCount: { type: integer, minimum: 0 }
+                        createdAt: { type: string }
+                        updatedAt: { type: string }
+                  reviews:
+                    type: object
+                    additionalProperties: false
+                    required: [averageRating, totalCount, items]
+                    properties:
+                      averageRating: { type: [number, "null"] }
+                      totalCount: { type: integer, minimum: 0 }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [reviewId, studentName, rating, comment, createdAt, updatedAt]
+                          properties:
+                            reviewId: { type: string }
+                            studentName: { type: [string, "null"] }
+                            rating: { type: integer, minimum: 1, maximum: 5 }
+                            comment: { type: [string, "null"] }
+                            createdAt: { type: string }
+                            updatedAt: { type: string }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/AttendanceError" }
@@ -749,6 +810,138 @@ paths:
               schema: { $ref: "#/components/schemas/TutorCockpit" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/student/study/{articleId}:
+    get:
+      summary: Load student Guided Loop study hub (Smart Review mastery + Solo Arcade personal bests)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: articleId, in: path, required: true, schema: { type: string } }
+        - { name: classId, in: query, required: false, schema: { type: string } }
+        - { name: cycleId, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Study hub payload for the requested or current lesson
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/BadRequestError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/student/study/{articleId}/review:
+    post:
+      summary: Record Smart Review flashcard and sentence mastery updates
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: articleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [updates]
+              properties:
+                updates:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [termKey, remembered]
+                    properties:
+                      termKey: { type: string, minLength: 1, maxLength: 160 }
+                      kind: { type: string, enum: [VOCAB, SENTENCE] }
+                      remembered: { type: boolean }
+      responses:
+        "200":
+          description: Mastery rows updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [updated]
+                properties:
+                  updated: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/BadRequestError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/student/study/{articleId}/arcade:
+    post:
+      summary: Record Solo Arcade round result and feed missed terms into Smart Review
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: articleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [gameId, score, correct, total, durationMs]
+              properties:
+                gameId: { type: string, minLength: 1, maxLength: 80 }
+                category: { type: string, enum: [vocabulary, sentence] }
+                score: { type: integer, minimum: 0, maximum: 10 }
+                correct: { type: integer, minimum: 0, maximum: 100 }
+                total: { type: integer, minimum: 1, maximum: 100 }
+                durationMs: { type: integer, minimum: 0, maximum: 600000 }
+                missed:
+                  type: array
+                  maxItems: 30
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [term]
+                    properties:
+                      term: { type: string, minLength: 1, maxLength: 160 }
+                      meaning: { type: string, maxLength: 240 }
+      responses:
+        "200":
+          description: Personal best updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [progress, isNewPersonalBest, previousBestScore]
+                properties:
+                  progress:
+                    type: object
+                    additionalProperties: false
+                    required: [gameId, category, bestScore, bestCorrect, bestTotal, bestDurationMs, lastScore, playCount, lastPlayedAt]
+                    properties:
+                      gameId: { type: string }
+                      category: { type: string, enum: [vocabulary, sentence] }
+                      bestScore: { type: integer, minimum: 0, maximum: 10 }
+                      bestCorrect: { type: integer, minimum: 0 }
+                      bestTotal: { type: integer, minimum: 0 }
+                      bestDurationMs: { type: integer, minimum: 0 }
+                      lastScore: { type: integer, minimum: 0, maximum: 10 }
+                      playCount: { type: integer, minimum: 1 }
+                      lastPlayedAt: { type: string }
+                  isNewPersonalBest: { type: boolean }
+                  previousBestScore: { type: integer, minimum: 0, maximum: 10 }
+        "400": { $ref: "#/components/responses/BadRequestError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/tutors/team-coaching:
+    get:
+      summary: Get upline coaching metrics for a tutor's direct downline trainees
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Direct trainee teaching activity, student accuracy, ratings, and coaching flags
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
         "500": { $ref: "#/components/responses/InternalServerError" }
 
 components:

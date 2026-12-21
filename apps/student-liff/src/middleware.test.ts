@@ -42,6 +42,13 @@ describe("student LIFF middleware", () => {
     expect(csp).not.toContain("*.omise.co");
     expect(directives.get("object-src")).toBe("object-src 'none'");
   });
+  it("omits unsafe-eval, localhost, and ngrok-free from CSP outside development", async () => {
+    const response = await middleware(createRequest("/courses"));
+    const csp = response.headers.get("content-security-policy") || "";
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).not.toContain("localhost");
+    expect(csp).not.toContain("ngrok-free");
+  });
   it("serves public information anonymously while enrollment and checkout remain private", async () => {
     for (const path of ["/courses", "/courses/12345678-1234-4234-8234-123456789abc", "/privacy", "/terms"]) {
       const response = await middleware(createRequest(path));

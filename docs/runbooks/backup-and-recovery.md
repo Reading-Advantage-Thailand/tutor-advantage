@@ -571,17 +571,25 @@ can be undone; destroying one cannot.
 | `ta-auth_google_id`, `ta-auth_google_secret` | identity, admin-console | Google Cloud OAuth client |
 | `ta-discord-webhook-url`, `ta-discord-tickets-webhook-url` | backends; learning | create a new webhook in the channel |
 | `ta-google_generative_ai_api_key`, `ta-openai_api_key`, `ta-google_translate_api_key` | identity and learning; learning; tutor-pwa | re-issue at the provider |
+| `ta-storytime-service-secret` | learning, storytime | generate a new shared secret and roll new revisions of learning-service and storytime |
+| `ta-storytime-storage-access-key`, `ta-storytime-storage-secret-key` | storytime | create a new GCS HMAC key for the Storytime media reader service account and update both secrets |
 
 A runtime service account must have `roles/secretmanager.secretAccessor` on a
 secret **before** a revision mounts it, or the revision fails to start.
 
 Some config lives only on the live services. It survives deploys, because
 deploy.yml uses `--update-env-vars/--update-secrets`, but it is not in git.
-Snapshot it after any manual change and before a rebuild, and store the file
+Snapshot it after any manual change and before a rebuild using
+[`infra/scripts/snapshot-run-config.sh`](../../infra/scripts/snapshot-run-config.sh)
+(supports `--diff <prev.yaml>` to detect console drift), and store the file
 privately. It contains plain env values and secret **names**, no secret
 values:
 ```bash
-for s in identity-service learning-service finance-mlm-service admin-console student-liff tutor-pwa; do
+infra/scripts/snapshot-run-config.sh
+```
+Or run the underlying command directly:
+```bash
+for s in identity-service learning-service finance-mlm-service admin-console student-liff tutor-pwa storytime; do
   gcloud run services describe "$s" --region=$R --project=$P \
     --format='yaml(spec.template.spec.serviceAccountName,spec.template.metadata.annotations,spec.template.spec.containers[0].env)'
 done > ta-run-config-$(date -u +%Y%m%d).yaml
@@ -598,7 +606,7 @@ Plain env vars worth knowing on 2026-11-05:
 commit can be rebuilt from git with the Dockerfiles.
 
 **Service accounts.** Runtime accounts are
-`ta-{identity,learning,finance,admin-console,student-liff,tutor-pwa}-run`.
+`ta-{identity,learning,finance,admin-console,student-liff,tutor-pwa,storytime}-run`.
 Migrations run as `ta-db-migrate`, and deploys as `ta-deployer` through WIF.
 
 ## Buckets
@@ -635,7 +643,9 @@ owner's decision.
 3. **`ta-pii_encryption_key` has a single copy.** Losing it makes passport
    numbers unreadable forever. Keep an offline escrow copy with the owner.
 4. **Runtime config and IAM are not in code.** Snapshot them after each
-   manual change (see [Secrets and runtime config](#secrets-and-runtime-config)).
+   manual change using `infra/scripts/snapshot-run-config.sh` (or `--diff`
+   against the previous snapshot; see
+   [Secrets and runtime config](#secrets-and-runtime-config)).
 5. **Zonal instance on `db-g1-small`.** A zone outage takes Tutor Advantage,
    and every other product, down until Google restores the zone. Regional HA
    is a cost decision for the shared instance.
@@ -645,7 +655,9 @@ owner's decision.
    be rotated alone. The migrate job needs DDL rights.
 7. **Repo drift.** The `infra/cloud-scheduler/*.yaml` files were brought in
    line with the live job names on 2026-11-05 (the dispute job is
-   `ta-daily-dispute-sync`). Still take names from the live list.
+   `ta-daily-dispute-sync`), and [`infra/cloud-scheduler/apply-scheduler.sh`](../../infra/cloud-scheduler/apply-scheduler.sh)
+   provides an idempotent sync for the 4 live `ta-*` jobs. Still verify against
+   the live list during DR.
 
 ## Drill log
 

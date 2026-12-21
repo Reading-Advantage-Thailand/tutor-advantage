@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, Flame, MousePointerClick, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Flame, MousePointerClick, Sparkles, X } from "lucide-react";
 import { MS_PER_WORD } from "@/lib/games/dragonFlight";
 import { tx } from "@/lib/games/gameText";
 import { hasUsableVocabulary } from "@/lib/games/lessonContent";
+import { lessonGameArtPath } from "@/lib/games/lessonGameArtPath";
 import { pickDecoys } from "@/lib/games/pickDecoys";
 import { TEACHING_STAGE_HEIGHT, useStageScale } from "./teachingStageSize";
 
@@ -210,7 +211,7 @@ export function DragonFlightTeachingGame({ vocabulary, mode, fullscreen = false 
     const field = fieldRef.current;
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const running: Animation[] = [];
-    const bar = barRef.current?.animate?.([{ width: "100%" }, { width: "0%" }], { duration: roundMs, fill: "forwards", easing: "linear" });
+    const bar = barRef.current?.animate?.([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: roundMs, fill: "forwards", easing: "linear" });
     if (bar) running.push(bar);
     if (field && !reduceMotion) {
       for (const gate of Object.values(gateRefs.current)) {
@@ -243,92 +244,103 @@ export function DragonFlightTeachingGame({ vocabulary, mode, fullscreen = false 
     return () => window.clearTimeout(timer);
   }, [feedback, mode, roundIndex]);
 
-  const gateClass = (side: GateSide) => {
-    const isCorrectGate = side === correctSide;
-    const isChosen = chosenSide === side;
-    const highlighted = mode === "tutorial" && tutorialStep === 2 && !feedback && isCorrectGate;
-    if (feedback && isCorrectGate) return "ring-8 ring-emerald-300/80 bg-emerald-400/25 scale-105";
-    if (isChosen && feedback === "incorrect") return "ring-8 ring-rose-400/80 bg-rose-500/25";
-    if (highlighted) return "ring-8 ring-amber-300/90 bg-amber-300/20 scale-105 animate-pulse";
-    if (mode === "tutorial" && tutorialStep === 1) return "ring-4 ring-cyan-300/60";
-    return "ring-1 ring-white/20 hover:ring-4 hover:ring-cyan-300/70";
-  };
-
   const canGoOn = mode === "teacher" && (feedback === "incorrect" || feedback === "timeout");
 
   return (
     <div
       ref={stageRef}
-      className={`relative isolate w-full overflow-hidden bg-slate-950 text-white ${fullscreen ? "h-full min-h-0 flex-1 rounded-none shadow-none" : `${TEACHING_STAGE_HEIGHT} rounded-[32px] shadow-2xl`}`}
+      data-arcade-skin="dragon-flight"
+      className={`relative isolate w-full overflow-hidden bg-slate-950 text-white ${fullscreen ? "h-full min-h-0 flex-1 rounded-none shadow-none" : `${TEACHING_STAGE_HEIGHT} rounded-xl`}`}
       data-testid={`dragon-flight-${mode}`}
     >
-      <div className="absolute inset-0 bg-[url('/games/vocabulary/dragon-flight/parallax-bottom-tiling.webp')] bg-cover bg-center" />
-      <div className="absolute inset-0 bg-[url('/games/vocabulary/dragon-flight/parallax-middle-tiling.webp')] bg-cover bg-center opacity-80 animate-[pulse_8s_ease-in-out_infinite]" />
-      <div className="absolute inset-0 bg-gradient-to-b from-indigo-950/10 via-sky-900/5 to-slate-950/70" />
+      <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${lessonGameArtPath("/games/vocabulary/dragon-flight/parallax-bottom-tiling.webp")})` }} />
+      <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${lessonGameArtPath("/games/vocabulary/dragon-flight/parallax-middle-tiling.webp")})` }} />
 
-      <div style={{ zoom: scale }} className="relative z-10 flex h-full min-h-0 flex-col p-4 sm:p-5">
-        <div className="grid grid-cols-[minmax(150px,auto)_1fr_auto] items-start gap-4">
-          <div className={`rounded-2xl border bg-black/55 px-5 py-2.5 backdrop-blur transition-all ${mode === "tutorial" && tutorialStep === 0 ? "border-amber-300 ring-8 ring-amber-300/25" : "border-white/15"}`}>
-            <p className="text-sm font-black text-white/70">{tx("Find")}</p>
-            <p className="text-4xl font-black text-amber-300">{round.word.term}</p>
+      <div style={{ zoom: scale }} className="relative z-10 flex h-full min-h-0 flex-col p-2.5 sm:p-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_1fr_auto] sm:gap-4">
+          <div className={`arcade-hud-prompt min-w-0 px-3 py-1.5 sm:px-5 sm:py-2.5 ${mode === "tutorial" && tutorialStep === 0 ? "outline-2 outline-offset-2 outline-amber-300" : ""}`}>
+            <p className="text-xs font-semibold sm:text-sm">{tx("Find")}</p>
+            <p lang="en" className="break-words text-xl font-bold leading-tight sm:text-4xl">{round.word.term}</p>
           </div>
-          <div className="mt-2 h-5 overflow-hidden rounded-full border border-white/10 bg-black/30" data-testid="dragon-countdown">
-            <div ref={barRef} className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-blue-500 to-violet-500" />
+          <div className="arcade-hud-metric order-3 col-span-2 h-2.5 overflow-hidden sm:order-none sm:col-span-1 sm:mt-2 sm:h-4" data-testid="dragon-countdown">
+            <div ref={barRef} className="h-full origin-left bg-[var(--arcade-accent)]" />
           </div>
-          <div className={`rounded-2xl border bg-black/55 px-5 py-2.5 text-right backdrop-blur transition-all ${mode === "tutorial" && tutorialStep === 3 ? "border-amber-300 ring-8 ring-amber-300/25" : "border-white/15"}`}>
-            <p className="flex items-center gap-1 text-sm font-black text-white/70"><Flame size={15} className="text-amber-300" /> มังกร</p>
-            <p className="text-4xl font-black">{dragonCount}</p>
+          <div className={`arcade-hud-metric px-3 py-1.5 text-right sm:px-5 sm:py-2.5 ${mode === "tutorial" && tutorialStep === 3 ? "outline-2 outline-offset-2 outline-amber-300" : ""}`}>
+            <p className="flex items-center justify-end gap-1 text-xs font-semibold sm:text-sm"><Flame size={15} className="text-[var(--arcade-accent)]" aria-hidden="true" /> มังกร</p>
+            <p className="text-xl font-bold leading-tight tabular-nums sm:text-4xl">{dragonCount}</p>
           </div>
         </div>
 
-        <div ref={fieldRef} className="relative mt-2 grid min-h-0 flex-1 grid-cols-2 items-center gap-10 px-8">
-          {(["left", "right"] as GateSide[]).map((side) => (
-            <div key={side} ref={(node) => { gateRefs.current[side] = node; }} className="mx-auto">
-              {/* A new key for each word, so last round's red does not fade across the new word. */}
-              <button
-                key={roundIndex}
-                type="button"
-                disabled={mode === "tutorial" || !!feedback}
-                onClick={() => chooseGate(side)}
-                className={`group relative flex h-64 w-56 flex-col items-center justify-end rounded-[80px] border border-white/15 pb-4 transition-transform duration-300 disabled:cursor-default ${gateClass(side)}`}
-                data-testid={`dragon-gate-${side}`}
-              >
-                <div className="absolute inset-x-4 top-0 h-52 bg-[url('/games/vocabulary/dragon-flight/gates-3x3-sheet-facing-up.webp')] bg-[length:300%_300%] bg-[position:0%_0%] bg-no-repeat drop-shadow-[0_15px_20px_rgba(0,0,0,0.5)]" />
-                <span className="relative z-10 min-w-[140px] max-w-[300px] rounded-2xl border border-white/15 bg-black/80 px-4 py-2.5 text-center text-2xl font-black leading-tight shadow-xl backdrop-blur">{labels[side]}</span>
-                {mode === "tutorial" && tutorialStep === 2 && !feedback && side === correctSide && <span className="absolute -top-4 rounded-full bg-amber-300 px-4 py-2 text-sm font-black text-slate-950 shadow-xl">เลือกประตูนี้</span>}
-              </button>
-            </div>
-          ))}
+        <div ref={fieldRef} className="relative mt-2 grid min-h-0 flex-1 grid-cols-[repeat(2,minmax(0,1fr))] items-center gap-3 sm:gap-10 sm:px-8">
+          {(["left", "right"] as const).map((side) => {
+            const isRight = Boolean(feedback && side === correctSide);
+            const isWrong = feedback === "incorrect" && side === chosenSide;
+            const isTutorialTarget = mode === "tutorial" && tutorialStep === 2 && !feedback && side === correctSide;
+            const isHighlighted = isTutorialTarget || (mode === "tutorial" && tutorialStep === 1);
+            return (
+              <div key={side} ref={(node) => { gateRefs.current[side] = node; }} className="z-10 mx-auto w-full max-w-56">
+                <button
+                  key={roundIndex}
+                  type="button"
+                  disabled={mode === "tutorial" || !!feedback}
+                  onClick={() => chooseGate(side)}
+                  className="group relative flex h-28 w-full flex-col items-center justify-end outline-offset-2 focus-visible:outline-2 focus-visible:outline-amber-300 disabled:cursor-default sm:h-44 lg:h-56"
+                  data-testid={`dragon-gate-${side}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-2 top-0 bottom-5 bg-[length:300%_300%] bg-[position:0%_0%] bg-no-repeat sm:inset-x-5"
+                    style={{ backgroundImage: `url(${lessonGameArtPath("/games/vocabulary/dragon-flight/gates-3x3-sheet-facing-up.webp")})` }}
+                  />
+                  <span
+                    data-arcade-feedback={isRight ? "correct" : isWrong ? "incorrect" : undefined}
+                    className={`arcade-hud-panel relative z-10 flex w-full min-w-0 items-center justify-center gap-1.5 break-words px-2 py-1.5 text-center text-sm font-bold leading-snug sm:px-4 sm:py-2.5 sm:text-2xl ${isRight || isWrong ? "arcade-feedback" : ""} ${isHighlighted ? "outline-2 outline-offset-2 outline-amber-300" : ""}`}
+                  >
+                    {isRight && <Check size={19} strokeWidth={3} className="shrink-0" aria-label="คำตอบที่ถูก" />}
+                    {isWrong && <X size={19} strokeWidth={3} className="shrink-0" aria-label="ตอบผิด" />}
+                    <span className="min-w-0">{labels[side]}</span>
+                  </span>
+                  {isTutorialTarget && <span data-arcade-feedback="info" className="arcade-feedback absolute -top-3 px-2 py-1 text-xs font-bold sm:px-4 sm:text-sm">เลือกประตูนี้</span>}
+                </button>
+              </div>
+            );
+          })}
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
             <div
               ref={dragonRef}
               data-testid="dragon-player"
-              className="h-32 w-32 bg-[url('/games/vocabulary/dragon-flight/player-3x3-sheet-facing-down.webp')] bg-[length:300%_300%] bg-[position:50%_50%] bg-no-repeat drop-shadow-[0_18px_16px_rgba(0,0,0,0.65)] transition-transform duration-700"
-              style={flight ? { transform: `translate(${flight.x}px, ${flight.y}px) scale(0.7)` } : undefined}
+              className="arcade-motion-decorative size-20 bg-[length:300%_300%] bg-[position:50%_50%] bg-no-repeat transition-transform duration-700 sm:size-32"
+              style={{
+                backgroundImage: `url(${lessonGameArtPath("/games/vocabulary/dragon-flight/player-3x3-sheet-facing-down.webp")})`,
+                transform: flight ? `translate(${flight.x}px, ${flight.y}px) scale(0.7)` : undefined,
+              }}
             />
           </div>
         </div>
 
-        <div className="relative z-20 mt-2 flex items-center justify-between gap-4">
+        <div className="relative z-20 mt-2 flex items-center justify-between gap-2 sm:gap-4">
           {mode === "teacher" ? (
             <>
-              <button type="button" aria-label="ประตูซ้าย" disabled={!!feedback} onClick={() => chooseGate("left")} className="flex shrink-0 items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-2.5 text-lg font-black backdrop-blur hover:bg-white/20 disabled:opacity-50"><ArrowLeft size={26} /> <span className="text-sm font-bold text-white/70">A</span></button>
-              <div className="flex min-w-0 items-center gap-2">
-                <p role="status" data-testid="dragon-message" className={`min-w-0 rounded-full px-5 py-2 text-center text-lg font-black leading-tight ${feedback === "correct" ? "bg-emerald-400 text-emerald-950" : feedback ? "bg-rose-500 text-white" : "bg-black/50 text-white/80"}`}>{feedbackMessage(feedback, round, correctAnswers)}</p>
+              <button type="button" aria-label="ประตูซ้าย" disabled={!!feedback} onClick={() => chooseGate("left")} className="arcade-hud-control flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 px-2 py-1 sm:px-5"><ArrowLeft size={24} aria-hidden="true" /> <span aria-hidden="true" className="hidden text-sm font-bold sm:inline">A</span></button>
+              <div className="flex min-w-0 flex-col items-center gap-1.5 lg:flex-row">
+                <p role="status" data-testid="dragon-message" data-arcade-feedback={feedback === "timeout" ? "info" : feedback ?? "info"} className={`${feedback ? "arcade-feedback" : "arcade-hud-panel"} min-w-0 px-2.5 py-1.5 text-center text-xs font-bold leading-snug sm:px-5 sm:py-2 sm:text-lg`}>{feedbackMessage(feedback, round, correctAnswers)}</p>
                 {canGoOn && (
-                  <button type="button" data-testid="dragon-next" onClick={nextRound} className="flex shrink-0 items-center gap-1 rounded-full bg-white px-5 py-2 text-lg font-black text-slate-950 shadow-xl hover:bg-white/90">
-                    ไปข้อต่อไป <ChevronRight size={22} />
+                  <button type="button" data-testid="dragon-next" onClick={nextRound} className="arcade-hud-control flex min-h-11 shrink-0 items-center gap-1 px-2.5 py-1.5 text-sm font-bold sm:px-5 sm:text-lg">
+                    ไปข้อต่อไป <ChevronRight size={20} aria-hidden="true" />
                   </button>
                 )}
               </div>
-              <button type="button" aria-label="ประตูขวา" disabled={!!feedback} onClick={() => chooseGate("right")} className="flex shrink-0 items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-2.5 text-lg font-black backdrop-blur hover:bg-white/20 disabled:opacity-50"><span className="text-sm font-bold text-white/70">D</span> <ArrowRight size={26} /></button>
+              <button type="button" aria-label="ประตูขวา" disabled={!!feedback} onClick={() => chooseGate("right")} className="arcade-hud-control flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 px-2 py-1 sm:px-5"><span aria-hidden="true" className="hidden text-sm font-bold sm:inline">D</span> <ArrowRight size={24} aria-hidden="true" /></button>
             </>
           ) : (
-            <div className="mx-auto flex w-full max-w-3xl items-center gap-4 rounded-3xl border border-amber-300/30 bg-slate-950/85 p-3 shadow-2xl backdrop-blur">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-300 text-slate-950">{tutorialStep === 2 ? <MousePointerClick size={24} /> : <Sparkles size={24} />}</div>
-              <div className="min-w-0 flex-1"><p className="text-sm font-black text-amber-300">ขั้นตอน {tutorialStep + 1} / 4</p><p className="text-xl font-black leading-tight">{TUTORIAL_COPY[tutorialStep].title}</p><p className="text-base font-semibold leading-snug text-white/70">{TUTORIAL_COPY[tutorialStep].detail}</p></div>
-              <div className="flex gap-1.5">{TUTORIAL_COPY.map((_step, index) => <span key={index} className={`h-2 rounded-full transition-all ${index === tutorialStep ? "w-8 bg-amber-300" : "w-2 bg-white/20"}`} />)}</div>
+            <div className="arcade-hud-panel mx-auto flex w-full max-w-3xl items-center gap-2 p-2 sm:gap-4 sm:p-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--arcade-accent)] text-[var(--arcade-ink)] sm:size-12">{tutorialStep === 2 ? <MousePointerClick size={23} aria-hidden="true" /> : <Sparkles size={23} aria-hidden="true" />}</div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold leading-tight sm:text-xl">{TUTORIAL_COPY[tutorialStep].title}</p>
+                <p className="text-xs font-semibold leading-snug sm:text-base">{TUTORIAL_COPY[tutorialStep].detail}</p>
+              </div>
+              <span className="shrink-0 text-xs font-bold tabular-nums sm:text-sm" aria-label={`ขั้นตอน ${tutorialStep + 1} จาก 4`}>{tutorialStep + 1} / 4</span>
             </div>
           )}
         </div>

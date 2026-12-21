@@ -12,6 +12,7 @@ import {
   type DashboardSummary,
   type Enrollment,
   type LessonHistoryItem,
+  type StudentStudySummary,
 } from "../../../lib/enrollmentStatus";
 
 export type GreetingKey = "dashboard.morning" | "dashboard.afternoon" | "dashboard.evening";
@@ -64,8 +65,16 @@ export interface HomeModel {
   weekStreak: number;
   /** Book/CEFR label for the hero chip; null when there is no class (no fake level). */
   levelLabel: string | null;
+  /** Between-class Study Hub summary (Smart Review + Solo Arcade), or null when ineligible. */
+  studySummary: StudentStudySummary | null;
   /** The student has no enrollment at all (paid or pending). */
   isEmpty: boolean;
+}
+
+/** Direct 1-tap URL into the student's Guided Loop study hub. */
+export function buildStudyHref(study: Pick<StudentStudySummary, "recommendedArticleId"> | null | undefined): string {
+  const target = study?.recommendedArticleId?.trim() || "current";
+  return `/study/${encodeURIComponent(target)}`;
 }
 
 /** Everything Home renders, derived from GET /dashboard/summary. */
@@ -87,6 +96,7 @@ export function deriveHomeModel(summary: DashboardSummary | null | undefined): H
     unread: summary?.unreadMessages ?? 0,
     weekStreak: summary?.weekStreak ?? 0,
     levelLabel: formatLevelLabel(primary),
+    studySummary: summary?.studySummary ?? null,
     isEmpty: all.length === 0,
   };
 }

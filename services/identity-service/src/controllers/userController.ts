@@ -57,6 +57,10 @@ export async function getCurrentUser(req: AuthenticatedRequest, res: Response) {
         bankBookImageUrl: true,
         verificationStatus: true,
         verificationComment: true,
+        tutorApprovalStatus: true,
+        tutorApprovedAt: true,
+        tutorApprovalComment: true,
+        tutorApplication: true,
         createdAt: true,
         idType: true,
         passportNumberLast4: true,
@@ -126,6 +130,7 @@ export async function getCurrentUser(req: AuthenticatedRequest, res: Response) {
       workPermitExpiresOn,
       rightToWorkConfirmedAt,
       taxResidency,
+      tutorApprovedAt,
       workPermitImageUrl: _workPermitKey,
       ...profile
     } = user;
@@ -133,6 +138,7 @@ export async function getCurrentUser(req: AuthenticatedRequest, res: Response) {
     return res.status(200).json({
       user: {
         ...profile,
+        tutorApprovedAt: tutorApprovedAt?.toISOString() ?? null,
         idCardImageUrl,
         bankBookImageUrl,
         // Identity document; the passport number itself is never returned.
@@ -561,4 +567,111 @@ export async function submitVerification(req: AuthenticatedRequest, res: Respons
 
 function bangkokToday(): string {
   return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * Tutor submits initial screening / teaching application before admin approves
+ * teaching access. Separate from payout KYC verification (`submitVerification`).
+ */
+export async function submitTutorApplication(req: AuthenticatedRequest, res: Response) {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({
+        error: { code: "UNAUTHORIZED", message: "User not identified", requestId: req.id },
+      });
+    }
+    if (req.user?.role !== "TUTOR") {
+      return res.status(403).json({
+        error: { code: "FORBIDDEN", message: "Only tutors can submit a tutor application", requestId: req.id },
+      });
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
+    const phoneNumber = typeof body.phoneNumber === "string" ? body.phoneNumber.trim() : "";
+    const lineId = typeof body.lineId === "string" ? body.lineId.trim() : "";
+    const teachingExperience = typeof body.teachingExperience === "string" ? body.teachingExperience.trim() : "";
+    const qualifications = typeof body.qualifications === "string" ? body.qualifications.trim() : "";
+
+    if (fullName.length < 2 || fullName.length > 100) {
+      return badRequest(res, req, "INVALID_FULL_NAME", "fullName must be 2–100 characters");
+    }
+    if (phoneNumber.length < 9 || phoneNumber.length > 20 || !/^[+\d\s()-]{9,20}$/.test(phoneNumber)) {
+      return badRequest(res, req, "INVALID_PHONE_NUMBER", "phoneNumber must be a valid phone number (9–20 characters)");
+    }
+    if (lineId.length > 100) {
+      return badRequest(res, req, "INVALID_LINE_ID", "lineId must be at most 100 characters");
+    }
+    if (teachingExperience.length < 10 || teachingExperience.length > 1500) {
+      return badRequest(res, req, "INVALID_TEACHING_EXPERIENCE", "teachingExperience must be 10–1500 characters");
+    }
+    if (qualifications.length > 1000) {
+      return badRequest(res, req, "INVALID_QUALIFICATIONS", "qualifications must be at most 1000 characters");
+    }
+
+    const currentUser = await prisma.user.findUnique({
+      where: { userId },
+      select: {
+        userId: true,
+        role: true,
+        isActive: true,
+        displayName: true,
+        email: true,
+        tutorApprovalStatus: true,
+        tutorApprovalComment: true,
+      },
+    });
+    if (!currentUser || currentUser.role !== "TUTOR" || currentUser.isActive === false) {
+      return res.status(403).json({
+        error: { code: "FORBIDDEN", message: "Active tutor account required", requestId: req.id },
+      });
+    }
+
+    const tutorApplication = {
+      fullName,
+      phoneNumber,
+      lineId: lineId || null,
+      teachingExperience,
+      qualifications: qualifications || null,
+      submittedAt: new Date().toISOString(),
+    };
+
+    const nextStatus = currentUser.tutorApprovalStatus === "APPROVED" ? "APPROVED" : "PENDING";
+    const nextComment = currentUser.tutorApprovalStatus === "APPROVED" ? currentUser.tutorApprovalComment : null;
+    const shouldUpdateDisplayName =
+      !currentUser.displayName ||
+      (currentUser.email && currentUser.displayName.toLowerCase() === currentUser.email.toLowerCase());
+
+    const updated = await prisma.user.update({
+      where: { userId },
+      data: {
+        ...(shouldUpdateDisplayName ? { displayName: fullName } : {}),
+        phoneNumber,
+        tutorApplication,
+        tutorApprovalStatus: nextStatus,
+        tutorApprovalComment: nextComment,
+      },
+      select: {
+        tutorApprovalStatus: true,
+        tutorApprovalComment: true,
+        tutorApplication: true,
+      },
+    });
+
+    return res.status(200).json({
+      tutorApprovalStatus: updated.tutorApprovalStatus,
+      tutorApprovalComment: updated.tutorApprovalComment,
+      tutorApplication: updated.tutorApplication,
+    });
+  } catch (error) {
+    logger.error("Submit Tutor Application Error:", error);
+    return res.status(500).json({
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Could not submit tutor application",
+        requestId: req.id,
+      },
+    });
+  }
 }

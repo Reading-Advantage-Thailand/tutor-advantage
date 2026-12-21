@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLiveRoundStartedAt } from "@/lib/games/roundClock";
+import { AdvantageArcadeRuntime } from "./AdvantageArcadeRuntime";
+
+// Mount the real shared game immediately, bypassing only Next's dynamic chunk loader.
+vi.mock("./gameRegistry", async () => {
+  const { default: Castle } = await import("@tutor-advantage/lesson-arcade/castle-defense");
+  const { createStudentArcadeGame } = await import("./StudentArcadeGame");
+  return {
+    ArcadeGames: { CastleDefenseGame: createStudentArcadeGame("castle-defense", Castle) },
+    GameErrorBoundary: ({ children }: { children: ReactNode }) => children,
+    isGameLoaded: () => true,
+    preloadGame: () => Promise.resolve(true),
+    resolveGameId: (id: string) => id,
+  };
+});
+
+describe("Castle Defense Lesson handoff", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  const submit = vi.fn();
+  const unplayed = vi.fn();
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    localStorage.setItem("lesson-arcade.graphics", "2d");
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    submit.mockClear();
+    unplayed.mockClear();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    setLiveRoundStartedAt(null);
+    localStorage.removeItem("lesson-arcade.graphics");
+    host.remove();
+    vi.useRealTimers();
+  });
+
+  function render(roundClosed = false) {
+    // A reconnect can deliver the same article as a freshly parsed object.
+    act(() => root.render(
+      <AdvantageArcadeRuntime gameId="castle-defense" category="sentence"
+        articleData={{ sentences: ["We build the wall", "We guard the gate"] }} autoStart
+        roundClosed={roundClosed} onRoundUnplayed={unplayed} onComplete={submit} />,
+    ));
+  }
+
+  function choose(word: string) {
+    const button = Array.from(host.querySelectorAll<HTMLButtonElement>("button[data-castle-action]"))
+      .find((candidate) => candidate.textContent === word);
+    expect(button).toBeDefined();
+    act(() => button!.click());
+  }
+
+  it("submits accepted words once on teacher stop, including a tap after the latest clock frame", () => {
+    render();
+    choose("We");
+    act(() => { vi.advanceTimersByTime(2_073); });
+    render();
+    expect(host.querySelector("[data-position]")?.getAttribute("data-position")).toBe("1");
+    choose("build");
+    render(true);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      score: 3, correct: 3, total: 10, durationMs: 2_073,
+      recap: expect.arrayContaining([{ label: "คำที่เรียงถูก", value: "2" }]),
+    }));
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(unplayed).not.toHaveBeenCalled();
+  });
+
+  it("honors the resumed round budget and submits after expiry with completed upgrades", () => {
+    setLiveRoundStartedAt(performance.now() - 40_000);
+    render();
+    expect(host.textContent).toContain("รอบ 20 วิ");
+    for (const word of ["We", "build", "the", "wall"]) choose(word);
+    const tower = host.querySelector<HTMLButtonElement>("button[data-scene-target]");
+    expect(tower).toBeTruthy();
+    act(() => tower!.click());
+    expect(host.querySelector("[data-sentence]")?.getAttribute("data-sentence")).toBe("1");
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(host.querySelector('[data-testid="arcade-round-end"]')).toBeTruthy();
+    expect(submit).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(3_000); });
+    expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      score: 5, correct: 5, total: 10, durationMs: 20_000,
+      recap: expect.arrayContaining([{ label: "ประโยคที่เรียงเสร็จ", value: "1" }]),
+    }));
+    render(true);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+});

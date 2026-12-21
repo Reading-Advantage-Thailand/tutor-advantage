@@ -6,7 +6,7 @@ import { CalendarDays, Settings2 } from "lucide-react";
 import { ListSkeleton, Notice, Page, Skeleton } from "@/components/app";
 import { formatThaiDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { LEARNING_URL } from "@/lib/service-urls";
+import { LEARNING_URL, STUDENT_APP_URL } from "@/lib/service-urls";
 import { classSetupHref, sumScheduledHours } from "@/lib/tutorClassFlow";
 import type { BookOption } from "../components/book-options";
 import { ArticleSelector } from "./components/ArticleSelector";
@@ -21,8 +21,10 @@ import { DevClassSimulator } from "./components/DevClassSimulator";
 import { MeetingUrlEditor } from "./components/MeetingUrlEditor";
 import { PanelCard } from "./components/PanelCard";
 import { ReferralLink } from "./components/ReferralLink";
+import { buildPublicCourseUrl } from "./components/salesKit";
 import { RescheduleClassButton } from "./components/RescheduleClassButton";
 import { StudentsPanel } from "./components/StudentsPanel";
+import { StudyPracticeSection, type ClassStudySummary } from "./components/StudyPracticeSection";
 import { VoicePracticeSection } from "./components/VoicePracticeSection";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -44,6 +46,19 @@ async function getVoiceSummary(classId: string, token: string) {
   if (!res.ok) return [];
   const data = (await res.json()) as { sessions?: any[] };
   return data.sessions || [];
+}
+
+async function getStudySummary(classId: string, token: string): Promise<ClassStudySummary | null> {
+  try {
+    const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/study-summary`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ClassStudySummary;
+  } catch {
+    return null;
+  }
 }
 
 /** Same requests as the getClassArticles / getBooks actions, made on the server for the first paint. */
@@ -155,7 +170,11 @@ export default async function ClassDetailPage({
   const cookieStore = await cookies();
   const token = cookieStore.get("tutor_session")?.value || "";
 
-  const [response, voiceSessions] = await Promise.all([getClassData(classId, token), getVoiceSummary(classId, token)]);
+  const [response, voiceSessions, studySummary] = await Promise.all([
+    getClassData(classId, token),
+    getVoiceSummary(classId, token),
+    getStudySummary(classId, token),
+  ]);
   if (!response || !response.class) {
     return notFound();
   }
@@ -212,6 +231,7 @@ export default async function ClassDetailPage({
               <Suspense fallback={<ListSkeleton rows={2} />}>
                 <AttendanceEntryCard classId={classId} token={token} />
               </Suspense>
+              {!storytime && <StudyPracticeSection summary={studySummary} />}
               {!storytime && <VoicePracticeSection sessions={voiceSessions} />}
             </TabPanel>
             {process.env.NODE_ENV === "development" ? (
@@ -226,7 +246,21 @@ export default async function ClassDetailPage({
               {!storytime && <ClassProgressCard bookCycles={bookCycles} articleCount={cls.articleCount} />}
               <ScheduleCard cls={cls} classId={classId} />
               <MeetingUrlEditor classId={classId} initialUrl={cls.meetingUrl} />
-              <ReferralLink referralLink={cls.referralLink} />
+              <ReferralLink
+                referralLink={cls.referralLink}
+                publicCourseUrl={buildPublicCourseUrl(classId, STUDENT_APP_URL)}
+                classInfo={{
+                  classId,
+                  name: cls.name,
+                  book: cls.book,
+                  cefr: cls.cefr || "",
+                  schedule: cls.schedule || "",
+                  price: Number(cls.price || 0),
+                  students: cls.students ?? 0,
+                  maxStudents: cls.maxStudents ?? 0,
+                  tutorName: cls.tutor?.name || "",
+                }}
+              />
             </aside>
           </TabPanel>
         </div>

@@ -10,6 +10,7 @@ import {
   pickBeltWord,
   pickFocusSlot,
   pickOrderSentence,
+  potionRushStations,
   wordKey,
   wordsMissingFromBelt,
 } from '@/lib/games/potionRushOrders'
@@ -157,7 +158,7 @@ interface PotionRushState {
   setIngredientDragging: (ingredientId: string, isDragging: boolean) => void
   spawnEffect: (type: PotionRushEffectType, x: number, y: number) => void
   handleHoldIngredient: (ingredientId: string, slotIndex: number, screenWidth?: number) => void
-  releaseHold: (ingredientId: string) => void
+  releaseHold: (ingredientId: string, screenWidth?: number) => void
   setFocusedSlot: (slot: number) => void
   setDragTargetSlot: (slot: number | null) => void
   showHint: (text: string) => void
@@ -664,20 +665,17 @@ export const usePotionRushStore = create<PotionRushState>((set, get) => ({
   handleHoldIngredient: (ingredientId, slotIndex, screenWidth = 390) => {
     const { conveyorItems } = get()
     const item = conveyorItems.find(i => i.id === ingredientId)
-    if (!item) return
-
-    // Under each pot.
-    const slotX = (Math.max(390, screenWidth) * (slotIndex + 0.5)) / 3
-    const slotY = 510 // Hold slot Y coordinate
+    const slot = potionRushStations(Math.max(390, screenWidth))[slotIndex]
+    if (!item || !slot) return
 
     const onBelt = conveyorItems.filter(i => i.id !== ingredientId && !i.isHeld && !i.isDragging).map(i => i.x)
     const nextItems = conveyorItems.map(i => {
       // If another item is in the target holding slot, send it back to the conveyor belt
       if (i.isHeld && i.holdingSlotIndex === slotIndex && i.id !== ingredientId) {
-        return { ...i, isHeld: false, holdingSlotIndex: undefined, y: BELT_Y, x: freeBeltX(i.x, onBelt) }
+        return { ...i, isHeld: false, holdingSlotIndex: undefined, y: BELT_Y, x: freeBeltX(slot.hold.x, onBelt) }
       }
       if (i.id === ingredientId) {
-        return { ...i, isHeld: true, holdingSlotIndex: slotIndex, x: slotX, y: slotY }
+        return { ...i, isHeld: true, holdingSlotIndex: slotIndex, x: slot.hold.x, y: slot.hold.y }
       }
       return i
     })
@@ -685,12 +683,14 @@ export const usePotionRushStore = create<PotionRushState>((set, get) => ({
     set({ conveyorItems: nextItems })
   },
 
-  releaseHold: (ingredientId) => {
+  releaseHold: (ingredientId, screenWidth) => {
     const { conveyorItems } = get()
+    const stations = screenWidth === undefined ? undefined : potionRushStations(Math.max(390, screenWidth))
     const onBelt = conveyorItems.filter(i => i.id !== ingredientId && !i.isHeld && !i.isDragging).map(i => i.x)
     const nextItems = conveyorItems.map(i => {
       if (i.id === ingredientId) {
-        return { ...i, isHeld: false, holdingSlotIndex: undefined, y: BELT_Y, x: freeBeltX(i.x, onBelt) }
+        const slot = i.isHeld && i.holdingSlotIndex !== undefined ? stations?.[i.holdingSlotIndex] : undefined
+        return { ...i, isHeld: false, holdingSlotIndex: undefined, y: BELT_Y, x: freeBeltX(slot?.hold.x ?? i.x, onBelt) }
       }
       return i
     })

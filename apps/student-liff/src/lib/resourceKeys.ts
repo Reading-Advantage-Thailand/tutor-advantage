@@ -65,3 +65,19 @@ export function supportTicketsResourceKey(userId: string): string {
 export function supportTicketResourceKey(userId: string, ticketId: string): string {
   return `${supportResourcePrefix(userId)}ticket:${ticketId}`;
 }
+
+/** Prefix of every study-hub entry of one student. */
+export function studyResourcePrefix(userId: string): string {
+  return `${userId}:study:`;
+}
+
+/** Guided Loop study hub key for one article (or "current"). */
+export function studyResourceKey(
+  userId: string,
+  articleId: string,
+  classId?: string | null,
+  cycleId?: string | null,
+): string {
+  return `${studyResourcePrefix(userId)}${articleId || "current"}:${classId || "auto"}:${cycleId || "auto"}`;
+}
+

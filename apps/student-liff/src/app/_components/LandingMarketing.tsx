@@ -13,6 +13,7 @@ import { businessContact } from "@/lib/businessContact";
 import { t } from "@/lib/i18n";
 import { keepThaiWords, thaiCopy } from "@/lib/thaiText";
 import { cn } from "@/lib/utils";
+import { landingLoginHref } from "./landingView";
 
 const STEPS = [
   { title: "app.stepLinkTitle", desc: "app.stepLinkDesc", tone: "bg-tile-brand text-icon-brand" },
@@ -33,6 +34,8 @@ const legalLinkClass =
 export interface LandingMarketingProps {
   /** LINE-logged-in (rare here: logged-in users are redirected). Switches the CTAs to the dashboard. */
   isLoggedIn: boolean;
+  /** Where the CTA ends up: a LINE deep link's page, or the dashboard. */
+  target: string;
 }
 
 /**
@@ -78,8 +81,8 @@ function EntryCta({
  * trust line → facts strip and live catalogue → steps → product details →
  * closing LINE card → footer.
  */
-export function LandingMarketing({ isLoggedIn }: LandingMarketingProps) {
-  const ctaHref = isLoggedIn ? "/dashboard" : "/login";
+export function LandingMarketing({ isLoggedIn, target }: LandingMarketingProps) {
+  const ctaHref = isLoggedIn ? target : landingLoginHref(target);
   const ctaLabel = isLoggedIn ? t("app.goDashboard") : t("app.lineLogin");
 
   return (

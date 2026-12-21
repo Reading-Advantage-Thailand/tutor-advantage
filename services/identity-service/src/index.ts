@@ -32,7 +32,7 @@ import { handleOAuthCallback } from "./controllers/authController";
 import { handleDevLogin } from "./controllers/devAuthController";
 import { getSession, issueSocketToken } from "./controllers/sessionController";
 import { getGuardianConsentStatus, submitGuardianConsent, submitUserConsent } from "./controllers/consentController";
-import { getCurrentUser, submitVerification, updateCurrentUserProfile } from "./controllers/userController";
+import { getCurrentUser, submitTutorApplication, submitVerification, updateCurrentUserProfile } from "./controllers/userController";
 import { getSettings, updateSettings } from "./controllers/settingController";
 import { uploadFile } from "./controllers/uploadController";
 import { scanPassportPhoto } from "./controllers/passportScanController";
@@ -83,6 +83,12 @@ const passportScanLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   keyGenerator: perUserKey,
+});
+const monitoringAlertLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
 });
 
 app.use(helmet());
@@ -137,6 +143,7 @@ app.patch("/v1/users/me/profile", authMiddleware, updateCurrentUserProfile);
 app.get("/v1/users/me/settings", authMiddleware, getSettings);
 app.patch("/v1/users/me/settings", authMiddleware, updateSettings);
 app.post("/v1/users/me/verification", authMiddleware, submitVerification);
+app.post("/v1/users/me/tutor-application", authMiddleware, requireRoles("TUTOR"), submitTutorApplication);
 app.post("/v1/upload", authMiddleware, uploadLimiter, upload.single("file"), uploadFile);
 app.post(
   "/v1/users/me/passport-scan",
@@ -151,7 +158,7 @@ app.post("/v1/guardian/consent", authMiddleware, submitGuardianConsent);
 app.post("/v1/users/me/consents", authMiddleware, submitUserConsent);
 
 // Cloud Monitoring alert relay → Discord (HTTP Basic auth with INTERNAL_API_KEY, NOT JWT)
-app.post("/v1/internal/alerts/monitoring", relayMonitoringAlert);
+app.post("/v1/internal/alerts/monitoring", monitoringAlertLimiter, relayMonitoringAlert);
 
 // Admin Routes
 app.get("/v1/admin/roles", authMiddleware, requireRoles("ADMIN"), getSystemRoles);

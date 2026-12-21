@@ -22,7 +22,14 @@ export const ADMIN_AUDIENCE = "tutor-advantage-admin";
 export type NavGroup = "finance" | "operations" | "users" | "settings" | "dev";
 
 /** Keys of `workQueues` in GET /v1/admin/overview used for nav badges. */
-export type NavBadgeKey = "settlements" | "adjustments" | "verifications" | "exceptions" | "fraudFlags" | "tickets";
+export type NavBadgeKey =
+  | "settlements"
+  | "adjustments"
+  | "verifications"
+  | "tutorApprovals"
+  | "exceptions"
+  | "fraudFlags"
+  | "tickets";
 
 export interface AdminRoute {
   id: string;

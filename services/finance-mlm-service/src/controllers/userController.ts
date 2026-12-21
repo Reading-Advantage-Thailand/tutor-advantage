@@ -4,6 +4,7 @@ import {
   documentExpiryWarnings,
   isExpired,
   isTaxResidency,
+  isTutorApprovalStatus,
   logger,
   payoutDocumentBlock,
   requiredVerificationFields,
@@ -12,7 +13,7 @@ import {
   type TutorIdentityState,
 } from "@tutor-advantage/shared-config";
 import { Response } from "express";
-import { prisma, type Prisma } from "@tutor-advantage/database";
+import { prisma, Prisma } from "@tutor-advantage/database";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { createOmiseRecipient, isOmiseConfigured } from "../services/omiseService";
 import { AUDIT_ACTIONS, AUDIT_ENTITY, buildAuditEventData } from "../services/auditService";
@@ -339,6 +340,15 @@ export function buildUserListWhere(
     and.push({ verificationStatus: verification });
   }
 
+  const tutorApproval =
+    typeof query.tutorApproval === "string" ? query.tutorApproval.toUpperCase() : "";
+  if (isTutorApprovalStatus(tutorApproval)) {
+    and.push({ tutorApprovalStatus: tutorApproval });
+    if (tutorApproval === "PENDING") {
+      and.push({ isActive: true }, notAnonymizedWhere());
+    }
+  }
+
   const documents = typeof query.documents === "string" ? query.documents.toUpperCase() : "";
   const documentsWhere = documentExpiryWhere(documents, asOf);
   if (documentsWhere) and.push(documentsWhere);
@@ -353,6 +363,14 @@ export function buildUserListWhere(
  */
 export function tutorVerificationReviewWhere(): Prisma.UserWhereInput {
   return buildUserListWhere({ role: "TUTOR", verification: "REVIEW" });
+}
+
+/**
+ * The admin tutor-approval queue: active tutors awaiting initial teaching approval.
+ * Matches GET /v1/users?role=TUTOR&tutorApproval=PENDING.
+ */
+export function tutorApprovalReviewWhere(): Prisma.UserWhereInput {
+  return buildUserListWhere({ role: "TUTOR", tutorApproval: "PENDING" });
 }
 
 export const getUsers = async (req: AuthenticatedRequest, res: Response) => {
@@ -383,6 +401,9 @@ export const getUsers = async (req: AuthenticatedRequest, res: Response) => {
           email: true,
           profilePictureUrl: true,
           verificationStatus: true,
+          tutorApprovalStatus: true,
+          tutorApprovedAt: true,
+          tutorApplication: true,
           // Read only to compute pending fields / anonymized flag; never returned.
           settings: true,
           isActive: true,
@@ -402,6 +423,7 @@ export const getUsers = async (req: AuthenticatedRequest, res: Response) => {
         prisma.user.count({ where: { role: "TUTOR" } }),
         prisma.user.count({ where: { role: "STUDENT" } }),
         prisma.user.count({ where: { AND: [{ role: "TUTOR" }, pendingFieldsWhere()] } }),
+        prisma.user.count({ where: tutorApprovalReviewWhere() }),
         prisma.user.count({ where: { role: { in: LISTED_ROLES }, isActive: false } }),
       ]),
     ]);
@@ -439,6 +461,9 @@ export const getUsers = async (req: AuthenticatedRequest, res: Response) => {
         status: user.isActive ? "ACTIVE" : "INACTIVE",
         accountStatus: accountStatusOf(user),
         verificationStatus: user.verificationStatus,
+        tutorApprovalStatus: user.tutorApprovalStatus,
+        tutorApprovedAt: user.tutorApprovedAt?.toISOString() ?? null,
+        hasTutorApplication: Boolean(user.tutorApplication),
         submittedVerificationFields,
         pendingVerificationCount: submittedVerificationFields.length,
         guardianSetup:
@@ -449,14 +474,14 @@ export const getUsers = async (req: AuthenticatedRequest, res: Response) => {
       };
     });
 
-    const [all, tutors, students, pendingReview, inactive] = counts;
+    const [all, tutors, students, pendingReview, pendingTutorApprovals, inactive] = counts;
     res.status(200).json({
       users: formattedUsers,
       items: formattedUsers,
       total,
       page,
       pageSize,
-      counts: { all, tutors, students, pendingReview, inactive },
+      counts: { all, tutors, students, pendingReview, pendingTutorApprovals, inactive },
     });
   } catch (error) {
     logger.error("Get Users Error:", error);
@@ -564,6 +589,11 @@ export const getUserDetails = async (req: AuthenticatedRequest, res: Response) =
         hasBankBookImage: Boolean(user.bankBookImageUrl),
         verificationStatus: user.verificationStatus,
         verificationComment: user.verificationComment,
+        tutorApprovalStatus: user.tutorApprovalStatus,
+        tutorApprovedAt: user.tutorApprovedAt?.toISOString() ?? null,
+        tutorApprovedBy: isAdmin ? user.tutorApprovedBy : null,
+        tutorApprovalComment: user.tutorApprovalComment ?? null,
+        tutorApplication: formatTutorApplicationForRole(user.tutorApplication, isAdmin),
         settings,
         identity: { ...identityForRole(user, viewerRole), workPermitImageUrl },
         piiMasked: settings.masked,
@@ -1386,6 +1416,8 @@ export const anonymizeUser = async (req: AuthenticatedRequest, res: Response) =>
           bankBookImageUrl: null,
           verificationComment: null,
           verificationStatus: "UNVERIFIED",
+          tutorApprovalComment: null,
+          tutorApplication: Prisma.DbNull,
           passportNumberEnc: null,
           passportNumberLast4: null,
           passportNationality: null,
@@ -1444,5 +1476,120 @@ export const anonymizeUser = async (req: AuthenticatedRequest, res: Response) =>
   } catch (error) {
     logger.error("Anonymize User Error:", error);
     sendError(res, 500, "INTERNAL_SERVER_ERROR", "Could not anonymize user");
+  }
+};
+
+function formatTutorApplicationForRole(raw: unknown, isAdmin: boolean) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const app = raw as Record<string, unknown>;
+  const fullName = typeof app.fullName === "string" ? app.fullName : null;
+  const phoneNumber = typeof app.phoneNumber === "string" ? app.phoneNumber : null;
+  const lineId = typeof app.lineId === "string" ? app.lineId : null;
+  const teachingExperience = typeof app.teachingExperience === "string" ? app.teachingExperience : null;
+  const qualifications = typeof app.qualifications === "string" ? app.qualifications : null;
+  const submittedAt = typeof app.submittedAt === "string" ? app.submittedAt : null;
+
+  return {
+    fullName,
+    phoneNumber: isAdmin ? phoneNumber : maskTail(phoneNumber, 3),
+    lineId: isAdmin ? lineId : null,
+    teachingExperience,
+    qualifications,
+    submittedAt,
+  };
+}
+
+/**
+ * Admin approves or rejects a tutor's initial teaching application.
+ * Separate from payout KYC (`verifyUser`): an approved tutor may teach
+ * immediately, while payouts still require `verificationStatus === "VERIFIED"`.
+ */
+export const reviewTutorApproval = async (req: AuthenticatedRequest, res: Response) => {
+  if (req.user?.role !== "ADMIN") {
+    return sendError(res, 403, "FORBIDDEN", "Requires Admin privileges");
+  }
+  const { id } = req.params;
+  if (!isUuid(id)) return sendError(res, 404, "USER_NOT_FOUND", "User not found");
+
+  const decision = typeof req.body?.decision === "string" ? req.body.decision.toUpperCase() : "";
+  if (decision !== "APPROVED" && decision !== "REJECTED") {
+    return sendError(res, 400, "INVALID_DECISION", "decision must be APPROVED or REJECTED");
+  }
+  const reason = cleanReason(req.body?.reason);
+  if (decision === "REJECTED" && reason.length < 5) {
+    return sendError(res, 400, "REJECT_REASON_REQUIRED", "Reject reason must be at least 5 characters");
+  }
+
+  try {
+    const actorId = req.user.userId;
+    const updated = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { userId: id },
+        select: {
+          userId: true,
+          role: true,
+          isActive: true,
+          settings: true,
+          tutorApprovalStatus: true,
+        },
+      });
+      if (!user) return { error: { status: 404, code: "USER_NOT_FOUND", message: "User not found" } } as const;
+      if (isAnonymized(user.settings)) {
+        return { error: { status: 409, code: "USER_ANONYMIZED", message: "This account has been anonymized" } } as const;
+      }
+      if (user.role !== "TUTOR") {
+        return { error: { status: 400, code: "NOT_A_TUTOR", message: "Only tutor accounts can be approved for teaching" } } as const;
+      }
+      if (!user.isActive) {
+        return { error: { status: 409, code: "USER_SUSPENDED", message: "Suspended accounts cannot be approved" } } as const;
+      }
+
+      const approvedAt = decision === "APPROVED" ? new Date() : null;
+      const saved = await tx.user.update({
+        where: { userId: id },
+        data: {
+          tutorApprovalStatus: decision,
+          tutorApprovedAt: approvedAt,
+          tutorApprovedBy: actorId,
+          tutorApprovalComment: reason || null,
+        },
+        select: {
+          userId: true,
+          tutorApprovalStatus: true,
+          tutorApprovedAt: true,
+          tutorApprovalComment: true,
+        },
+      });
+
+      await tx.auditEvent.create({
+        data: buildAuditEventData({
+          actorId,
+          action: decision === "APPROVED" ? AUDIT_ACTIONS.TUTOR_APPROVAL_APPROVE : AUDIT_ACTIONS.TUTOR_APPROVAL_REJECT,
+          entityType: AUDIT_ENTITY.USER,
+          entityId: id,
+          payload: {
+            previousStatus: user.tutorApprovalStatus,
+            newStatus: decision,
+            reason: reason || undefined,
+          },
+        }),
+      });
+
+      return { saved } as const;
+    });
+
+    if ("error" in updated && updated.error) {
+      return sendError(res, updated.error.status, updated.error.code, updated.error.message);
+    }
+
+    return res.status(200).json({
+      id: updated.saved.userId,
+      tutorApprovalStatus: updated.saved.tutorApprovalStatus,
+      tutorApprovedAt: updated.saved.tutorApprovedAt?.toISOString() ?? null,
+      tutorApprovalComment: updated.saved.tutorApprovalComment ?? null,
+    });
+  } catch (error) {
+    logger.error("Review Tutor Approval Error:", error);
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Could not update tutor approval status");
   }
 };

@@ -5,6 +5,9 @@ import { directEnroll } from "./enrollmentController";
 const prisma = vi.hoisted(() => ({
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
+  user: {
+    findUnique: vi.fn(),
+  },
   class: {
     findUnique: vi.fn(),
     findMany: vi.fn(),
@@ -63,6 +66,11 @@ describe("direct enrollment safety", () => {
       freeHours: 0,
       bookId: "book-1",
     });
+    prisma.user.findUnique.mockResolvedValue({
+      role: "TUTOR",
+      isActive: true,
+      tutorApprovalStatus: "APPROVED",
+    });
     prisma.enrollment.findMany.mockResolvedValue([]);
     prisma.enrollment.findFirst.mockResolvedValue(null);
     prisma.enrollment.updateMany.mockResolvedValue({ count: 0 });
@@ -115,6 +123,21 @@ describe("direct enrollment safety", () => {
       error: expect.objectContaining({ code: "STUDENT_ROLE_REQUIRED" }),
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects enrollment when the class tutor is not approved", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({
+      role: "TUTOR",
+      isActive: true,
+      tutorApprovalStatus: "PENDING",
+    });
+    const res = response();
+    await directEnroll(request("student-1", "STUDENT") as never, res as never);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({
+      error: expect.objectContaining({ code: "TUTOR_NOT_APPROVED" }),
+    });
+    expect(prisma.enrollment.create).not.toHaveBeenCalled();
   });
 
   it("rejects a student who tries to enroll in their own class", async () => {

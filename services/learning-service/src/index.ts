@@ -64,6 +64,12 @@ import {
 import { getDashboardSummary, getStudentProgress, getStudentArticle, generateStudentShareLink } from "./controllers/dashboardController";
 import { getStudentLearningHome, getTutorCockpit } from "./controllers/v2ReadController";
 import {
+  getStudentStudyHub,
+  saveStudentStudyReview,
+  saveStudentSoloArcadeResult,
+  getClassStudySummary,
+} from "./controllers/studyController";
+import {
   getConversations,
   getMessages,
   sendMessage,
@@ -73,7 +79,7 @@ import {
   getAuctionClasses,
   claimAuctionClass,
 } from "./controllers/auctionController";
-import { getPerformanceSummary } from "./controllers/performanceController";
+import { getPerformanceSummary, getTeamCoachingSummary } from "./controllers/performanceController";
 import { getMyTutorReviewForClass, submitTutorReview } from "./controllers/reviewController";
 import { getNotificationSummary } from "./controllers/notificationsController";
 import {
@@ -244,6 +250,9 @@ app.get("/v1/student/progress", authMiddleware, getStudentProgress);
 app.get("/v1/student/learning-home", authMiddleware, requireRoles("STUDENT"), getStudentLearningHome);
 app.get("/v1/tutor/cockpit", authMiddleware, requireRoles("TUTOR", "ADMIN"), getTutorCockpit);
 app.get("/v1/student/articles/:articleId", authMiddleware, getStudentArticle);
+app.get("/v1/student/study/:articleId", authMiddleware, getStudentStudyHub);
+app.post("/v1/student/study/:articleId/review", authMiddleware, saveStudentStudyReview);
+app.post("/v1/student/study/:articleId/arcade", authMiddleware, saveStudentSoloArcadeResult);
 app.post("/v1/student/share-link", authMiddleware, generateStudentShareLink);
 
 // Protected Lesson History Routes
@@ -258,6 +267,7 @@ app.post("/v1/voice-sessions/:sessionId/connected", authMiddleware, connectVoice
 app.post("/v1/voice-sessions/:sessionId/end", authMiddleware, endVoiceSession);
 app.post("/v1/voice-sessions/:sessionId/reading-intent", authMiddleware, submitReadingIntent);
 app.get("/v1/classes/:classId/voice-practice-summary", authMiddleware, getClassVoiceSummary);
+app.get("/v1/classes/:classId/study-summary", authMiddleware, getClassStudySummary);
 // Route-level role guard (defence in depth; the controller re-checks ADMIN).
 app.get("/v1/admin/voice-operations", authMiddleware, requireRoles("ADMIN"), getVoiceOperationsMetrics);
 
@@ -289,6 +299,7 @@ app.post(
 
 // Protected Performance Route
 app.get("/v1/tutors/performance", authMiddleware, getPerformanceSummary);
+app.get("/v1/tutors/team-coaching", authMiddleware, getTeamCoachingSummary);
 
 // Protected Review Routes
 app.get("/v1/classes/:classId/review", authMiddleware, getMyTutorReviewForClass);

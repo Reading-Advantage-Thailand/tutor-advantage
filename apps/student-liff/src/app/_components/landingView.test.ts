@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decideLandingView, hasLiffStateParam, isLineInAppBrowser, type LandingState } from "./landingView";
+import {
+  decideLandingView,
+  hasLiffStateParam,
+  isLineInAppBrowser,
+  landingLoginHref,
+  resolveLandingTarget,
+  type LandingState,
+} from "./landingView";
 
 const base: LandingState = {
   isReady: true,
@@ -66,5 +73,27 @@ describe("hasLiffStateParam", () => {
     expect(hasLiffStateParam("?redirect=/dashboard")).toBe(false);
     expect(hasLiffStateParam("")).toBe(false);
     expect(hasLiffStateParam(null)).toBe(false);
+  });
+});
+
+describe("resolveLandingTarget", () => {
+  it("follows same-origin LINE deep links (including /study, /chat, /payment)", () => {
+    expect(resolveLandingTarget("?redirect=%2Fstudy%2Fart-1")).toBe("/study/art-1");
+    expect(resolveLandingTarget("?redirect=%2Fchat%2Fc-1")).toBe("/chat/c-1");
+    expect(resolveLandingTarget("?redirect=%2Fpayment%3FclassId%3Dcls-1")).toBe("/payment?classId=cls-1");
+  });
+
+  it("falls back to /dashboard for missing, root, API, or external redirects", () => {
+    expect(resolveLandingTarget("")).toBe("/dashboard");
+    expect(resolveLandingTarget("?redirect=%2F")).toBe("/dashboard");
+    expect(resolveLandingTarget("?redirect=%2Fapi%2Fauth")).toBe("/dashboard");
+    expect(resolveLandingTarget("?redirect=https%3A%2F%2Fevil.example")).toBe("/dashboard");
+  });
+});
+
+describe("landingLoginHref", () => {
+  it("preserves deep-link target across /login and omits default dashboard", () => {
+    expect(landingLoginHref("/dashboard")).toBe("/login");
+    expect(landingLoginHref("/study/art-1")).toBe("/login?redirect=%2Fstudy%2Fart-1");
   });
 });

@@ -56,7 +56,10 @@ describe("processOAuthLogin", () => {
     prisma.user.findUnique.mockResolvedValue(user);
     prisma.user.update.mockResolvedValue({ ...user, role: "TUTOR" });
     const result = await tutorLogin();
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { userId: user.userId }, data: { role: "TUTOR" } });
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { userId: user.userId },
+      data: expect.objectContaining({ role: "TUTOR", tutorApprovalStatus: "PENDING" }),
+    });
     expect(result.roleUpgraded).toBe(true);
     expect(jwt.decode(result.sessionToken)).toMatchObject({ role: "TUTOR" });
   });
@@ -684,6 +687,7 @@ describe("processDevLogin", () => {
     expect(prisma.user.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         role: "TUTOR",
+        tutorApprovalStatus: "APPROVED",
         email: "dev-tutor@example.com",
         oauthIdentities: {
           create: {

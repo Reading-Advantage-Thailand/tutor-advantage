@@ -40,6 +40,8 @@ export const AUDIT_CATEGORIES: { id: AuditCategory; label: string; actions: stri
       "USER_VERIFY",
       "USER_VERIFY_APPROVE",
       "USER_VERIFY_REJECT",
+      "TUTOR_APPROVAL_APPROVE",
+      "TUTOR_APPROVAL_REJECT",
       "USER_SUSPEND",
       "USER_UNSUSPEND",
       "USER_ANONYMIZE",

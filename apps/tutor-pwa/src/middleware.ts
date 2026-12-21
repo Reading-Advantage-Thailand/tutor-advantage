@@ -17,7 +17,36 @@ type SessionValidation =
   | { ok: true }
   | { ok: false; loginError?: "not_tutor" | "account_suspended" };
 
+function parseOrigin(urlString: string | undefined): URL | null {
+  if (!urlString) return null;
+  try {
+    return new URL(urlString);
+  } catch {
+    return null;
+  }
+}
+
+function learningConnectOrigins(): string[] {
+  const parsed = parseOrigin(process.env.NEXT_PUBLIC_LEARNING_SERVICE_URL);
+  if (parsed) {
+    const wsProtocol = parsed.protocol === "https:" ? "wss:" : "ws:";
+    return [parsed.origin, `${wsProtocol}//${parsed.host}`];
+  }
+  return [
+    "https://learning-service-hxamzdhgwa-as.a.run.app",
+    "wss://learning-service-hxamzdhgwa-as.a.run.app",
+    "https://learning-service-1090865515742.asia-southeast1.run.app",
+    "wss://learning-service-1090865515742.asia-southeast1.run.app",
+  ];
+}
+
+function storytimeFormOrigin(): string {
+  return parseOrigin(process.env.STORYTIME_APP_ORIGIN)?.origin ?? "https://storytime-hxamzdhgwa-as.a.run.app";
+}
+
 function withSecurityHeaders(response: NextResponse) {
+  const isDev = process.env.NODE_ENV === "development";
+
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -30,12 +59,32 @@ function withSecurityHeaders(response: NextResponse) {
     "max-age=63072000; includeSubDomains; preload"
   );
 
+  const csp = [
+    "default-src 'self'",
+    ["script-src 'self' 'unsafe-inline'", ...(isDev ? ["'unsafe-eval'"] : [])].join(" "),
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "img-src 'self' blob: data: https://storage.googleapis.com https://*.googleusercontent.com https://*.line-scdn.net",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "media-src 'self' blob: https://storage.googleapis.com",
+    "worker-src 'self' blob:",
+    [
+      "connect-src 'self' data: blob: https://storage.googleapis.com https://accounts.google.com",
+      ...learningConnectOrigins(),
+      ...(isDev ? ["http://localhost:3001 http://localhost:3002 ws://localhost:3002"] : []),
+    ].join(" "),
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    `form-action 'self' ${storytimeFormOrigin()}`,
+  ].join("; ");
+  response.headers.set("Content-Security-Policy", csp);
+
   return response;
 }
 
 async function validateTutorSession(token: string): Promise<SessionValidation> {
   try {
-    const { payload } = await jwtVerify(token, jwtSecret());
+    const { payload } = await jwtVerify(token, jwtSecret(), { algorithms: ["HS256"] });
     if (payload.role !== "TUTOR") return { ok: false, loginError: "not_tutor" };
   } catch {
     return { ok: false };

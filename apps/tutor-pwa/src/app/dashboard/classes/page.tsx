@@ -2,7 +2,9 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { Megaphone, Plus } from "lucide-react";
 import { EmptyState, Page, PageHeader } from "@/components/app";
+import { TutorApprovalGate } from "@/components/dashboard/TutorApprovalGate";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { getActiveTutorSession } from "@/lib/tutor-session";
 import { LEARNING_URL } from "@/lib/service-urls";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -23,9 +25,22 @@ const primaryLink = buttonVariants();
 const secondaryLink = buttonVariants({ variant: "outline" });
 
 export default async function ClassesPage() {
-  const cookieStore = await cookies();
+  const [cookieStore, session] = await Promise.all([cookies(), getActiveTutorSession()]);
   const token = cookieStore.get("tutor_session")?.value || "";
   const showDevDelete = process.env.NODE_ENV === "development";
+  const tutorApproved = session?.user?.tutorApprovalStatus === "APPROVED";
+
+  if (!tutorApproved) {
+    return (
+      <Page>
+        <PageHeader
+          title={t("tutorClass.classes.title")}
+          description={t("tutorClass.classes.subtitle")}
+        />
+        <TutorApprovalGate user={session?.user ?? {}} />
+      </Page>
+    );
+  }
 
   const response = await getClassesData(token);
   // Only the fields the list shows go to the client component (no prices, schedule data or tutor id).

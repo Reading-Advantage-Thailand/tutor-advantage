@@ -11,7 +11,13 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { BrandSplash } from "./_components/BrandSplash";
 import { LiffErrorScreen } from "./_components/LiffErrorScreen";
-import { decideLandingView, hasLiffStateParam, isLineInAppBrowser } from "./_components/landingView";
+import {
+  decideLandingView,
+  hasLiffStateParam,
+  isLineInAppBrowser,
+  landingLoginHref,
+  resolveLandingTarget,
+} from "./_components/landingView";
 import { getLiffErrorKind, safeIsLoggedIn } from "./_components/liffErrors";
 import { useLiffRecovery } from "./_components/useLiffRecovery";
 
@@ -29,6 +35,8 @@ const subscribeNever = () => () => {};
 const readInLine = () => isLineInAppBrowser(navigator.userAgent);
 const readLiffState = () => hasLiffStateParam(window.location.search);
 const serverFalse = () => false;
+const readLandingTarget = () => resolveLandingTarget(window.location.search);
+const serverLandingTarget = () => DASHBOARD_PATH;
 
 export default function LandingPage() {
   const router = useRouter();
@@ -36,7 +44,9 @@ export default function LandingPage() {
   // Client-only facts; the server snapshot is false (the server always renders the splash anyway).
   const inLine = useSyncExternalStore(subscribeNever, readInLine, serverFalse);
   const hasLiffState = useSyncExternalStore(subscribeNever, readLiffState, serverFalse);
-  const recover = useLiffRecovery(DASHBOARD_PATH);
+  // A LINE deep link's page, or the dashboard.
+  const target = useSyncExternalStore(subscribeNever, readLandingTarget, serverLandingTarget);
+  const recover = useLiffRecovery(target);
   const [retrying, setRetrying] = useState(false);
 
   const isLoggedIn = isReady && safeIsLoggedIn(liff);
@@ -49,11 +59,11 @@ export default function LandingPage() {
     hasLiffState,
   });
 
-  // Logged in → dashboard. replace (not push): "/" must not stay in history,
-  // otherwise Android back returns here and bounces to the dashboard again.
+  // Logged in → target. replace (not push): "/" must not stay in history,
+  // otherwise Android back returns here and bounces forward again.
   useEffect(() => {
-    if (view === "redirect") router.replace(DASHBOARD_PATH);
-  }, [view, router]);
+    if (view === "redirect") router.replace(target);
+  }, [view, router, target]);
 
   // Regular browsers will most likely see the marketing page: fetch its chunk now.
   useEffect(() => {
@@ -84,7 +94,7 @@ export default function LandingPage() {
         <BrandSplash
           action={
             // LINE's own button (components.md §2.2): LINE green, white logo and label, no ledge.
-            <Link href="/login" className={cn(buttonVariants({ variant: "line", size: "cta" }), "w-full")}>
+            <Link href={landingLoginHref(target)} className={cn(buttonVariants({ variant: "line", size: "cta" }), "w-full")}>
               <LineIcon variant="mono" size={34} />
               {t("app.lineLogin")}
             </Link>
@@ -92,7 +102,7 @@ export default function LandingPage() {
         />
       );
     case "marketing":
-      return <LandingMarketing isLoggedIn={isLoggedIn} />;
+      return <LandingMarketing isLoggedIn={isLoggedIn} target={target} />;
     default:
       return <BrandSplash />;
   }

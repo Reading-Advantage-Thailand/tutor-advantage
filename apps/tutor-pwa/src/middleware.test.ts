@@ -146,4 +146,12 @@ describe("tutor middleware", () => {
     expect(second.headers.get("location")).toBeNull();
     expect(second.headers.get("set-cookie")).toContain("tutor_session=");
   });
+
+  it("sets a strict Content-Security-Policy header", async () => {
+    const response = await middleware(createRequest("/"));
+    const csp = response.headers.get("content-security-policy") || "";
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).not.toContain("'unsafe-eval'");
+  });
 });

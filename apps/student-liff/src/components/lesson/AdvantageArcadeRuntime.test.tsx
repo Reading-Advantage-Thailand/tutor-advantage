@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type GameProps = { vocabulary?: { term: string }[]; onComplete: (result: object) => void };
 
-const games = vi.hoisted(() => ({ lastProps: null as unknown, mounted: 0 }));
+const games = vi.hoisted(() => ({ lastProps: null as unknown, mounted: 0, selectWord: vi.fn() }));
 
 vi.mock("./gameRegistry", () => {
   const FakeGame = (props: GameProps) => {
@@ -13,7 +13,13 @@ vi.mock("./gameRegistry", () => {
     games.mounted++;
     return <div data-testid="fake-game" />;
   };
-  const ArcadeGames = new Proxy({}, { get: () => FakeGame });
+  const PotionRush = (props: GameProps) => (
+    <>
+      <FakeGame {...props} />
+      <button type="button" onClick={games.selectWord}>started</button>
+    </>
+  );
+  const ArcadeGames = new Proxy({}, { get: (_, name) => name === "PotionRushGame" ? PotionRush : FakeGame });
   return {
     ArcadeGames,
     GameErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -57,6 +63,7 @@ describe("AdvantageArcadeRuntime", () => {
     onComplete.mockClear();
     games.mounted = 0;
     games.lastProps = null;
+    games.selectWord.mockClear();
     vi.useFakeTimers();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -74,13 +81,52 @@ describe("AdvantageArcadeRuntime", () => {
     finishRound({ correctAnswers: 7, totalAttempts: 10 });
 
     expect(container.textContent).toContain("จบเกมแล้ว");
-    expect(container.textContent).toContain("ตอบถูก 7 จาก 10");
-    expect(container.querySelector('[data-testid="arcade-round-end"]')?.textContent).toContain("7คะแนน");
+    expect(container.textContent).toContain("ตอบถูกครั้งแรก 7/10 คำ");
+    expect(container.querySelector('[data-testid="arcade-round-end"]')?.textContent).toContain("คะแนน Lesson7/10");
     expect(onComplete).not.toHaveBeenCalled();
 
     act(() => void vi.advanceTimersByTime(3_000));
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(onComplete.mock.calls[0][0]).toMatchObject({ score: 7, correct: 7, total: 10 });
+  });
+
+  it("shows ten correct gates and ten points from a six-word Dragon Flight lesson", () => {
+    render({ words: [
+      ...WORDS.words,
+      { vocabulary: "forest", translation: "ป่า" },
+      { vocabulary: "river", translation: "แม่น้ำ" },
+      { vocabulary: "hill", translation: "เนินเขา" },
+      { vocabulary: "dragon", translation: "มังกร" },
+    ] }, "dragon-flight");
+    finishRound({ correctAnswers: 10, totalAttempts: 10, outroMs: 3_200 });
+
+    act(() => void vi.advanceTimersByTime(3_200));
+    expect(container.querySelector('[data-testid="arcade-round-end"]')?.textContent).toContain("10/10คะแนน Lesson");
+    expect(container.textContent).toContain("ตอบถูก 10 จาก 10");
+    expect(onComplete).not.toHaveBeenCalled();
+
+    act(() => void vi.advanceTimersByTime(2_600));
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 10, correct: 10, total: 10 }));
+  });
+
+  it("shows sentence points separately from raw game outcomes and caps the review list", () => {
+    render({ sentences: [{ sentence: "The cat is asleep" }] }, "potion-rush", "sentence");
+    const review = {
+      heading: "ทบทวน",
+      missed: ["cat", "dog", "forest", "journey"].map((term) => ({ term, meaning: "คำแปล" })),
+    };
+    const recap = [{ label: "วางคำ", value: "19 คำ" }];
+    finishRound({ correctAnswers: 10, totalAttempts: 10, review, recap });
+
+    expect(container.textContent).toContain("คะแนน Lesson");
+    expect(container.textContent).toContain("วางคำ19 คำ");
+    expect(container.textContent).not.toContain("ตอบถูก 10 จาก 10");
+    expect(container.querySelectorAll('[data-testid="round-review"] li')).toHaveLength(3);
+    expect(container.textContent).toContain("forest");
+    expect(container.textContent).not.toContain("journey");
+
+    act(() => void vi.advanceTimersByTime(3_000));
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 10, recap, review }));
   });
 
   it("hands the result over at once when the student leaves during the pause", () => {
@@ -114,20 +160,30 @@ describe("AdvantageArcadeRuntime", () => {
     root = createRoot(container);
   });
 
-  it("lets a game play its own finish before the end screen, on a real timer", () => {
+  it("keeps the Wizard scene mounted through its finale, score and handoff", () => {
     render(WORDS);
-    finishRound({ correctAnswers: 3, totalAttempts: 10, outroMs: 3_000 });
-    expect(container.querySelector('[data-testid="fake-game"]')).not.toBeNull();
+    const scene = container.querySelector('[data-testid="fake-game"]');
+    expect(scene).not.toBeNull();
+    finishRound({
+      correctAnswers: 3, totalAttempts: 4, outroMs: 3_000,
+      recap: [{ label: "รูนในบทเวท", value: "4/4" }, { label: "ผลการหนี", value: "ร่ายคาถาสลายฝูงสำเร็จ" }],
+      review: { heading: "คำศัพท์ที่ควรทบทวน", missed: [{ term: "forest", meaning: "ป่า" }] },
+    });
     expect(container.querySelector('[data-testid="arcade-round-end"]')).toBeNull();
 
     act(() => void vi.advanceTimersByTime(3_000));
-    expect(container.querySelector('[data-testid="fake-game"]')).toBeNull();
-    expect(container.querySelector('[data-testid="arcade-round-end"]')).not.toBeNull();
+    const summary = container.querySelector('[data-testid="arcade-round-end"]');
+    expect(scene?.closest('[data-wizard-result="true"]')).toBe(summary?.parentElement);
+    expect(summary?.querySelector("h2")?.textContent).toBe("ร่ายคาถาสลายฝูงสำเร็จ");
+    expect(summary?.textContent).toContain("รูนในบทเวท4/4");
+    expect(summary?.textContent).toContain("ตอบถูกครั้งแรก 3/4 คำ");
+    expect(summary?.querySelector("li")?.textContent).toContain("forest · ป่า");
     expect(onComplete).not.toHaveBeenCalled();
 
     act(() => void vi.advanceTimersByTime(3_000));
+    expect(container.querySelector('[data-testid="fake-game"]')).toBe(scene);
     expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(onComplete.mock.calls[0][0]).toMatchObject({ score: 3, correct: 3, total: 10 });
+    expect(onComplete.mock.calls[0][0]).toMatchObject({ score: 3, correct: 3, total: 4 });
   });
 
   it("keeps the score safe during a game's finish when the student leaves", () => {
@@ -186,12 +242,30 @@ describe("AdvantageArcadeRuntime", () => {
     expect(container.textContent).toContain("ยังไม่มีประโยค");
   });
 
+  it("does not click an English recipe word while Potion Rush auto-starts itself", () => {
+    act(() => {
+      root.render(
+        <Runtime
+          gameId="potion-rush"
+          category="sentence"
+          articleData={{ sentences: ["We started a long journey"] }}
+          autoStart
+          onComplete={onComplete}
+        />
+      );
+    });
+    expect(games.mounted).toBe(1);
+
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(games.selectWord).not.toHaveBeenCalled();
+  });
+
   describe("when the tutor ends the round for the class", () => {
-    const renderClosing = (roundClosed: boolean, onRoundUnplayed = vi.fn()) =>
+    const renderClosing = (roundClosed: boolean, onRoundUnplayed = vi.fn(), gameId = "wizard-vs-zombie") =>
       act(() => {
         root.render(
           <Runtime
-            gameId="wizard-vs-zombie"
+            gameId={gameId}
             category="vocabulary"
             articleData={WORDS}
             autoStart={false}
@@ -202,18 +276,21 @@ describe("AdvantageArcadeRuntime", () => {
         );
       });
 
-    it("ends a running round and hands in the points so far at once", () => {
-      renderClosing(false);
+    it.each([
+      { gameId: "wizard-vs-zombie", total: 6 },
+      { gameId: "dragon-flight", total: 10 },
+    ])("ends a running $gameId round and hands in the points so far at once", ({ gameId, total }) => {
+      renderClosing(false, undefined, gameId);
       // The game ends its round the usual way when its clock runs out.
       const clock = createRoundClock({
         durationMs: 60_000,
-        onExpire: () => (games.lastProps as GameProps).onComplete({ correctAnswers: 4, totalAttempts: 6 }),
+        onExpire: () => (games.lastProps as GameProps).onComplete({ correctAnswers: 4, totalAttempts: total, outroMs: 3_200 }),
       });
       clock.start();
 
-      renderClosing(true);
+      renderClosing(true, undefined, gameId);
       expect(onComplete).toHaveBeenCalledTimes(1);
-      expect(onComplete.mock.calls[0][0]).toMatchObject({ score: 4, correct: 4, total: 6 });
+      expect(onComplete.mock.calls[0][0]).toMatchObject({ score: 4, correct: 4, total });
 
       act(() => void vi.advanceTimersByTime(10_000));
       expect(onComplete).toHaveBeenCalledTimes(1);
@@ -227,6 +304,18 @@ describe("AdvantageArcadeRuntime", () => {
 
       renderClosing(true);
       expect(onComplete).toHaveBeenCalledTimes(1);
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(onComplete).toHaveBeenCalledTimes(1);
+    });
+
+    it("reveals the Wizard result immediately when the teacher closes during the victory animation", () => {
+      renderClosing(false);
+      const scene = container.querySelector('[data-testid="fake-game"]');
+      finishRound({ correctAnswers: 4, totalAttempts: 4, outroMs: 3_200 });
+      expect(container.querySelector('[data-wizard-result]')).toBeNull();
+      renderClosing(true);
+      expect(scene?.closest('[data-wizard-result]')).toBe(container.querySelector('[data-testid="arcade-round-end"]')?.parentElement);
+      expect(onComplete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 4, total: 4 }));
       act(() => void vi.advanceTimersByTime(10_000));
       expect(onComplete).toHaveBeenCalledTimes(1);
     });

@@ -58,9 +58,10 @@ describe("claimAuctionClass", () => {
   });
 
   it.each([
-    [{ role: "STUDENT", verificationStatus: "VERIFIED", isActive: true }],
-    [{ role: "TUTOR", verificationStatus: "UNVERIFIED", isActive: true }],
-    [{ role: "TUTOR", verificationStatus: "VERIFIED", isActive: false }],
+    [{ role: "STUDENT", tutorApprovalStatus: "APPROVED", verificationStatus: "VERIFIED", isActive: true }],
+    [{ role: "TUTOR", tutorApprovalStatus: "PENDING", verificationStatus: "VERIFIED", isActive: true }],
+    [{ role: "TUTOR", tutorApprovalStatus: "APPROVED", verificationStatus: "UNVERIFIED", isActive: true }],
+    [{ role: "TUTOR", tutorApprovalStatus: "APPROVED", verificationStatus: "VERIFIED", isActive: false }],
   ])("rejects a claimant who is not an active verified tutor", async (claimant) => {
     prisma.user.findUnique.mockResolvedValue(claimant);
     const res = response();
@@ -84,6 +85,7 @@ describe("claimAuctionClass", () => {
   it("claims a class only for an active verified tutor", async () => {
     prisma.user.findUnique.mockResolvedValue({
       role: "TUTOR",
+      tutorApprovalStatus: "APPROVED",
       verificationStatus: "VERIFIED",
       isActive: true,
     });
@@ -119,6 +121,7 @@ describe("claimAuctionClass", () => {
   it("does not transfer a request lost to a concurrent claimant", async () => {
     prisma.user.findUnique.mockResolvedValue({
       role: "TUTOR",
+      tutorApprovalStatus: "APPROVED",
       verificationStatus: "VERIFIED",
       isActive: true,
     });

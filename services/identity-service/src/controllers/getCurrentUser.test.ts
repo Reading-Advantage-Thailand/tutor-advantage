@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), update: vi.fn() },
   userConsent: { findFirst: vi.fn() },
 }));
 
@@ -12,7 +12,7 @@ vi.mock("../lib/storage", () => ({
   isOwnedVerificationObjectKey: vi.fn(),
 }));
 
-import { getCurrentUser } from "./userController";
+import { getCurrentUser, submitTutorApplication } from "./userController";
 
 function response() {
   const res = {
@@ -45,6 +45,10 @@ function dbUser(overrides: Record<string, unknown> = {}) {
     bankBookImageUrl: null,
     verificationStatus: "VERIFIED",
     verificationComment: null,
+    tutorApprovalStatus: "PENDING",
+    tutorApprovedAt: null,
+    tutorApprovalComment: null,
+    tutorApplication: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     idType: "PASSPORT",
     passportNumberLast4: "1234",
@@ -105,5 +109,78 @@ describe("getCurrentUser expiry warnings", () => {
     const res = await fetchMe("ADMIN");
 
     expect(res.body.user.identity.expiryWarnings).toEqual([]);
+  });
+});
+
+describe("submitTutorApplication", () => {
+  beforeEach(() => {
+    prisma.user.findUnique.mockReset();
+    prisma.user.update.mockReset();
+  });
+
+  it("saves application fields and resets REJECTED status back to PENDING", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      userId: "tutor-1",
+      role: "TUTOR",
+      isActive: true,
+      displayName: "tutor@example.com",
+      email: "tutor@example.com",
+      tutorApprovalStatus: "REJECTED",
+      tutorApprovalComment: "กรุณาเพิ่มประสบการณ์สอน",
+    });
+    prisma.user.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      tutorApprovalStatus: data.tutorApprovalStatus,
+      tutorApprovalComment: data.tutorApprovalComment,
+      tutorApplication: data.tutorApplication,
+    }));
+
+    const res = response();
+    await submitTutorApplication(
+      {
+        id: "req-1",
+        user: { userId: "tutor-1", role: "TUTOR" },
+        body: {
+          fullName: "ครูมานี ใจดี",
+          phoneNumber: "0812345678",
+          lineId: "manee.tutor",
+          teachingExperience: "สอนภาษาอังกฤษประถม 5 ปี",
+          qualifications: "IELTS 7.5",
+        },
+      } as never,
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.tutorApprovalStatus).toBe("PENDING");
+    expect(res.body.tutorApprovalComment).toBeNull();
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          displayName: "ครูมานี ใจดี",
+          phoneNumber: "0812345678",
+          tutorApprovalStatus: "PENDING",
+        }),
+      }),
+    );
+  });
+
+  it("rejects short teachingExperience with 400", async () => {
+    const res = response();
+    await submitTutorApplication(
+      {
+        id: "req-1",
+        user: { userId: "tutor-1", role: "TUTOR" },
+        body: {
+          fullName: "ครูมานี",
+          phoneNumber: "0812345678",
+          teachingExperience: "สั้น",
+        },
+      } as never,
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error.code).toBe("INVALID_TEACHING_EXPERIENCE");
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });

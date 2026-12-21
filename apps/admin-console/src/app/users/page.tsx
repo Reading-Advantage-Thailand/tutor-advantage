@@ -32,7 +32,7 @@ import type { UserListItem, UserListResponse } from "./types";
 import "@/locales/th/users";
 
 /** Count tabs (patterns.md A2): they replace the four KPI tiles and the role select. */
-type RoleTab = "all" | "tutor" | "student" | "review";
+type RoleTab = "all" | "tutor" | "student" | "tutorApproval" | "review";
 
 const EXPIRY_MESSAGES: ExpiryMessages = {
   passport: t("users.docPassport"),
@@ -75,6 +75,9 @@ function VerificationCell({ user }: { user: UserListItem }) {
   const expiry = documentExpiryChip(user.documentExpiry, EXPIRY_MESSAGES);
   return (
     <span className="flex flex-wrap items-center gap-1.5">
+      {user.tutorApprovalStatus ? (
+        <AdminStatusChip domain="tutorApproval" status={user.tutorApprovalStatus} />
+      ) : null}
       <AdminStatusChip domain="verification" status={user.verificationStatus} />
       {user.pendingVerificationCount > 0 ? (
         <Chip tone="warning" size="sm">
@@ -156,7 +159,7 @@ export default function UsersPage() {
   const table = useTableState({
     defaultSort: { key: "createdAt", dir: "desc" },
     sortKeys: ["createdAt", "name"],
-    filterKeys: ["role", "status", "verification", "documents"],
+    filterKeys: ["role", "status", "verification", "tutorApproval", "documents"],
   });
   const visibility = useColumnVisibility("users", columns);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -170,18 +173,32 @@ export default function UsersPage() {
   const counts = data?.counts;
   const role = table.filters.role ?? "";
   const verification = table.filters.verification ?? "";
+  const tutorApproval = table.filters.tutorApproval ?? "";
   const tab: RoleTab =
-    role === "TUTOR" ? (verification === "REVIEW" ? "review" : "tutor") : role === "STUDENT" ? "student" : "all";
+    role === "TUTOR"
+      ? tutorApproval === "PENDING"
+        ? "tutorApproval"
+        : verification === "REVIEW"
+          ? "review"
+          : "tutor"
+      : role === "STUDENT"
+        ? "student"
+        : "all";
 
   // Same URL state as the old role select and the review KPI link (/users?role=TUTOR&verification=REVIEW).
   const selectTab = (next: RoleTab) => {
+    if (next === "tutorApproval") {
+      table.setFilters({ role: "TUTOR", tutorApproval: "PENDING", verification: "" });
+      return;
+    }
     if (next === "review") {
-      table.setFilters({ role: "TUTOR", verification: "REVIEW" });
+      table.setFilters({ role: "TUTOR", verification: "REVIEW", tutorApproval: "" });
       return;
     }
     table.setFilters({
       role: next === "tutor" ? "TUTOR" : next === "student" ? "STUDENT" : "",
       verification: verification === "REVIEW" ? "" : verification,
+      tutorApproval: tutorApproval === "PENDING" ? "" : tutorApproval,
     });
   };
 
@@ -200,6 +217,7 @@ export default function UsersPage() {
                 { value: "all", label: t("users.tabAll"), count: counts?.all },
                 { value: "tutor", label: t("users.tabTutor"), count: counts?.tutors },
                 { value: "student", label: t("users.tabStudent"), count: counts?.students },
+                { value: "tutorApproval", label: t("users.tabPendingApproval"), count: counts?.pendingTutorApprovals },
                 { value: "review", label: t("users.tabPendingDocs"), count: counts?.pendingReview },
               ]}
             />

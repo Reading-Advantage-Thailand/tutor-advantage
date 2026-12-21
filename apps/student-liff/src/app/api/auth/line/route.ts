@@ -41,7 +41,9 @@ async function resumeStudentSession(req: NextRequest, lineSubject: string) {
   if (!token || !hasLineSessionBinding(binding, token, lineSubject)) return null;
 
   try {
-    const { payload } = await jwtVerify(token, new TextEncoder().encode(getJwtSecret()));
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(getJwtSecret()), {
+      algorithms: ["HS256"],
+    });
     if (typeof payload.userId !== "string" || !payload.userId || payload.tokenType !== undefined) return null;
   } catch {
     return null;

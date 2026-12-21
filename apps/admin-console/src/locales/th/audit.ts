@@ -114,6 +114,8 @@ export const audit = {
     ADJUST_APPROVE: "อนุมัติการปรับยอด",
     ADJUST_REJECT: "ปฏิเสธการปรับยอด",
     USER_VERIFY: "ตรวจเอกสารยืนยันตัวตน",
+    TUTOR_APPROVAL_APPROVE: "อนุมัติผู้สอน",
+    TUTOR_APPROVAL_REJECT: "ไม่อนุมัติผู้สอน",
     USER_SUSPEND: "ระงับบัญชีผู้ใช้",
     USER_UNSUSPEND: "เปิดใช้บัญชีอีกครั้ง",
     USER_ANONYMIZE: "ลบข้อมูลส่วนบุคคล",

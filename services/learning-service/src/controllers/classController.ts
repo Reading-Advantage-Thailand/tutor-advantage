@@ -8,6 +8,7 @@ import { getArticleDetails } from "../services/ReadingAdvantageDB";
 import { LineNotificationService } from "../services/LineNotificationService";
 import { redeemCoupon, validateCoupon, CouponError } from "../services/couponService";
 import { originalPackagePrice } from "../services/classPackagePrice";
+import { checkTutorApproved, tutorApprovalRequiredResponse } from "../services/tutorApproval";
 
 // Maximum live-teaching hours allowed per class schedule
 const MAX_CLASS_HOURS = 22;
@@ -236,6 +237,10 @@ export async function createClass(req: AuthenticatedRequest, res: Response) {
           requestId: req.id,
         },
       });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
     }
 
     if (!bookId || !title || typeof capacity !== "number") {
@@ -659,6 +664,10 @@ export async function notifyClassLobby(req: AuthenticatedRequest, res: Response)
       return res.status(401).json({
         error: { code: "UNAUTHORIZED", message: "Only tutors can notify a class", requestId: req.id },
       });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
     }
 
     const cls = await prisma.class.findUnique({
@@ -1232,6 +1241,16 @@ export async function deleteClass(req: AuthenticatedRequest, res: Response) {
         .json({ error: { code: "UNAUTHORIZED", message: "User ID missing" } });
     }
 
+    if (req.user?.role !== "TUTOR") {
+      return res.status(403).json({
+        error: { code: "UNAUTHORIZED_ROLE", message: "Only tutors can update meeting links", requestId: req.id },
+      });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
+    }
+
     const cls = await prisma.class.findUnique({
       where: { classId },
       include: {
@@ -1337,6 +1356,16 @@ export async function updateMeetingUrl(
         .json({ error: { code: "UNAUTHORIZED", message: "User ID missing" } });
     }
 
+    if (req.user?.role !== "TUTOR") {
+      return res.status(403).json({
+        error: { code: "UNAUTHORIZED_ROLE", message: "Only tutors can update meeting links", requestId: req.id },
+      });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
+    }
+
     const cls = await prisma.class.findUnique({ where: { classId } });
     if (!cls || cls.tutorUserId !== userId) {
       return res.status(404).json({
@@ -1374,6 +1403,16 @@ export async function rescheduleClass(req: AuthenticatedRequest, res: Response) 
       return res
         .status(401)
         .json({ error: { code: "UNAUTHORIZED", message: "User ID missing" } });
+    }
+
+    if (req.user?.role !== "TUTOR") {
+      return res.status(403).json({
+        error: { code: "UNAUTHORIZED_ROLE", message: "Only tutors can update meeting links", requestId: req.id },
+      });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
     }
 
     const cls = await prisma.class.findUnique({
@@ -1466,6 +1505,10 @@ export async function setupClass(req: AuthenticatedRequest, res: Response) {
           requestId: req.id,
         },
       });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
     }
 
     const cls = UUID_RE.test(classId)
@@ -1806,6 +1849,10 @@ export async function createClassBookCycle(req: AuthenticatedRequest, res: Respo
       return res.status(401).json({
         error: { code: "UNAUTHORIZED_ROLE", message: "Only tutors can open a new class book" },
       });
+    }
+
+    if (!(await checkTutorApproved(userId))) {
+      return res.status(403).json(tutorApprovalRequiredResponse(req));
     }
 
     if (

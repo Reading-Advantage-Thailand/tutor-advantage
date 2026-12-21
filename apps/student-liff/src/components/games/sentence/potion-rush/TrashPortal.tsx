@@ -1,55 +1,35 @@
-import React, { useEffect, useRef } from 'react'
-import type Konva from 'konva'
-import { Group, Circle, Text } from 'react-konva'
-import { getPortalFrame } from '@/lib/games/potionRushEffects'
-import { tx } from '@/lib/games/gameText'
+import { Group, Ellipse, Rect, Text, Image as KonvaImage } from "react-konva";
+import { tx } from "@/lib/games/gameText";
+import { useGameImages } from "@/lib/games/useGameImages";
 
-const REDRAW_MS = 100
+const HOPPER_IMAGES = { hopper: "/games/sentence/potion-rush/discard-hopper.webp" };
+const HOPPER_WIDTH = 86;
 
-export default function TrashPortal({ x, y }: { x: number, y: number }) {
-  const glowRef = useRef<Konva.Circle | null>(null)
-  const ringsRef = useRef<Konva.Group | null>(null)
-  const pulseRef = useRef<Konva.Group | null>(null)
-
-  // The swirl is drawn straight on its nodes, so it does not re-render the game.
-  useEffect(() => {
-    const startedAt = performance.now()
-    const timer = setInterval(() => {
-      const frame = getPortalFrame(performance.now() - startedAt)
-      glowRef.current?.opacity(0.2 + 0.2 * frame.shimmer)
-      ringsRef.current?.rotation(frame.rotation)
-      pulseRef.current?.scale({ x: frame.pulse, y: frame.pulse })
-    }, REDRAW_MS)
-    return () => clearInterval(timer)
-  }, [])
+export default function TrashPortal({ x, y }: { x: number; y: number }) {
+  const { images } = useGameImages(HOPPER_IMAGES);
+  const hopper = images.hopper;
+  const height = hopper ? Math.min(90, HOPPER_WIDTH * hopper.height / hopper.width) : 70;
+  const width = hopper ? height * hopper.width / hopper.height : HOPPER_WIDTH;
 
   return (
     <Group x={x} y={y} listening={false}>
-        <Group ref={pulseRef}>
-          <Circle ref={glowRef} radius={48} fill="#a855f7" opacity={0.3} />
-
-          <Group ref={ringsRef}>
-            <Circle
-              radius={44}
-              stroke="#d8b4fe"
-              strokeWidth={4}
-              dash={[10, 6]}
-              opacity={0.8}
-            />
-            <Circle
-              radius={32}
-              stroke="#7e22ce"
-              strokeWidth={3}
-              dash={[6, 8]}
-              opacity={0.7}
-            />
-          </Group>
-
-          <Circle radius={22} fill="#6b21a8" opacity={0.9} />
-          <Circle radius={14} fill="#581c87" opacity={0.9} />
-        </Group>
-
-        <Text text={tx("TRASH")} fontSize={12} fill="white" fontStyle="bold" x={-20} y={-5} />
+      <Ellipse y={height / 2 - 3} radiusX={42} radiusY={10} fill="#142326" opacity={0.55} />
+      {hopper ? (
+        <KonvaImage image={hopper} x={-width / 2} y={-height / 2} width={width} height={height} />
+      ) : (
+        <Rect x={-40} y={-35} width={80} height={70} cornerRadius={14} fill="#284348" stroke="#a57942" strokeWidth={2} />
+      )}
+      <Rect x={-33} y={height / 2 - 15} width={66} height={22} cornerRadius={6} fill="#2d2721" stroke="#b98b50" />
+      <Text
+        text={tx("TRASH")}
+        width={66}
+        x={-33}
+        y={height / 2 - 12}
+        align="center"
+        fontSize={15}
+        fontStyle="bold"
+        fill="#fff0ce"
+      />
     </Group>
-  )
+  );
 }

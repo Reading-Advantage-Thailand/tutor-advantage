@@ -285,12 +285,6 @@ export const LiffProvider = ({ children }: { children: React.ReactNode }) => {
           liff.use(new LiffMockPlugin());
         }
 
-        // Keep the remote inspector out of the production client bundle.
-        if (process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("li.origin")) {
-          const { LIFFInspectorPlugin } = await import("@line/liff-inspector");
-          liff.use(new LIFFInspectorPlugin());
-        }
-
         reportError("liff_init_start", "starting", { useMock });
 
         // LIFF SDK fetches liffsdk.line-scdn.net/xlt/* for extensions and i18n

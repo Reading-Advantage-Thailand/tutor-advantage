@@ -42,16 +42,17 @@ export const WordOrb = memo(function WordOrb({ word, fontSize, flash = false }: 
         width={width}
         height={WORD_RADIUS * 2}
         cornerRadius={WORD_RADIUS}
-        fill={flash ? "#fecaca" : "white"}
-        stroke={flash ? "#dc2626" : "#111"}
+        fill={flash ? "#f5c1b2" : "#faf0d9"}
+        stroke={flash ? "#9c392a" : "#433b31"}
         strokeWidth={flash ? 4 : 2}
+        perfectDrawEnabled={false}
       />
       <Text
         text={word.translation}
         fontSize={fontSize}
         fontFamily={FONT_FAMILY}
         fontStyle="bold"
-        fill="black"
+        fill="#2f261e"
         x={-width / 2}
         y={-WORD_RADIUS}
         width={width}

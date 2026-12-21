@@ -24,7 +24,7 @@ const prismaMock = vi.hoisted(() => {
   return mock;
 });
 
-vi.mock("@tutor-advantage/database", () => ({ prisma: prismaMock }));
+vi.mock("@tutor-advantage/database", () => ({ prisma: prismaMock, Prisma: { DbNull: Symbol("DbNull") } }));
 vi.mock("../services/omiseService", () => ({
   isOmiseConfigured: () => false,
   createOmiseRecipient: vi.fn(),
@@ -41,6 +41,7 @@ import {
   identityForRole,
   maskTail,
   planVerification,
+  reviewTutorApproval,
   scrubSettings,
   settingsForRole,
   soonestDocumentExpiry,
@@ -585,5 +586,82 @@ describe("updateTaxResidency", () => {
       expect(res.statusCode).toBe(status);
     }
     expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("reviewTutorApproval", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("approves a pending tutor and records an audit event", async () => {
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      userId: USER_ID,
+      role: "TUTOR",
+      isActive: true,
+      settings: {},
+      tutorApprovalStatus: "PENDING",
+    });
+    prismaMock.user.update.mockResolvedValueOnce({
+      userId: USER_ID,
+      tutorApprovalStatus: "APPROVED",
+      tutorApprovedAt: new Date("2026-12-10T03:00:00.000Z"),
+      tutorApprovalComment: "ผ่านสัมภาษณ์",
+    });
+    prismaMock.auditEvent.create.mockResolvedValueOnce({});
+
+    const res = createResponse();
+    await reviewTutorApproval(
+      { params: { id: USER_ID }, user: ADMIN, body: { decision: "APPROVED", reason: "ผ่านสัมภาษณ์" } } as never,
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.tutorApprovalStatus).toBe("APPROVED");
+    expect(prismaMock.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "TUTOR_APPROVAL_APPROVE",
+        entityId: USER_ID,
+        payload: expect.objectContaining({ previousStatus: "PENDING", newStatus: "APPROVED" }),
+      }),
+    });
+  });
+
+  it("requires a reason >= 5 chars to reject, and blocks checkers / non-tutors", async () => {
+    const checkerRes = createResponse();
+    await reviewTutorApproval(
+      { params: { id: USER_ID }, user: CHECKER, body: { decision: "APPROVED" } } as never,
+      checkerRes as never,
+    );
+    expect(checkerRes.statusCode).toBe(403);
+
+    const shortReasonRes = createResponse();
+    await reviewTutorApproval(
+      { params: { id: USER_ID }, user: ADMIN, body: { decision: "REJECTED", reason: "สั้น" } } as never,
+      shortReasonRes as never,
+    );
+    expect(shortReasonRes.statusCode).toBe(400);
+    expect(shortReasonRes.body.error.code).toBe("REJECT_REASON_REQUIRED");
+
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      userId: USER_ID,
+      role: "STUDENT",
+      isActive: true,
+      settings: {},
+      tutorApprovalStatus: "PENDING",
+    });
+    const studentRes = createResponse();
+    await reviewTutorApproval(
+      { params: { id: USER_ID }, user: ADMIN, body: { decision: "APPROVED" } } as never,
+      studentRes as never,
+    );
+    expect(studentRes.statusCode).toBe(400);
+    expect(studentRes.body.error.code).toBe("NOT_A_TUTOR");
+  });
+
+  it("filters PENDING tutor approvals in buildUserListWhere", () => {
+    const where = buildUserListWhere({ role: "TUTOR", tutorApproval: "PENDING" });
+    expect(JSON.stringify(where)).toContain('"tutorApprovalStatus":"PENDING"');
+    expect(JSON.stringify(where)).toContain('"isActive":true');
   });
 });

@@ -31,8 +31,10 @@ import { LessonActionSheet } from "./_components/LessonActionSheet";
 import { LiffErrorState } from "./_components/LiffErrorState";
 import { NextUpCard } from "./_components/NextUpCard";
 import { PendingPaymentNotice } from "./_components/PendingPaymentNotice";
+import { StudyPracticeCard } from "./_components/StudyPracticeCard";
 import { TodayHistory } from "./_components/TodayHistory";
 import { useUnreadChime } from "./_components/useUnreadChime";
+import { fetchDashboardSummary } from "@/lib/resourceKeys";
 
 const overlapClass = "relative z-[3] -mt-[30px] flex flex-col gap-5 px-4 pb-6";
 
@@ -103,6 +105,12 @@ export default function DashboardPage() {
       todayHistory: data.todayHistory as unknown as DashboardSummary["todayHistory"],
     });
   }, [profile, data]);
+
+  const { data: studyFallback } = useCachedResource<DashboardSummary>(
+    profile && data && data.classes.length > 0 ? `${profile.userId}:dashboard-study-summary` : null,
+    fetchDashboardSummary,
+    { enabled: isReady, staleTime: 60_000, revalidateOnFocus: false },
+  );
 
   const units = useMemo(() => buildAdventureUnits(data), [data]);
   const mascotLine = useMemo(() => getAdventureMascotLine(data), [data]);
@@ -215,6 +223,8 @@ export default function DashboardPage() {
         ) : null}
 
         <PendingPaymentNotice pending={pendingEnrollments} />
+
+        {studyFallback?.studySummary ? <StudyPracticeCard summary={studyFallback.studySummary} /> : null}
 
         {isEmpty ? (
           <EmptyState

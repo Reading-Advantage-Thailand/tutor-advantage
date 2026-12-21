@@ -8,7 +8,8 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Stage, Rect, Text, Group, Circle } from "react-konva";
+import { Timer } from "lucide-react";
+import { Stage, Rect, Text, Group, Circle, Line } from "react-konva";
 import {
   createRuneMatchState,
   initializeGrid,
@@ -104,14 +105,14 @@ const RUNE_MATCH_TUTORIAL_STEPS = [
   },
   {
     title: "4. ใช้ปุ่มช่วยเมื่อหาคู่ไม่เจอ",
-    detail: "แตะ สลับกระดาน 🔀 เพื่อเปลี่ยนแผ่นใหม่ หรือ คำใบ้ 💡 เพื่อดูคู่ที่จับได้",
+    detail: "แตะ สลับกระดาน เพื่อเปลี่ยนแผ่นใหม่ หรือ คำใบ้ เพื่อดูคู่ที่จับได้",
   },
 ];
 
 const MOBILE_GAME_CONTAINER_CLASS =
   // Fill the frame the runtime/presenter gives us (h-dvh arcade root, presenter
   // stage); a fixed 80vh box left a band below the board or cut its bottom off.
-  "relative h-full min-h-[420px] w-full overflow-hidden rounded-none border border-sky-200/30 bg-slate-800 shadow-2xl backdrop-blur-sm sm:rounded-2xl";
+  "relative h-full min-h-[420px] w-full overflow-hidden rounded-none sm:rounded-2xl";
 
 /** What a canvas sidebar cannot show from the back of a room: the time, the pairs, and which pair just matched. */
 function RunePresenterOverlay({
@@ -136,8 +137,8 @@ function RunePresenterOverlay({
           className="pointer-events-none absolute top-3 z-30 flex flex-col items-center gap-2 font-black tabular-nums text-white"
           style={{ left: layout.gridX + layout.gridWidth + gutter / 2, transform: "translateX(-50%)", fontSize: 22 * scale }}
         >
-          <span className={`rounded-2xl border border-white/15 bg-slate-950/85 px-4 py-1 ${seconds <= 10 ? "text-rose-300" : "text-emerald-300"}`}>⏱ {seconds}</span>
-          <span className="rounded-2xl border border-white/15 bg-slate-950/85 px-4 py-1">
+          <span className={`arcade-hud-metric flex items-center gap-1.5 rounded-xl px-4 py-1 ${seconds <= 10 ? "text-rose-200" : ""}`}><Timer aria-hidden="true" className="size-[1em]" /> {seconds}</span>
+          <span className="arcade-hud-metric rounded-xl px-4 py-1">
             {state.correctAnswers}/{RUNE_MATCH_CONFIG.game.targetMatches}
           </span>
         </div>
@@ -145,9 +146,8 @@ function RunePresenterOverlay({
       {pair && (
         <div
           data-testid="rune-presenter-pair"
-          className={`pointer-events-none absolute z-30 w-max max-w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-2xl border-2 bg-slate-950/95 px-6 py-3 text-center font-black shadow-2xl ${
-            pair.tone === "good" ? "border-emerald-300 text-emerald-200" : "border-rose-300 text-rose-200"
-          }`}
+          data-arcade-feedback={pair.tone === "good" ? "correct" : "incorrect"}
+          className="arcade-feedback pointer-events-none absolute z-30 w-max max-w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-2xl px-6 py-3 text-center font-black"
           style={{ left: layout.gridX + layout.gridWidth / 2, top: layout.gridY + layout.gridHeight / 2, fontSize: 24 * scale }}
         >
           {pair.text}
@@ -656,6 +656,7 @@ export function RuneMatchGame({
       ref={mergedRef}
       data-testid="rune-match-container"
       className={MOBILE_GAME_CONTAINER_CLASS}
+      data-arcade-skin="rune-match"
       role="application"
       aria-describedby={instructionsId}
     >
@@ -752,7 +753,7 @@ export function RuneMatchGame({
                         perfectDrawEnabled={false}
                       />
                       <Text
-                        text="1️⃣ เลือกแผ่นนี้"
+                        text="1. เลือกแผ่นนี้"
                         width={90}
                         height={22}
                         fontSize={12}
@@ -774,7 +775,7 @@ export function RuneMatchGame({
                         perfectDrawEnabled={false}
                       />
                       <Text
-                        text="2️⃣ คู่ตรงกัน"
+                        text="2. คู่ตรงกัน"
                         width={90}
                         height={22}
                         fontSize={12}
@@ -800,7 +801,7 @@ export function RuneMatchGame({
                       perfectDrawEnabled={false}
                     />
                     <Text
-                      text="💥 โจมตี!"
+                      text="โจมตี!"
                       x={layout.goblin.x + layout.goblin.width / 2 - 60}
                       y={layout.goblin.y + layout.goblin.height}
                       width={120}
@@ -831,7 +832,7 @@ export function RuneMatchGame({
                   </Group>
                 )}
 
-                {/* Animated Hand Cursor Pointer Icon 👆 */}
+                {/* Cursor tracks the demonstrated tap. */}
                 <Group
                   x={tutVisuals.handX}
                   y={tutVisuals.handY}
@@ -845,7 +846,15 @@ export function RuneMatchGame({
                     strokeWidth={3}
                     perfectDrawEnabled={false}
                   />
-                  <Text text="👆" x={-13} y={-13} fontSize={26} />
+                  <Line
+                    points={[-7, -11, -6, 10, 0, 4, 8, 2]}
+                    closed
+                    fill="#fff3d9"
+                    stroke="#232d42"
+                    strokeWidth={1.5}
+                    lineJoin="round"
+                    perfectDrawEnabled={false}
+                  />
                 </Group>
               </Group>
             )}
@@ -880,13 +889,13 @@ export function RuneMatchGame({
             bottom: disableAutoFullscreen ? "16px" : "8px",
           }}
         >
-          <div className="flex items-center gap-3.5 rounded-2xl border border-indigo-400/50 bg-slate-950/95 p-3.5 shadow-2xl backdrop-blur-md">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-black text-lg shadow-lg shadow-indigo-500/25">
+          <div className="arcade-hud-panel flex items-center gap-3.5 rounded-2xl p-3.5">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--arcade-accent)] text-lg font-black text-[var(--arcade-ink)]">
               {(tutorialStep % 4) + 1}
             </div>
             <div className="min-w-0 flex-1 text-white">
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-indigo-300 border border-indigo-500/30">
+                <span className="text-xs font-extrabold text-[var(--arcade-accent)]">
                   สอนเล่นจับคู่รูน · ขั้นตอน {(tutorialStep % 4) + 1} / 4
                 </span>
               </div>

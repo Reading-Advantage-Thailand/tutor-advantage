@@ -29,6 +29,14 @@ describe("GET /v1/users contract", () => {
       .expect(200);
   });
 
+  it.each(["PENDING", "APPROVED", "REJECTED"])("accepts tutorApproval=%s", async (tutorApproval) => {
+    await request(app())
+      .get("/v1/users")
+      .query({ role: "TUTOR", tutorApproval })
+      .set("Authorization", "Bearer test")
+      .expect(200);
+  });
+
   it("rejects an unknown documents value", async () => {
     const res = await request(app())
       .get("/v1/users")

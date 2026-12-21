@@ -21,8 +21,11 @@ import { buildLobbyUrl } from '@/components/lesson/lessonRoutes';
 import { PaymentRequiredScreen } from '@/components/lesson/PaymentRequiredScreen';
 import { getPhaseMeta } from '@/components/lesson/phaseMeta';
 import { getGameById, getGameTutorial } from '@/lib/liveLessonGames';
-import type { RoundReview } from '@/lib/games/lessonGameResult';
+import { isLessonArcadeGame } from '@tutor-advantage/lesson-arcade';
+import type { LessonGameResult } from '@/lib/games/lessonGameResult';
+import type { GameResultPayload } from '@/hooks/useLessonSocket';
 import { RoundReviewList } from '@/components/lesson/RoundReviewList';
+import { RoundRecap } from '@/components/lesson/RoundRecap';
 import { preloadGameAssets } from '@/lib/games/gameAssetPreloader';
 import { VocabularyFlashcardPhase } from '@/components/lesson/VocabularyFlashcardPhase';
 import { GAME_PHASES, LESSON_PHASE, TOTAL_LESSON_PHASES } from '@/lib/lessonPhases';
@@ -50,6 +53,7 @@ import { useRankMoves } from '@/components/lesson/useRankMoves';
 import { getVotingDeck, isLookAtScreenPhase, MCQ_PHASES } from './playModel';
 import { useLessonLiff, useLessonSession } from './lessonPreview';
 import { GameCountdownStage, GameReadyStage, GameTutorialStage, GameVoteStage, TeacherDemoStage } from './GameStages';
+import { WizardClassStage } from './WizardClassStage';
 
 const FINAL_LEADERBOARD_PHASE = TOTAL_LESSON_PHASES;
 // How long a phone still playing when the tutor ends the round gets to hand in
@@ -130,7 +134,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
   const [devPairPreview, setDevPairPreview] = useState<0 | 1 | 2>(0);
   const currentPhase = devPairPreview ? LESSON_PHASE.PAIR_CONVERSATION : (sessionData?.currentPhase ?? 0);
   const submittedGameKeyRef = useRef<string | null>(null);
-  const [pendingGameResult, setPendingGameResult] = useState<{ key: string; score: number; correct?: number; total?: number; review?: RoundReview } | null>(null);
+  const [pendingGameResult, setPendingGameResult] = useState<(GameResultPayload & { key: string } & Pick<LessonGameResult, "review" | "recap">) | null>(null);
   const gameState = sessionData?.gameState ?? null;
   const gamePhaseKey = gameState
     ? `${gameState.phase}:${gameState.selectedGameId || ""}`
@@ -676,13 +680,13 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
     });
   };
 
-  const submitCurrentGameResult = (result: { gameId: string; score: number; correct?: number; total?: number; durationMs?: number }, review?: RoundReview) => {
+  const submitCurrentGameResult = (result: GameResultPayload, details?: Pick<LessonGameResult, "review" | "recap">) => {
     if (phaseReadOnly || !gameState) return;
     const key = `${gameState.phase}:${gameState.selectedGameId || result.gameId}`;
     if (submittedGameKeyRef.current === key) return;
 
     submittedGameKeyRef.current = key;
-    setPendingGameResult({ key, score: result.score, correct: result.correct, total: result.total, review });
+    setPendingGameResult({ ...result, key, ...details });
     submitGameResult(result);
   };
 
@@ -740,30 +744,45 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
     const countdownLeft = gameState.countdownEndsAt ? Math.max(0, Math.ceil((gameState.countdownEndsAt - (Date.now() + clockOffsetMs)) / 1000)) : 0;
     const categoryLabel = gameState.category === "vocabulary" ? t("interactivePlay.gameCategoryVocab") : t("interactivePlay.gameCategorySentence");
 
+    const wizard = gameState.selectedGameId === "wizard-vs-zombie";
+    let wizardWaitingResult: React.ReactNode = null;
     if (myResult || pendingResult) {
       const displayedScore = myResult?.score ?? pendingResult?.score ?? 0;
       const displayedCorrect = myResult?.correct ?? pendingResult?.correct;
       const displayedTotal = myResult?.total ?? pendingResult?.total;
+      const potionRush = myResult?.potionRush ?? pendingResult?.potionRush;
       const review = pendingResult?.review;
-      return (
+      const lessonArcade = isLessonArcadeGame(gameState.selectedGameId);
+      const showCorrect = !lessonArcade || gameState.category === "vocabulary";
+      const waitingResult = (
         <PhaseColumn>
           <section role="status" className="animate-pop-in rounded-[var(--radius-card)] border-[1.5px] border-success-border bg-success-bg pt-4 pr-2 pb-4 pl-[18px]">
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] leading-[1.5] font-semibold text-success-fg">{review?.heading ?? t("interactivePlay.gameComplete")}</p>
                 <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[48px] leading-[1.15] font-semibold text-success-fg tabular-nums">{displayedScore}</span>
-                  <span className="text-sm leading-[1.6] text-fg-muted">{t("interactivePlay.gameScoreLabel")}</span>
+                  <span className="text-[48px] leading-[1.15] font-semibold text-success-fg tabular-nums">{displayedScore}{lessonArcade && "/10"}</span>
+                  <span className="text-sm leading-[1.6] text-fg-muted">{lessonArcade ? "คะแนน Lesson" : t("interactivePlay.gameScoreLabel")}</span>
                 </p>
-                {typeof displayedCorrect === "number" && typeof displayedTotal === "number" && (displayedCorrect > 0 || displayedTotal > 1) && (
+                {showCorrect && typeof displayedCorrect === "number" && typeof displayedTotal === "number" && (displayedCorrect > 0 || displayedTotal > 1) && (
                   <p className="mt-0.5 text-[15px] leading-[1.6] font-semibold text-fg tabular-nums">
                     {t("interactivePlay.gameCorrectPrefix")} {displayedCorrect} {t("interactivePlay.gameCorrectOf")} {displayedTotal} {t("interactivePlay.gameCorrectSuffix")}
                   </p>
+                )}
+                {potionRush && (
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold text-fg tabular-nums">
+                    <span>เสิร์ฟลูกค้า {potionRush.served} คน</span>
+                    {potionRush.serviceMs !== null && <span>เสิร์ฟคนสุดท้ายที่ {(potionRush.serviceMs / 1000).toFixed(2)} วิ</span>}
+                    {myResult?.potionRushRank != null && (
+                      <span>{gameState.status === "results" ? "อันดับ" : "อันดับตอนนี้"} {myResult.potionRushRank}</span>
+                    )}
+                  </div>
                 )}
               </div>
               <ReedyMini mood="cheer" size="xl" decorative />
             </div>
             <div className="pr-2.5">
+              <RoundRecap recap={pendingResult?.recap} />
               <RoundReviewList review={review} />
             </div>
           </section>
@@ -771,6 +790,8 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
           <MobileLeaderboard participants={rankedParticipants} studentId={studentId} title={t("interactivePlay.totalScoreTitle")} show="focus" />
         </PhaseColumn>
       );
+      if (!wizard || gameState.status !== "playing" || phaseReadOnly || !pendingResult?.total) return waitingResult;
+      wizardWaitingResult = waitingResult;
     }
 
     // This phone was playing when the round closed for the class: keep the game
@@ -818,7 +839,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
     }
 
     if (gameState.status === "countdown") {
-      return <GameCountdownStage countdownLeft={countdownLeft} selectedTitle={selectedTitle} />;
+      return <GameCountdownStage countdownLeft={countdownLeft} selectedTitle={selectedTitle} gameId={gameState.selectedGameId} />;
     }
 
     if (gameState.status === "playing" && phaseReadOnly) {
@@ -832,31 +853,41 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
     }
 
     if (gameState.status === "playing" || finishingClosedRound) {
-      return (
-        // data-motion="full": game sprites/feedback animations must keep running
-        // even when the device asks for reduced motion (global CSS rule).
-        <div data-motion="full" className="phase-enter fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-background">
-          <AdvantageArcadeRuntime
-            key={`${gameState.phase}-${gameState.selectedGameId}`}
-            gameId={gameState.selectedGameId || ""}
-            category={gameState.category}
-            articleData={articleData}
-            restartOnComplete={false}
-            roundClosed={gameState.status === "results"}
-            onRoundUnplayed={() => setClosedRoundDoneKey(currentResultKey)}
-            onComplete={(result) => {
-              if (phaseReadOnly) return;
-              submitCurrentGameResult({
-                gameId: gameState.selectedGameId || "",
-                score: result.score,
-                correct: result.correct,
-                total: result.total,
-                durationMs: result.durationMs,
-              }, result.review);
-            }}
-          />
-        </div>
+      const round = (
+        <AdvantageArcadeRuntime
+          key={`${gameState.phase}-${gameState.selectedGameId}`}
+          gameId={gameState.selectedGameId || ""}
+          category={gameState.category}
+          articleData={articleData}
+          potionRushClassRound={gameState.selectedGameId === "potion-rush" && gameState.playingStartedAt !== undefined ? {
+            seed: gameState.playingStartedAt,
+            localStartedAt: gameState.playingStartedAt - clockOffsetMs,
+          } : undefined}
+          restartOnComplete={false}
+          roundClosed={gameState.status === "results"}
+          onRoundUnplayed={() => setClosedRoundDoneKey(currentResultKey)}
+          onComplete={(result) => {
+            if (phaseReadOnly) return;
+            submitCurrentGameResult({
+              gameId: gameState.selectedGameId || "",
+              score: result.score,
+              correct: result.correct,
+              total: result.total,
+              durationMs: result.durationMs,
+              potionRush: result.potionRush,
+            }, { review: result.review, recap: result.recap });
+          }}
+        />
       );
+      if (wizard) {
+        return (
+          <WizardClassStage key={currentResultKey} savedResult={wizardWaitingResult}
+            leaderboard={<MobileLeaderboard participants={rankedParticipants} studentId={studentId} title={t("interactivePlay.totalScoreTitle")} show="focus" />}>
+            {round}
+          </WizardClassStage>
+        );
+      }
+      return <div data-motion="full" className="phase-enter fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-background">{round}</div>;
     }
 
     // Legacy quick-game fallback (only for an unknown game status).

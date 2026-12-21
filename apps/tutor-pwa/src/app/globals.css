@@ -9,6 +9,7 @@
 @source "../../../../packages/ui/src";
 @import "@tutor-advantage/design-tokens/base.css";
 @import "@tutor-advantage/design-tokens/tutor.css";
+@import "@tutor-advantage/shared-config/styles/lesson-arcade.css";
 
 /* App-specific aliases (reference semantic tokens only — zero hex values). */
 :root,

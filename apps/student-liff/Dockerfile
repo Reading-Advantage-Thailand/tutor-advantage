@@ -2,7 +2,7 @@
 # docker build -f apps/student-liff/Dockerfile .
 # Requires --build-arg NEXT_PUBLIC_LIFF_ID (GitHub secret)
 # Service URLs are baked at build time because Next.js rewrites() runs at build time.
-FROM node:22.23.4-slim AS builder
+FROM node:22.24.0-slim AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -10,6 +10,7 @@ COPY packages/shared-config/package.json ./packages/shared-config/
 COPY packages/design-tokens/package.json ./packages/design-tokens/
 COPY packages/ui/package.json ./packages/ui/
 COPY packages/api-client/package.json ./packages/api-client/
+COPY packages/lesson-arcade/package.json ./packages/lesson-arcade/
 COPY apps/student-liff/package.json ./apps/student-liff/
 
 RUN npm ci
@@ -18,6 +19,7 @@ COPY packages/shared-config/ ./packages/shared-config/
 COPY packages/design-tokens/ ./packages/design-tokens/
 COPY packages/ui/ ./packages/ui/
 COPY packages/api-client/ ./packages/api-client/
+COPY packages/lesson-arcade/ ./packages/lesson-arcade/
 COPY apps/student-liff/ ./apps/student-liff/
 
 ENV NODE_ENV=production
@@ -42,7 +44,7 @@ RUN npm run build -w @tutor-advantage/design-tokens
 RUN npm run build -w @tutor-advantage/api-client
 RUN npm run build -w student-liff
 
-FROM node:22.23.4-slim AS runner
+FROM node:22.24.0-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

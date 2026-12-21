@@ -21,6 +21,11 @@ import {
 import { toLessonGameResult, type ArcadeResult, type LessonGameResult } from "../../lib/games/lessonGameResult"
 import { endRunningRoundsNow } from "@/lib/games/roundClock"
 import { getGameById, type LiveLessonGameCategory } from "@/lib/liveLessonGames"
+import { getArcadeAsset, isLessonArcadeGame, LIBRARY_OUTCOME_LABEL, RUNE_ENDINGS, RUNE_OUTCOME_LABEL } from "@tutor-advantage/lesson-arcade"
+import { LibraryResultArt } from "./LibraryResultArt"
+import { RoundRecap } from "./RoundRecap"
+import { RoundReviewList } from "./RoundReviewList"
+import styles from "./ArcadeRoundResult.module.css"
 
 /** Time to read the result before the lesson screen takes over. The result is kept safe meanwhile. */
 const RESULT_HOLD_MS = 2_600
@@ -39,6 +44,7 @@ type AdvantageArcadeRuntimeProps = {
   gameId: string
   category: LiveLessonGameCategory
   articleData?: LessonArticle | null
+  potionRushClassRound?: { seed: number; localStartedAt: number }
   autoStart?: boolean
   /** Allow a game child to start a fresh round after completion. */
   restartOnComplete?: boolean
@@ -53,7 +59,6 @@ type AdvantageArcadeRuntimeProps = {
   onComplete: (result: LessonGameResult) => void
 }
 
-// Each game is a separate chunk (see gameRegistry); names and props are unchanged.
 const {
   AbyssalWellGame,
   CastleDefenseGame,
@@ -80,12 +85,50 @@ const {
   WizardZombieGame,
 } = ArcadeGames
 
+const sharedGames = {
+  "dragon-flight": DragonFlightGame,
+  "wizard-vs-zombie": WizardZombieGame,
+  "enchanted-library": EnchantedLibraryGame,
+  "rune-match": RuneMatchGame,
+  "castle-defense": CastleDefenseGame,
+  "potion-rush": PotionRushGame,
+}
+
+function WizardRoundResult({ result, handedBack }: { result: LessonGameResult; handedBack: boolean }) {
+  const outcomeLabel = "ผลการหนี"
+  const outcome = result.recap?.find((item) => item.label === outcomeLabel)
+  const missed = result.review?.missed.slice(0, 3)
+  return (
+    <section role="status" data-testid="arcade-round-end" className={styles.wizardSummary}>
+      <div className={styles.wizardReport}>
+        <h2>{outcome?.value ?? "จบเกมแล้ว!"}</h2>
+        <dl className={styles.wizardStats}>
+          <div><dt>คะแนน Lesson</dt><dd>{result.score}/10</dd></div>
+          {result.recap?.filter((item) => item.label !== outcomeLabel).map(({ label, value }) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+        <p>ตอบถูกครั้งแรก {result.correct}/{result.total} คำ</p>
+        {!!missed?.length && (
+          <div className={styles.wizardReview} data-testid="round-review">
+            <h3>คำศัพท์ที่ควรทบทวน</h3>
+            <ul>{missed.map(({ term, meaning }) => (
+              <li key={term}><bdi lang="en">{term}</bdi> · {meaning}</li>
+            ))}</ul>
+          </div>
+        )}
+        <p className={styles.delivery}>{handedBack ? "ส่งคะแนนแล้ว" : "กำลังส่งคะแนน…"}</p>
+      </div>
+    </section>
+  )
+}
+
 export function AdvantageArcadeRuntime({
   gameId,
   category,
   articleData,
+  potionRushClassRound,
   autoStart = true,
-  restartOnComplete = true,
   tutorialMode = false,
   roundClosed = false,
   onRoundUnplayed,
@@ -95,8 +138,7 @@ export function AdvantageArcadeRuntime({
   const completedRef = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const resolvedGameId = resolveGameId(gameId, category)
-  // Live lessons auto-start once; finishing a round must not start another one.
-  const childAutoStart = autoStart
+  const SharedGame = isLessonArcadeGame(resolvedGameId) ? sharedGames[resolvedGameId] : null
   const vocabulary = useMemo(() => buildLessonVocabulary(articleData), [articleData])
   const sentences = useMemo(() => repeatThinSentences(buildLessonSentences(articleData)), [articleData])
   const usesWords = (getGameById(resolvedGameId)?.category ?? category) === "vocabulary"
@@ -122,7 +164,8 @@ export function AdvantageArcadeRuntime({
   }, [gameReady, resolvedGameId])
 
   useEffect(() => {
-    if (!autoStart || !gameReady) return
+    // Shared games start explicitly. The fallback must not click lesson words.
+    if (!autoStart || !gameReady || SharedGame) return
 
     const startPatterns = [
       /start/i,
@@ -172,7 +215,7 @@ export function AdvantageArcadeRuntime({
       window.setTimeout(clickStartButton, delay),
     )
     return () => timers.forEach((timer) => window.clearTimeout(timer))
-  }, [autoStart, gameReady, resolvedGameId])
+  }, [autoStart, gameReady, resolvedGameId, SharedGame])
 
   // Parents pass an inline onComplete; read it through a ref so handleComplete
   // stays referentially stable and never re-triggers a game's effects.
@@ -203,14 +246,14 @@ export function AdvantageArcadeRuntime({
     outroMsRef.current = Math.min(Math.max(result.outroMs ?? 0, 0), MAX_OUTRO_MS)
     setOutroPlaying(outroMsRef.current > 0)
     const elapsedMs = Date.now() - startedAt.current
-    const lessonResult = toLessonGameResult(result, elapsedMs)
+    const lessonResult = toLessonGameResult(result, elapsedMs, resolvedGameId)
     // A round cut short still reports its full length from some games.
     lessonResult.durationMs = Math.min(lessonResult.durationMs, Math.max(0, Math.round(elapsedMs)))
     setRoundResult(lessonResult)
     // The class round is already over, so hand it in now. This also covers a
     // game that reports while this screen is being taken down.
     if (roundClosedRef.current) handOver(lessonResult)
-  }, [handOver])
+  }, [handOver, resolvedGameId])
 
   useEffect(() => {
     if (hasContent || completedRef.current) return
@@ -263,7 +306,7 @@ export function AdvantageArcadeRuntime({
     return () => window.clearTimeout(timer)
   }, [roundClosed, roundResult, handOver])
 
-  const commonClass = "h-dvh min-h-0 w-full overflow-hidden bg-background"
+  const commonClass = "h-full min-h-0 w-full bg-background"
 
   if (!hasContent) {
     return (
@@ -277,47 +320,53 @@ export function AdvantageArcadeRuntime({
     )
   }
 
-  if (roundResult && !outroPlaying) {
+  const wizardResult = resolvedGameId === "wizard-vs-zombie" && (!outroPlaying || roundClosed) ? roundResult : null
+  if (roundResult && !outroPlaying && resolvedGameId !== "wizard-vs-zombie") {
+    const dragon = resolvedGameId === "dragon-flight"
+    const library = resolvedGameId === "enchanted-library"
+    const runes = resolvedGameId === "rune-match"
+    const setting = dragon ? styles.sky : ""
+    const outcomeLabel = library ? LIBRARY_OUTCOME_LABEL : runes ? RUNE_OUTCOME_LABEL : undefined
+    const outcome = roundResult.recap?.find(item => item.label === outcomeLabel)
+    const title = outcome?.value ?? (dragon ? "กลับถึงรังแล้ว!" : library ? "บันทึกห้องสมุด" : "จบเกมแล้ว!")
+    const stats = outcome ? roundResult.recap?.filter(item => item !== outcome) : roundResult.recap
+    const runeArt = title === RUNE_ENDINGS.victory ? "victory" : title === RUNE_ENDINGS.defeat ? "defeat" : "cover"
     return (
-      <div role="status" data-testid="arcade-round-end" className={`${commonClass} flex items-center justify-center bg-slate-950 px-6 text-center text-white`}>
-        <div>
-          <div aria-hidden="true" className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-emerald-400/15 text-emerald-300"><Check className="size-8" strokeWidth={3} /></div>
-          <p className="mt-4 text-lg font-black">{roundResult.review?.heading ?? "จบเกมแล้ว!"}</p>
-          <p className="mt-3 text-6xl font-black tabular-nums text-emerald-300">{roundResult.score}</p>
-          <p className="text-sm font-bold text-white/70">คะแนน</p>
-          <p className="mt-3 text-lg font-black tabular-nums">ตอบถูก {roundResult.correct} จาก {roundResult.total}</p>
-          <p className="mt-4 text-sm font-semibold text-white/60">{handedBack ? "ส่งผลคะแนนแล้ว รอคะแนนของทุกคน..." : "กำลังส่งคะแนน..."}</p>
+      <div role="status" data-testid="arcade-round-end" className={`${commonClass} flex justify-center overflow-y-auto bg-slate-950 px-5 py-4 text-center text-white ${setting}`}>
+        <div className={`my-auto w-full max-w-sm ${setting ? styles.logbook : ""}`}>
+          {runes ? <div aria-hidden="true" className={styles.runeBattleArt}
+            style={{ backgroundImage: `url(${getArcadeAsset("rune-match", runeArt)})` }} /> :
+            library ? <LibraryResultArt result={roundResult} outcome={title} /> :
+            setting ? <div aria-hidden="true" className={styles.mascot} /> :
+            <div aria-hidden="true" className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-emerald-400/15 text-emerald-300"><Check className="size-8" strokeWidth={3} /></div>}
+          <p className="mt-3 text-lg font-black">{title}</p>
+          <p className={`mt-2 text-4xl font-black tabular-nums ${setting ? styles.score : "text-emerald-300"}`}>{roundResult.score}/10</p>
+          <p className="text-sm font-bold text-white/75">{runes ? "คะแนน Lesson · จับคู่ถูกครั้งแรก" : "คะแนน Lesson"}</p>
+          {!library && !runes && (!SharedGame || usesWords) && (
+            <p className="mt-2 text-base font-black tabular-nums">
+              ตอบถูก {roundResult.correct} จาก {roundResult.total}
+            </p>
+          )}
+          <RoundRecap recap={stats} />
+          {roundResult.potionRush && <p className="mt-1 text-sm font-bold">เสิร์ฟลูกค้า {roundResult.potionRush.served} คน</p>}
+          <RoundReviewList review={roundResult.review} />
+          <p className="mt-3 text-sm font-semibold text-white/75">{handedBack ? "ส่งผลคะแนนแล้ว รอคะแนนของทุกคน..." : "กำลังส่งคะแนน..."}</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div ref={rootRef} className={commonClass}>
+    <div ref={rootRef} data-wizard-result={wizardResult ? "true" : undefined}
+      className={`${commonClass} overflow-hidden ${wizardResult ? styles.wizardEnding : ""}`}>
       <GameErrorBoundary>
-        {resolvedGameId === "dragon-flight" && (
-          <DragonFlightGame vocabulary={vocabulary} autoStart={childAutoStart} tutorialMode={tutorialMode} onComplete={handleComplete} />
-        )}
-        {resolvedGameId === "wizard-vs-zombie" && (
-          <WizardZombieGame vocabulary={vocabulary} autoStart={childAutoStart} tutorialMode={tutorialMode} onComplete={handleComplete} />
-        )}
-        {resolvedGameId === "enchanted-library" && (
-          <EnchantedLibraryGame
-            vocabulary={vocabulary}
-            difficulty="normal"
-            onDifficultyChange={() => undefined}
-            rankings={{ easy: [], normal: [], hard: [], extreme: [] }}
-            autoStart={childAutoStart}
-            restartOnComplete={restartOnComplete}
+        {SharedGame && (
+          <SharedGame
+            key={resolvedGameId}
+            vocabulary={usesWords ? vocabulary : sentences}
+            autoStart={autoStart}
             tutorialMode={tutorialMode}
-            onComplete={handleComplete}
-          />
-        )}
-        {resolvedGameId === "rune-match" && (
-          <RuneMatchGame
-            vocabulary={vocabulary}
-            tutorialMode={tutorialMode}
-            restartOnComplete={restartOnComplete}
+            classRound={potionRushClassRound}
             onComplete={handleComplete}
           />
         )}
@@ -329,25 +378,6 @@ export function AdvantageArcadeRuntime({
         )}
         {resolvedGameId === "paladins-twin-soul" && (
           <PaladinsTwinSoulGame vocabulary={vocabulary} onComplete={handleComplete} />
-        )}
-        {resolvedGameId === "castle-defense" && (
-          <CastleDefenseGame
-            vocabulary={sentences}
-            autoStart={childAutoStart}
-            restartOnComplete={restartOnComplete}
-            tutorialMode={tutorialMode}
-            onComplete={handleComplete}
-          />
-        )}
-        {resolvedGameId === "potion-rush" && (
-          <PotionRushGame
-            vocabList={sentences}
-            difficulty="normal"
-            autoStart={childAutoStart}
-            restartOnComplete={restartOnComplete}
-            tutorialMode={tutorialMode}
-            onComplete={handleComplete}
-          />
         )}
         {resolvedGameId === "dungeon-liberator" && (
           <DungeonLiberatorGame vocabulary={sentences} onComplete={handleComplete} />
@@ -392,6 +422,7 @@ export function AdvantageArcadeRuntime({
           <GryphonPatrolGame vocabList={sentences} difficulty="normal" onComplete={handleComplete} />
         )}
       </GameErrorBoundary>
+      {wizardResult && <WizardRoundResult result={wizardResult} handedBack={handedBack} />}
     </div>
   )
 }

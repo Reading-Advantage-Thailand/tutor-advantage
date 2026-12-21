@@ -400,9 +400,11 @@ describe("payment intent reconciliation", () => {
       enrollmentId: "enrollment-1",
       studentUserId: "student-1",
       status: "PENDING_PAYMENT",
-      class: { packagePriceMinor: 250000n },
+      class: { tutorUserId: "tutor-1", packagePriceMinor: 250000n },
     });
-    prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") });
+    prisma.user.findUnique
+      .mockResolvedValueOnce({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") })
+      .mockResolvedValueOnce({ role: "TUTOR", isActive: true, tutorApprovalStatus: "APPROVED" });
     prisma.paymentIntent.findFirst.mockResolvedValue(paymentIntent({ status: "SUCCESS" }));
     const req = {
       id: "req-2",
@@ -431,9 +433,11 @@ describe("payment intent reconciliation", () => {
       enrollmentId: "enrollment-2",
       studentUserId: "student-2",
       status: "PENDING_PAYMENT",
-      class: { packagePriceMinor: 250000n },
+      class: { tutorUserId: "tutor-1", packagePriceMinor: 250000n },
     });
-    prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") });
+    prisma.user.findUnique
+      .mockResolvedValueOnce({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") })
+      .mockResolvedValueOnce({ role: "TUTOR", isActive: true, tutorApprovalStatus: "APPROVED" });
     prisma.paymentIntent.findUnique.mockResolvedValue(paymentIntent({
       enrollmentId: "enrollment-1",
       studentUserId: "student-1",
@@ -471,9 +475,11 @@ describe("payment intent reconciliation", () => {
       enrollmentId: "enrollment-1",
       studentUserId: "student-1",
       status: "PENDING_PAYMENT",
-      class: { packagePriceMinor: 250000n },
+      class: { tutorUserId: "tutor-1", packagePriceMinor: 250000n },
     });
-    prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") });
+    prisma.user.findUnique
+      .mockResolvedValueOnce({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") })
+      .mockResolvedValueOnce({ role: "TUTOR", isActive: true, tutorApprovalStatus: "APPROVED" });
     prisma.paymentIntent.findFirst.mockResolvedValue(paymentIntent({ status: "PENDING", refundedAmountMinor: 0n }));
 
     const req = {
@@ -489,6 +495,41 @@ describe("payment intent reconciliation", () => {
     const responseBody = res.json.mock.calls[0][0];
     expect(responseBody.intent).toMatchObject({ amountMinor: 250000, refundedAmountMinor: 0 });
     expect(() => JSON.stringify(responseBody)).not.toThrow();
+  });
+
+  it("blocks payment intent when class tutor is not approved (PENDING) but allows APPROVED unverified tutor", async () => {
+    prisma.enrollment.findUnique.mockResolvedValue({
+      enrollmentId: "enrollment-1",
+      studentUserId: "student-1",
+      status: "PENDING_PAYMENT",
+      class: { tutorUserId: "tutor-pending", packagePriceMinor: 250000n },
+    });
+    prisma.user.findUnique
+      .mockResolvedValueOnce({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") })
+      .mockResolvedValueOnce({ role: "TUTOR", isActive: true, tutorApprovalStatus: "PENDING" });
+
+    const req = {
+      id: "req-unapproved-tutor",
+      user: { userId: "student-1" },
+      body: { enrollmentId: "enrollment-1", amountSatang: 250000, method: "promptpay" },
+      headers: {},
+    };
+    const res = response();
+    await createPaymentIntent(req as never, res as never);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({
+      error: expect.objectContaining({ code: "TUTOR_NOT_APPROVED" }),
+    });
+    expect(omiseMock.createOmiseCharge).not.toHaveBeenCalled();
+
+    // Approved tutor with verificationStatus=UNVERIFIED can accept payments
+    prisma.user.findUnique
+      .mockResolvedValueOnce({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") })
+      .mockResolvedValueOnce({ role: "TUTOR", isActive: true, tutorApprovalStatus: "APPROVED", verificationStatus: "UNVERIFIED" });
+    prisma.paymentIntent.findFirst.mockResolvedValue(paymentIntent({ status: "PENDING", refundedAmountMinor: 0n }));
+    const resApproved = response();
+    await createPaymentIntent(req as never, resApproved as never);
+    expect(resApproved.status).toHaveBeenCalledWith(200);
   });
 
   it("handles a real Omise refund.create event: revokes access, no clawback while commission is unpaid", async () => {

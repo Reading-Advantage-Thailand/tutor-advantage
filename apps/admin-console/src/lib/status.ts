@@ -142,6 +142,12 @@ export const ADMIN_STATUS = {
     VERIFIED: { label: "ยืนยันแล้ว", tone: "success" },
     REJECTED: { label: "ไม่ผ่าน", tone: "danger" },
   },
+  /** identity.users.tutor_approval_status (teaching approval gate, separate from payout KYC) */
+  tutorApproval: {
+    PENDING: { label: "รออนุมัติสอน", tone: "warning" },
+    APPROVED: { label: "อนุมัติสอนแล้ว", tone: "success" },
+    REJECTED: { label: "ไม่อนุมัติสอน", tone: "danger" },
+  },
   /** finance_mlm.coupons.status */
   coupon: {
     ACTIVE: { label: "ใช้งานได้", tone: "success" },

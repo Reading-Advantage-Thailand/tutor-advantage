@@ -1,0 +1,162 @@
+.art {
+  position: relative;
+  width: min(100%, 240px);
+  height: clamp(78px, 16dvh, 96px);
+  margin-inline: auto;
+  isolation: isolate;
+  --paper: #f4deb1;
+  --fold: #bd9063;
+  --cloth: #9c5450;
+  --light: #fee3a1;
+}
+.night {
+  position: absolute;
+  inset: 0 0 3px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 72%, #503f56 0%, #2a334c 38%, transparent 70%);
+}
+.book {
+  position: absolute;
+  inset: 8% 8% 7%;
+  perspective: 390px;
+}
+.leaf {
+  --side: 1;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 50.3%;
+  height: 39%;
+  transform: scaleX(var(--side));
+  transform-origin: 100% 82%;
+}
+.leaf[data-side="right"] { --side: -1; }
+.binding, .paper {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 13%, 27% 5%, 63% 11%, 100% 45%, 100% 99%, 62% 74%, 25% 66%, 4% 76%);
+}
+.binding { background: var(--cloth); }
+.paper {
+  inset: -3px 0 5px 4%;
+  background: repeating-linear-gradient(174deg, transparent 0 5px, #9c725d44 6px, transparent 7px) 9% 63% / 52% 30% no-repeat,
+    linear-gradient(105deg, var(--paper) 14%, #dfb985 59%, var(--fold));
+}
+.leaf[data-side="right"] .paper {
+  background: repeating-linear-gradient(174deg, transparent 0 5px, #9c725d44 6px, transparent 7px) 9% 63% / 52% 30% no-repeat,
+    linear-gradient(105deg, var(--paper) 28%, #ead1a8 68%, var(--fold));
+}
+.volumes {
+  position: absolute;
+  bottom: 65%;
+  left: 12%;
+  width: 63%;
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  gap: 2px;
+  transform: rotate(7deg);
+}
+.volume {
+  width: 7px;
+  height: 14px;
+  border-radius: 1px;
+  background: linear-gradient(#ddc899 0 1px, transparent 1px) center 25% / 75% 1px no-repeat,
+    linear-gradient(#ddc899 0 1px, transparent 1px) center 80% / 75% 1px no-repeat, #497b7b;
+  box-shadow: inset -2px 0 #0003;
+}
+.volume:nth-child(3n + 2) { height: 18px; background-color: #b27552; transform: rotate(-6deg); }
+.volume:nth-child(3n) { height: 12px; background-color: #746180; }
+.leaf[data-side="right"] .volume { background-color: #87585a; }
+.leaf[data-side="right"] .volume:nth-child(even) { background-color: #6a8793; }
+.owl {
+  position: absolute;
+  width: auto;
+  height: 78%;
+  left: 50%;
+  bottom: 17%;
+  aspect-ratio: 151 / 203;
+  /* The perched owl is the first cutout in the moonlit reading room cast atlas. */
+  background-size: 678.15% 150.25%;
+  background-position: .2291% 1.961%;
+  transform: translateX(-50%);
+  transform-origin: bottom;
+}
+.ribbon {
+  position: absolute;
+  width: 7%;
+  height: 23%;
+  left: 47%;
+  bottom: -4%;
+  background: #739d98;
+  clip-path: polygon(40% 0, 100% 10%, 63% 100%, 42% 70%, 3% 80%);
+}
+.sky { position: absolute; inset: 0 13% 24%; }
+.constellation {
+  --starlight: #666e7e;
+  --ignite: 370ms;
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 14%;
+  top: 43%;
+  color: var(--starlight);
+  opacity: .43;
+}
+.constellation:nth-child(2) { left: 69%; top: 14%; --ignite: 500ms; }
+.constellation:nth-child(3) { left: 89%; top: 53%; --ignite: 620ms; }
+.constellation::before {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 1px;
+  top: 8px;
+  right: 8px;
+  transform: rotate(24deg);
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.constellation::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -16px;
+  width: 3px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+}
+.constellation:nth-child(2)::before { transform: rotate(-26deg); }
+.constellation:nth-child(2)::after { top: 13px; }
+.constellation span {
+  position: absolute;
+  inset: 4px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 64% 36%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 36%);
+}
+.constellation[data-lit] { --starlight: var(--light); opacity: 1; }
+.constellation[data-lit] span { inset: 1px; }
+.art[data-library-popup="quiet"] {
+  --paper: #c8c4ba;
+  --fold: #827f84;
+  --cloth: #665463;
+  --light: #c3b8a0;
+}
+.art[data-library-popup="quiet"] .owl { filter: saturate(.53) brightness(.8); }
+.art[data-library-popup="quiet"] .night { opacity: .48; }
+.art[data-library-popup="partial"] .night { opacity: .78; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .art:not([data-library-popup="quiet"]) .leaf { animation: unfold 480ms cubic-bezier(.2,.72,.25,1) both; }
+  .art:not([data-library-popup="quiet"]) .owl { animation: perch 500ms 100ms cubic-bezier(.21,.7,.27,1) both; }
+  .art:not([data-library-popup="quiet"]) .constellation[data-lit] { animation: light-star 310ms var(--ignite) ease-out both; }
+}
+@keyframes unfold {
+  from { transform: scaleX(var(--side)) rotateY(70deg); }
+}
+@keyframes perch {
+  from { opacity: .2; transform: translate(-50%, 4px) scaleY(.16); }
+  80% { opacity: 1; transform: translate(-50%, -1px) scaleY(1.03); }
+}
+@keyframes light-star {
+  from { opacity: 0; transform: scale(.6); }
+}

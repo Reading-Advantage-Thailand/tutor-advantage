@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { RuneMatchGame } from "@/components/games/vocabulary/rune-match/RuneMatchGame";
+import { Eye } from "lucide-react";
 import { hasUsableVocabulary } from "@/lib/games/lessonContent";
 import { TeachingEndCard } from "./TeachingEndCard";
 import { TEACHING_STAGE_HEIGHT, useStageScale } from "./teachingStageSize";
@@ -69,8 +70,8 @@ export function RuneMatchTeachingGame({ vocabulary, mode, fullscreen = false }: 
         restartOnComplete={mode === "teacher"}
         statusBanner={
           mode === "teacher" ? (
-            <div className="flex items-center gap-2 rounded-2xl border border-amber-300/40 bg-slate-950/90 p-2.5 text-xs font-black leading-snug text-amber-200 shadow-2xl backdrop-blur-md">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-sm text-slate-950">👀</span>
+            <div className="arcade-hud-panel flex items-center gap-2 rounded-xl p-2.5 text-xs font-bold leading-snug">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[var(--arcade-accent)] text-[var(--arcade-ink)]"><Eye aria-hidden="true" className="size-4" /></span>
               <span>โหมดสาธิต: คุณครูกำลังกดจับคู่เล่นสาธิตให้ดูสดบนหน้าจอ</span>
             </div>
           ) : undefined

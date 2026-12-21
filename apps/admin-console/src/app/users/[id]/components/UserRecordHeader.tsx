@@ -64,6 +64,9 @@ export function UserRecordHeader({
                 {statusLabel("userRole", user.role)}
               </span>
               <AdminStatusChip domain="account" status={user.accountStatus} size="md" />
+              {user.role === "TUTOR" && user.tutorApprovalStatus ? (
+                <AdminStatusChip domain="tutorApproval" status={user.tutorApprovalStatus} size="md" />
+              ) : null}
               {user.role === "TUTOR" ? <AdminStatusChip domain="verification" status={user.verificationStatus} size="md" /> : null}
               {pending > 0 ? (
                 <Chip tone="warning">{t("userHeader.pendingCount", { count: pending })}</Chip>

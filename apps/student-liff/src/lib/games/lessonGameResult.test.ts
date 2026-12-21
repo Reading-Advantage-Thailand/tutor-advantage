@@ -13,6 +13,34 @@ describe("toLessonGameResult", () => {
     expect(toLessonGameResult({ correctAnswers: 24, totalAttempts: 24 }, 1000).score).toBe(10);
   });
 
+  it.each([
+    [10, 10, 10],
+    [6, 10, 6],
+    [6, 6, 10],
+    [5, 6, 8],
+    [4, 6, 7],
+    [1, 2, 5],
+    [0, 6, 0],
+  ])("scales Dragon Flight %i/%i to %i points and preserves the actual counts", (correct, total, score) => {
+    expect(toLessonGameResult({ correctAnswers: correct, totalAttempts: total }, 1000, "dragon-flight"))
+      .toMatchObject({ score, correct, total });
+  });
+
+  it("keeps a perfect six-word round worth six points in other games", () => {
+    expect(toLessonGameResult({ correctAnswers: 6, totalAttempts: 6 }, 1000, "wizard-vs-zombie"))
+      .toMatchObject({ score: 6, correct: 6, total: 6 });
+  });
+
+  it("passes through customer results without changing lesson points", () => {
+    const potionRush = { served: 3, serviceMs: 37_550 };
+    expect(toLessonGameResult({
+      correctAnswers: 14,
+      totalAttempts: 14,
+      durationMs: 60_000,
+      potionRush,
+    }, 60_000)).toMatchObject({ score: 10, durationMs: 60_000, potionRush });
+  });
+
   it("keeps counts inside what the server accepts", () => {
     expect(toLessonGameResult({ correctAnswers: 4, totalAttempts: 240 }, 1000)).toMatchObject({ correct: 4, total: 100 });
     expect(toLessonGameResult({ correctAnswers: 120, totalAttempts: 240 }, 1000)).toMatchObject({ correct: 100, total: 100 });

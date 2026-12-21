@@ -21,6 +21,7 @@ import { thaiCopy } from "@/lib/thaiText";
 import { cn } from "@/lib/utils";
 import { InviteLinkCard } from "./invite-link-card";
 import { NetworkStructureSection } from "./network-structure";
+import { TeamCoachingSection } from "./team-coaching-section";
 import {
   EMPTY_NETWORK_SUMMARY,
   estimatePayoutBreakdown,
@@ -28,6 +29,7 @@ import {
   periodMonthToDate,
   treeRows,
   type NetworkResponse,
+  type TeamCoachingResponse,
   type TreeRow,
   type TutorSummary,
 } from "./network-data";
@@ -209,7 +211,13 @@ function TreeList({ rows }: { rows: TreeRow[] }) {
  * primary, "คัดลอกลิงก์") and the sponsor/upline list on the right. Phones
  * stack: strip, share, volume, tree, upline. Data comes from page.tsx.
  */
-export function NetworkView({ response }: { response: NetworkResponse | null }) {
+export function NetworkView({
+  response,
+  coaching = null,
+}: {
+  response: NetworkResponse | null;
+  coaching?: TeamCoachingResponse | null;
+}) {
   const summary = response?.summary || EMPTY_NETWORK_SUMMARY;
   const payout = estimatePayoutBreakdown(summary.estimatedPayoutTHB);
   const badgeBonus = summary.badgeBonusTHB ?? 0;
@@ -313,6 +321,8 @@ export function NetworkView({ response }: { response: NetworkResponse | null }) 
               />
             </Section>
           )}
+
+          {coaching && coaching.teamSize > 0 ? <TeamCoachingSection coaching={coaching} /> : null}
         </div>
 
         <Section

@@ -3,8 +3,8 @@
 # Build context must be the monorepo root:
 #   docker build -f services/learning-service/Dockerfile .
 # =============================================================
-FROM node:22.23.4-slim AS builder
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+FROM node:22.24.0-slim AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # Copy root package files
@@ -37,8 +37,8 @@ RUN npm run build -w learning-service
 # =============================================================
 # Stage 2: Runner (lean production image)
 # =============================================================
-FROM node:22.23.4-slim AS runner
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+FROM node:22.24.0-slim AS runner
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 ENV NODE_ENV=production

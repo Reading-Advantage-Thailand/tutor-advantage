@@ -4,19 +4,19 @@
   "description": "Finance & MLM Service for Tutor Advantage",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "ts-node-dev --respawn src/index.ts",
+    "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run --root ../.. services/finance-mlm-service/src"
   },
   "dependencies": {
-    "@google-cloud/storage": "^7.19.0",
+    "@google-cloud/storage": "^9.1.0",
     "@tutor-advantage/database": "*",
     "@tutor-advantage/shared-config": "*",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.22.3",
-    "express-rate-limit": "^8.5.2",
+    "express-rate-limit": "^8.7.6",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3"
   },

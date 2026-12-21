@@ -2,6 +2,15 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+export interface TutorApplicationSnapshot {
+  fullName?: string | null;
+  phoneNumber?: string | null;
+  lineId?: string | null;
+  teachingExperience?: string | null;
+  qualifications?: string | null;
+  submittedAt?: string | null;
+}
+
 /** Signed-in tutor, as resolved by the dashboard layout (server). */
 export interface ShellUser {
   tutorId: string;
@@ -9,6 +18,9 @@ export interface ShellUser {
   email?: string | null;
   avatarUrl?: string | null;
   verificationStatus?: string | null;
+  tutorApprovalStatus?: string | null;
+  tutorApprovalComment?: string | null;
+  tutorApplication?: TutorApplicationSnapshot | null;
 }
 
 /** Optional "create" action shown as a "+" icon button in the phone app bar. */

@@ -268,14 +268,14 @@ describe("Potion Rush belt", () => {
     startWithCustomer(longerOrders);
     usePotionRushStore.setState({
       conveyorItems: [
-        { ...ingredient("a"), x: 65, isHeld: true, holdingSlotIndex: 0 },
-        { ...ingredient("b"), x: 70 },
+        { ...ingredient("a"), x: 195, isHeld: true, holdingSlotIndex: 0 },
+        { ...ingredient("b"), x: 200 },
         { ...ingredient("c"), x: 300 },
       ],
     });
     store().handleHoldIngredient("c", 0);
-    expect(store().conveyorItems[0]).toMatchObject({ x: 170, isHeld: false });
-    expect(store().conveyorItems[2]).toMatchObject({ x: 65, isHeld: true, holdingSlotIndex: 0 });
+    expect(store().conveyorItems[0]).toMatchObject({ x: 300, isHeld: false });
+    expect(store().conveyorItems[2]).toMatchObject({ x: 195, y: 510, isHeld: true, holdingSlotIndex: 0 });
   });
 
   it("does not put a word taken out of a slot on top of another word", () => {
@@ -285,6 +285,15 @@ describe("Potion Rush belt", () => {
     });
     store().releaseHold("a");
     expect(store().conveyorItems[0]).toMatchObject({ x: 170, isHeld: false });
+  });
+
+  it("returns a word to the belt under its new station position after a resize", () => {
+    startWithCustomer(longerOrders);
+    usePotionRushStore.setState({
+      conveyorItems: [{ ...ingredient("a"), x: 195, isHeld: true, holdingSlotIndex: 0 }, { ...ingredient("b"), x: 400 }],
+    });
+    store().releaseHold("a", 780);
+    expect(store().conveyorItems[0]).toMatchObject({ x: 500, isHeld: false });
   });
 });
 

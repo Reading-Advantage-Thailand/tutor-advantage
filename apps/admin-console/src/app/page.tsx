@@ -133,6 +133,15 @@ const QUEUES: QueueDef[] = [
     tone: "amber",
   },
   {
+    key: "tutorApprovals",
+    title: t("dashboard.queueTutorApprovalsTitle"),
+    hint: t("dashboard.queueTutorApprovalsHint"),
+    href: "/users?role=TUTOR&tutorApproval=PENDING",
+    icon: UserCheck,
+    tone: "brand",
+    adminOnly: true,
+  },
+  {
     key: "verifications",
     title: t("dashboard.queueVerificationsTitle"),
     hint: t("dashboard.queueVerificationsHint"),
