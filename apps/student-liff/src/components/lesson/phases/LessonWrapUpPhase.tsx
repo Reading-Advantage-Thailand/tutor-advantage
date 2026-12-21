@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Mic } from 'lucide-react';
+import { useSoundEffects } from '@tutor-advantage/ui/hooks/useSoundEffects';
+import { useHaptics } from '@tutor-advantage/ui/hooks/useHaptics';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { LessonParticipant } from '@/hooks/useLessonSocket';
@@ -30,6 +32,17 @@ interface LessonWrapUpPhaseProps {
  */
 export function LessonWrapUpPhase({ participants, studentId, classBookCycleId, articleId }: LessonWrapUpPhaseProps) {
   const router = useRouter();
+  const { play } = useSoundEffects();
+  const { notify } = useHaptics();
+  const celebratedRef = useRef(false);
+
+  useEffect(() => {
+    if (celebratedRef.current) return;
+    celebratedRef.current = true;
+    play('celebration');
+    notify('success');
+  }, [play, notify]);
+
   const ranking = rankParticipants(participants, studentId);
   const score = ranking.myScore;
   const celebration = getWrapUpCelebration({

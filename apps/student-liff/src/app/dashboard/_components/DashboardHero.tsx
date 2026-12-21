@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Flame, Moon, Sun } from "lucide-react";
+import { Flame, Moon, Star, Sun } from "lucide-react";
 import { Chip, UserAvatar } from "@/components/mobile";
 import { ReedyMini } from "@/components/mascot/ReedyMini";
 import { t } from "@/lib/i18n";
@@ -24,6 +24,8 @@ export interface DashboardHeroProps {
   /** Book/CEFR of the featured class; hidden when null. */
   levelLabel: string | null;
   weekStreak: number;
+  /** Safe-V1 earned stars count (unified with streak inside the hero's single sunshine group). */
+  stars?: number;
   /** Summary still loading: reserve the chip row so nothing jumps when it arrives. */
   chipsLoading?: boolean;
   /**
@@ -97,12 +99,14 @@ export function DashboardHero({
   pictureUrl,
   levelLabel,
   weekStreak,
+  stars = 0,
   chipsLoading = false,
   reedy = null,
 }: DashboardHeroProps) {
   const greetingKey = getGreetingKey(new Date().getHours());
   const GreetingIcon = greetingKey === "dashboard.evening" ? Moon : Sun;
-  const showChips = Boolean(levelLabel) || weekStreak > 0;
+  const showRewardPill = weekStreak > 0 || stars > 0;
+  const showChips = Boolean(levelLabel) || showRewardPill;
 
   return (
     <header className={cn(HERO_CLASS, !reedy && HERO_NO_REEDY_CLASS)}>
@@ -126,10 +130,27 @@ export function DashboardHero({
               {levelLabel}
             </Chip>
           ) : null}
-          {weekStreak > 0 ? (
-            <Chip tone="sun" size="md" icon={Flame}>
-              {weekStreak} {t("dashboard.weekStreakSuffix")}
-            </Chip>
+          {showRewardPill ? (
+            <span
+              data-reward-group="sunshine"
+              className="inline-flex h-8 items-center gap-2 rounded-full bg-accent-solid px-3 font-sans text-[14px] font-semibold leading-none text-on-accent tabular-nums shadow-[inset_0_0_0_1.5px_var(--accent-edge)]"
+            >
+              {weekStreak > 0 ? (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <Flame aria-hidden="true" className="size-4 shrink-0 fill-current" strokeWidth={2} />
+                  {weekStreak} {t("dashboard.weekStreakSuffix")}
+                </span>
+              ) : null}
+              {weekStreak > 0 && stars > 0 ? (
+                <span aria-hidden="true" className="h-3.5 w-px bg-on-accent/25" />
+              ) : null}
+              {stars > 0 ? (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <Star aria-hidden="true" className="size-4 shrink-0 fill-current" strokeWidth={2} />
+                  {stars} {t("dashboard.pathStarsUnit")}
+                </span>
+              ) : null}
+            </span>
           ) : null}
         </div>
       ) : null}

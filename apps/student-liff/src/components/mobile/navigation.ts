@@ -10,8 +10,8 @@
  *   and therefore never exits the app or does nothing.
  */
 
-/** The four bottom-tab destinations, in display order. */
-export const TAB_ROOTS = ["/dashboard", "/classes", "/progress", "/profile"] as const;
+/** The four bottom-tab destinations, in display order (Tutor Advantage 2.0 IA). */
+export const TAB_ROOTS = ["/dashboard", "/practice", "/classes", "/profile"] as const;
 
 export type TabRoot = (typeof TAB_ROOTS)[number];
 

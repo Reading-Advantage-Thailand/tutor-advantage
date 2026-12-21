@@ -8,7 +8,7 @@ import { t, type I18nKey } from "@/lib/i18n";
 import type { QrCtaMode } from "@/lib/paymentFlow";
 import { cn } from "@/lib/utils";
 import { AmountCard } from "./AmountCard";
-import { PaymentStepCaption } from "./PaymentStepCaption";
+import { CheckoutStepper } from "./CheckoutStepper";
 import { QrCountdown } from "./QrCountdown";
 import { keepThaiWords } from "./ThaiText";
 
@@ -140,9 +140,13 @@ export function PromptPayStep({
   return (
     <Screen>
       <AppBar title={t("payment.promptpay.title")} onBack={onBack} />
-      <PaymentStepCaption step={2} />
+      <CheckoutStepper
+        currentStep={2}
+        subStepLabel="สแกน PromptPay QR"
+        className="mx-auto w-full max-w-3xl"
+      />
       {/* Phone: one column. ≥ 768 (the full app column): the QR card left, status and the how-to right. */}
-      <div className="grid gap-5 px-4 pt-4 pb-6 md:grid-cols-2 md:items-start">
+      <div className="mx-auto grid w-full max-w-3xl gap-5 px-4 pt-4 pb-6 md:grid-cols-2 md:items-start">
         {/* The QR card: amount, the white scan box, the countdown and the save action. */}
         <section
           className="flex flex-col items-center gap-4 rounded-[var(--radius-card)] border-[1.5px] border-clay-rim bg-surface px-4 pt-5 pb-5 shadow-[var(--shadow-card)] max-[359px]:px-2.5"
@@ -242,17 +246,19 @@ export function PromptPayStep({
       </div>
 
       <BottomActionBar>
-        <Button
-          id="btn-confirm-promptpay"
-          variant="brand"
-          size="cta-lg"
-          className="flex-1"
-          loading={busy}
-          onClick={onPrimary}
-        >
-          {ctaMode === "regenerate" ? <RotateCw aria-hidden="true" /> : null}
-          {t(CTA_LABEL[ctaMode])}
-        </Button>
+        <div className="mx-auto flex w-full max-w-3xl">
+          <Button
+            id="btn-confirm-promptpay"
+            variant="brand"
+            size="cta-lg"
+            className="flex-1"
+            loading={busy}
+            onClick={onPrimary}
+          >
+            {ctaMode === "regenerate" ? <RotateCw aria-hidden="true" /> : null}
+            {t(CTA_LABEL[ctaMode])}
+          </Button>
+        </div>
       </BottomActionBar>
     </Screen>
   );

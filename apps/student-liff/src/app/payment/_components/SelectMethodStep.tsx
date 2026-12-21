@@ -11,9 +11,9 @@ import type { OrderDisplay, PaymentMethod } from "@/lib/paymentFlow";
 import { cn } from "@/lib/utils";
 import { businessContact } from "@/lib/businessContact";
 import { PaymentPolicyNotice } from "@/components/legal/PaymentPolicyNotice";
+import { CheckoutStepper } from "./CheckoutStepper";
 import { DiscountCodeCard, type DiscountCodeCardProps } from "./DiscountCodeCard";
 import { OrderSummaryCard } from "./OrderSummaryCard";
-import { PaymentStepCaption } from "./PaymentStepCaption";
 import { keepThaiWords } from "./ThaiText";
 import type { LoadStatus } from "./usePaymentFlow";
 
@@ -195,8 +195,8 @@ export function SelectMethodStep({
   return (
     <Screen>
       <AppBar title={t("payment.select.title")} back fallbackHref={backHref} />
-      <PaymentStepCaption step={1} />
-      <div className="flex flex-col gap-5 px-4 pt-4 pb-6">
+      <CheckoutStepper currentStep={2} className="mx-auto w-full max-w-2xl" />
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pt-4 pb-6">
         <OrderSummaryCard
           status={classStatus}
           display={display}
@@ -235,18 +235,20 @@ export function SelectMethodStep({
       </div>
 
       <BottomActionBar>
-        <Button
-          id="btn-proceed-payment"
-          variant="brand"
-          size="cta-lg"
-          className="flex-1"
-          disabled={!canProceed || !policyAccepted}
-          loading={proceedLoading}
-          onClick={onProceed}
-        >
-          {free ? `${t("payment.discount.confirmPay")} ${formatSatang(0)}` : t("payment.select.proceed")}
-          {proceedLoading ? null : <ChevronRight aria-hidden="true" />}
-        </Button>
+        <div className="mx-auto flex w-full max-w-2xl">
+          <Button
+            id="btn-proceed-payment"
+            variant="brand"
+            size="cta-lg"
+            className="flex-1"
+            disabled={!canProceed || !policyAccepted}
+            loading={proceedLoading}
+            onClick={onProceed}
+          >
+            {free ? `${t("payment.discount.confirmPay")} ${formatSatang(0)}` : t("payment.select.proceed")}
+            {proceedLoading ? null : <ChevronRight aria-hidden="true" />}
+          </Button>
+        </div>
       </BottomActionBar>
     </Screen>
   );

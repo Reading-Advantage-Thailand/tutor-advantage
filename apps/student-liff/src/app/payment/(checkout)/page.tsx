@@ -28,6 +28,8 @@ function PaymentFlowScreen(params: PaymentFlowParams) {
           amountSatang={flow.amountSatang}
           method={flow.receiptMethod}
           classId={flow.lessonClassId}
+          cycleId={params.cycleId || null}
+          bookLabel={flow.display.cefr}
         />
       );
     case "result":

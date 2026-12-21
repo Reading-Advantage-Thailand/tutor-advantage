@@ -4,7 +4,7 @@ import { ShieldCheck } from "lucide-react";
 import { AppBar, BottomActionBar, IconTile, Notice, Screen, TextField } from "@/components/mobile";
 import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n";
-import { PaymentStepCaption } from "./PaymentStepCaption";
+import { CheckoutStepper } from "./CheckoutStepper";
 import { ThaiText } from "./ThaiText";
 
 export interface AgeCheckStepProps {
@@ -41,10 +41,14 @@ export function AgeCheckStep({
   return (
     <Screen>
       <AppBar title={t("payment.ageCheck.title")} onBack={onBack} />
-      <PaymentStepCaption step={2} />
+      <CheckoutStepper
+        currentStep={2}
+        subStepLabel="ยืนยันข้อมูลผู้เรียน (PDPA)"
+        className="mx-auto w-full max-w-2xl"
+      />
       <form
         id="payment-age-form"
-        className="flex flex-col gap-5 px-4 pt-4 pb-6"
+        className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pt-4 pb-6"
         onSubmit={(event) => {
           event.preventDefault();
           if (canSubmit && !loading) onSubmit();
@@ -102,18 +106,20 @@ export function AgeCheckStep({
       </form>
 
       <BottomActionBar>
-        <Button
-          id="btn-submit-age-check"
-          type="submit"
-          form="payment-age-form"
-          variant="brand"
-          size="cta-lg"
-          className="flex-1"
-          disabled={!canSubmit}
-          loading={loading}
-        >
-          {loading ? t("payment.ageCheck.saving") : t("payment.ageCheck.continuePayment")}
-        </Button>
+        <div className="mx-auto flex w-full max-w-2xl">
+          <Button
+            id="btn-submit-age-check"
+            type="submit"
+            form="payment-age-form"
+            variant="brand"
+            size="cta-lg"
+            className="flex-1"
+            disabled={!canSubmit}
+            loading={loading}
+          >
+            {loading ? t("payment.ageCheck.saving") : t("payment.ageCheck.continuePayment")}
+          </Button>
+        </div>
       </BottomActionBar>
     </Screen>
   );

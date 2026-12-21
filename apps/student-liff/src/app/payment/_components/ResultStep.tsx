@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, CreditCard, DoorOpen, Home, RotateCw, ShieldCheck, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, CreditCard, DoorOpen, Home, RotateCw, ShieldCheck, Sparkles, XCircle } from "lucide-react";
+import { ReedyMascot } from "@tutor-advantage/ui";
 import {
   AppBar,
   BottomActionBar,
@@ -14,12 +15,12 @@ import {
 } from "@/components/mobile";
 import { Confetti } from "@/components/celebrate/Confetti";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { lessonLobbyHref } from "@/lib/classAccess";
-import { formatSatang } from "@/lib/format";
+import { formatSatang, noOrphan } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { getChargeFailureKey, getPaymentMethodLabelKey } from "@/lib/paymentFlow";
 import { cn } from "@/lib/utils";
-import { PaymentStepCaption } from "./PaymentStepCaption";
+import { buildEnrollmentSuccessAction } from "./checkoutHelpers";
+import { CheckoutStepper } from "./CheckoutStepper";
 import { ThaiText } from "./ThaiText";
 
 /* ─── Card result (3DS return: pending / failed) ─────────────────────────── */
@@ -50,7 +51,11 @@ export function CardResultStep({
   return (
     <Screen>
       <AppBar title={t("payment.result.title")} onBack={onChangeMethod} />
-      <PaymentStepCaption step={3} />
+      <CheckoutStepper
+        currentStep={2}
+        subStepLabel="ตรวจสอบผลการชำระผ่านบัตร"
+        className="mx-auto w-full max-w-2xl"
+      />
       <div role="status" aria-live="polite" className="flex flex-1 flex-col">
         <StatusScreen
           icon={failed ? XCircle : Clock}
@@ -65,7 +70,7 @@ export function CardResultStep({
         />
       </div>
       <BottomActionBar>
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-1 flex-col gap-2.5">
           {failed ? (
             <Button variant="brand" size="cta-lg" className="w-full" onClick={onRetryCard}>
               <CreditCard aria-hidden="true" />
@@ -96,6 +101,10 @@ export interface SuccessStepProps {
   method: string;
   /** The class the enrollment is in (null = unknown: home only). */
   classId: string | null;
+  /** Optional book cycle ID for routing Storytime classes back to the exact week view. */
+  cycleId?: string | null;
+  /** Optional book title/code label used to detect Storytime enrollment routing. */
+  bookLabel?: string | null;
 }
 
 function ReceiptRow({ label, children }: { label: string; children: ReactNode }) {
@@ -107,22 +116,48 @@ function ReceiptRow({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-/** Receipt after a successful payment (or an already-active enrollment): the class is open now. */
-export function SuccessStep({ classTitle, tutor, amountSatang, method, classId }: SuccessStepProps) {
+/**
+ * Receipt + joyful celebration after a successful payment (or active/฿0
+ * enrollment). Reedy cheer + canvas confetti (honors prefers-reduced-motion)
+ * + at most ONE sunshine reward pill on the view.
+ */
+export function SuccessStep({
+  classTitle,
+  tutor,
+  amountSatang,
+  method,
+  classId,
+  cycleId = null,
+  bookLabel = null,
+}: SuccessStepProps) {
+  const nextAction = buildEnrollmentSuccessAction({ classId, cycleId, bookLabel, classTitle });
+
   return (
     <Screen>
       <Confetti intensity="big" origin={{ x: 0.5, y: 0.25 }} />
       <AppBar title={t("payment.select.title")} />
-      <PaymentStepCaption step={3} />
-      <StatusScreen
-        icon={CheckCircle2}
-        mascot="cheer"
-        tone="brand"
-        title={t("payment.success.title")}
-        description={t("payment.success.description")}
-        className="justify-start pt-6 pb-6"
+      <CheckoutStepper currentStep={2} completed className="mx-auto w-full max-w-2xl" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-4 pt-6 pb-6 text-center"
       >
-        <div className="rounded-[var(--radius-card)] border-[1.5px] border-clay-rim bg-surface text-left shadow-[var(--shadow-card)]">
+        <ReedyMascot mood="cheer" size="lg" decorative />
+        <h2 className="mt-4 font-heading text-2xl leading-[1.3] font-bold text-balance text-fg">
+          ยินดีต้อนรับสู่ {noOrphan(classTitle)}
+        </h2>
+        <p className="mt-1.5 max-w-[320px] text-[15px] leading-[1.6] text-balance text-fg-muted">
+          {t("payment.success.description")} พร้อมเริ่มบทเรียนแรกได้เลยนะ
+        </p>
+        <span
+          data-reward-group="sunshine"
+          className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-solid px-4 text-sm leading-none font-semibold text-on-accent shadow-[inset_0_0_0_1.5px_var(--accent-edge)]"
+        >
+          <Sparkles aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.4} />
+          ปลดล็อกบทเรียนแล้ว
+        </span>
+
+        <div className="mt-5 w-full rounded-[var(--radius-card)] border-[1.5px] border-clay-rim bg-surface text-left shadow-[var(--shadow-card)]">
           {amountSatang !== null ? (
             <div className="flex flex-col items-center gap-0.5 border-b-[1.5px] border-hairline px-5 pt-4 pb-3.5 text-center">
               <span className="text-sm leading-[1.6] text-fg-muted">{t("payment.success.amountLabel")}</span>
@@ -141,17 +176,17 @@ export function SuccessStep({ classTitle, tutor, amountSatang, method, classId }
           </dl>
         </div>
         <p className="mt-4 text-sm leading-[1.6] text-fg-muted">{t("payment.success.lineNotice")}</p>
-      </StatusScreen>
+      </div>
       <BottomActionBar>
-        {classId ? (
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        {nextAction ? (
+          <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-1 flex-col gap-2.5">
             <Link
-              href={lessonLobbyHref(classId)}
+              href={nextAction.href}
               id="btn-enter-lesson"
               className={cn(buttonVariants({ variant: "brand", size: "cta-lg" }), "w-full")}
             >
-              <DoorOpen aria-hidden="true" />
-              {t("payment.success.lessonCta")}
+              {nextAction.isStorytime ? <BookOpen aria-hidden="true" /> : <DoorOpen aria-hidden="true" />}
+              {nextAction.label}
             </Link>
             <Link
               href="/dashboard"
@@ -159,18 +194,20 @@ export function SuccessStep({ classTitle, tutor, amountSatang, method, classId }
               className={cn(buttonVariants({ variant: "outline", size: "touch" }), "w-full")}
             >
               <Home aria-hidden="true" />
-              {t("payment.success.dashboardCta")}
+              ไปเส้นทางการเรียนรู้
             </Link>
           </div>
         ) : (
-          <Link
-            href="/dashboard"
-            id="btn-go-dashboard"
-            className={cn(buttonVariants({ variant: "brand", size: "cta-lg" }), "flex-1")}
-          >
-            <Home aria-hidden="true" />
-            {t("payment.success.dashboardCta")}
-          </Link>
+          <div className="mx-auto flex w-full max-w-2xl">
+            <Link
+              href="/dashboard"
+              id="btn-go-dashboard"
+              className={cn(buttonVariants({ variant: "brand", size: "cta-lg" }), "flex-1")}
+            >
+              <Home aria-hidden="true" />
+              {t("payment.success.dashboardCta")}
+            </Link>
+          </div>
         )}
       </BottomActionBar>
     </Screen>

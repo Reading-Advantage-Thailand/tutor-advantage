@@ -1,5 +1,6 @@
 import { AppBar, BottomActionBar, ListGroup, ListRowSkeleton, LoadingAnnouncement, Screen, Skeleton } from "@/components/mobile";
 import { t } from "@/lib/i18n";
+import { CheckoutStepper } from "./CheckoutStepper";
 
 /** The enroll app bar: back goes to the previous screen, or Home for a deep link. */
 export function EnrollAppBar() {
@@ -15,6 +16,7 @@ export function EnrollSkeleton({ label }: { label?: string }) {
   return (
     <Screen>
       <EnrollAppBar />
+      <CheckoutStepper currentStep={1} className="mx-auto w-full max-w-2xl" />
       <LoadingAnnouncement label={label} />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-2 pb-6" aria-hidden="true">
         <div className="rounded-[var(--radius-card)] border-[1.5px] border-clay-rim bg-surface-muted p-5">

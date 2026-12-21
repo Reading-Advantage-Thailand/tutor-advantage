@@ -7,7 +7,7 @@ import { formatSatang } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { hasAllCardFields, type CardFields } from "@/lib/paymentFlow";
 import { AmountCard } from "./AmountCard";
-import { PaymentStepCaption } from "./PaymentStepCaption";
+import { CheckoutStepper } from "./CheckoutStepper";
 import { PaymentPolicyNotice } from "@/components/legal/PaymentPolicyNotice";
 
 export interface CardFormStepProps {
@@ -45,10 +45,14 @@ export function CardFormStep({
   return (
     <Screen>
       <AppBar title={t("payment.card.title")} onBack={onBack} />
-      <PaymentStepCaption step={2} />
+      <CheckoutStepper
+        currentStep={2}
+        subStepLabel="กรอกข้อมูลบัตรอย่างปลอดภัย"
+        className="mx-auto w-full max-w-2xl"
+      />
       <form
         id={FORM_ID}
-        className="flex flex-col gap-5 px-4 pt-4 pb-6"
+        className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pt-4 pb-6"
         autoComplete="on"
         onSubmit={(event) => {
           event.preventDefault();
@@ -137,18 +141,20 @@ export function CardFormStep({
       </form>
 
       <BottomActionBar>
-        <Button
-          id="btn-confirm-card"
-          type="submit"
-          form={FORM_ID}
-          variant="brand"
-          size="cta-lg"
-          className="flex-1"
-          disabled={!complete}
-          loading={loading}
-        >
-          {loading ? t("payment.card.processing") : payLabel}
-        </Button>
+        <div className="mx-auto flex w-full max-w-2xl">
+          <Button
+            id="btn-confirm-card"
+            type="submit"
+            form={FORM_ID}
+            variant="brand"
+            size="cta-lg"
+            className="flex-1"
+            disabled={!complete}
+            loading={loading}
+          >
+            {loading ? t("payment.card.processing") : payLabel}
+          </Button>
+        </div>
       </BottomActionBar>
     </Screen>
   );
