@@ -28,8 +28,8 @@
   },
   "devDependencies": {
     "@types/supertest": "^7.2.1",
-    "@typescript-eslint/eslint-plugin": "8.75.0",
-    "@typescript-eslint/parser": "8.75.0",
+    "@typescript-eslint/eslint-plugin": "8.76.0",
+    "@typescript-eslint/parser": "8.76.0",
     "@vitest/coverage-v8": "^4.1.6",
     "concurrently": "^9.2.1",
     "jsdom": "^29.1.1",

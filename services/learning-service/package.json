@@ -20,11 +20,11 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
-    "openai": "^7.72.0",
+    "openai": "^7.77.0",
     "pg": "^8.23.1",
     "socket.io": "^4.8.4",
     "uuid": "^13.0.0",
-    "ws": "^8.23.2"
+    "ws": "^8.23.3"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
