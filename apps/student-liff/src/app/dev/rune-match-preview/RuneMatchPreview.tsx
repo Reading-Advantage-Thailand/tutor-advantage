@@ -59,7 +59,7 @@ export function RuneMatchPreview() {
           </div>
           <button
             onClick={() => setCompletedResult(null)}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs"
+            className="px-4 py-2 bg-brand-solid hover:bg-brand-solid-pressed text-on-brand font-bold rounded-lg text-xs"
           >
             Play Again
           </button>

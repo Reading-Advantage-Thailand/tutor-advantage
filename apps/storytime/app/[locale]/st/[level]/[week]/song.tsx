@@ -270,16 +270,16 @@ export function StorytimeSong({
               aria-current={active ? "true" : undefined}
               className={
                 active
-                  ? "flex items-center gap-3 rounded-2xl border-2 border-[var(--st-lyric-active-border)] bg-[var(--st-lyric-active-bg)] p-3 text-[var(--st-lyric-active-fg)]"
-                  : "flex items-center gap-3 rounded-2xl border-2 border-transparent p-3 text-fg"
+                  ? "grid min-h-12 grid-cols-[24px_minmax(0,1fr)] items-start gap-x-3 rounded-2xl border-2 border-[var(--st-lyric-active-border)] bg-[var(--st-lyric-active-bg)] p-3 text-[var(--st-lyric-active-fg)]"
+                  : "grid min-h-12 grid-cols-[24px_minmax(0,1fr)] items-start gap-x-3 rounded-2xl border-2 border-transparent p-3 text-fg"
               }
             >
               {active ? (
-                <Music data-lyric-icon className="size-5 shrink-0 text-brand-fg" strokeWidth={2.4} aria-hidden="true" />
+                <Music data-lyric-icon className="mt-1 size-5 justify-self-center text-brand-fg" strokeWidth={2.4} aria-hidden="true" />
               ) : (
-                <span className="size-5 shrink-0" aria-hidden="true" />
+                <span className="mt-1 size-5 justify-self-center" aria-hidden="true" />
               )}
-              <span className="flex flex-col">
+              <span className="flex min-w-0 flex-col">
                 <span className="text-lg" lang="en">
                   {line.text}
                 </span>

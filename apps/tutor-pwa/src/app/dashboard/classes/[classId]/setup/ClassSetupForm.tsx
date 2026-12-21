@@ -363,7 +363,7 @@ export function ClassSetupForm({
         </PanelCard>
       ) : null}
 
-      <StickyActions className="flex-col items-stretch gap-3 md:flex-row md:items-center">
+      <StickyActions className="flex-col items-stretch gap-3 md:flex-row md:items-center lg:static lg:bottom-auto lg:z-auto lg:border-clay-rim lg:bg-surface-elevated lg:shadow-[var(--shadow-card)]">
         {errorText ? (
           <p role="alert" className="flex items-start gap-1.5 text-[0.8125rem] font-medium text-danger-fg md:mr-auto">
             <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
