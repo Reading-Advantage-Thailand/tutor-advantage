@@ -63,6 +63,7 @@ import {
   getReferralDetails,
 } from "./controllers/enrollmentController";
 import { getDashboardSummary, getStudentProgress, getStudentArticle, generateStudentShareLink } from "./controllers/dashboardController";
+import { getStudentLearningHome, getTutorCockpit } from "./controllers/v2ReadController";
 import {
   getConversations,
   getMessages,
@@ -241,6 +242,8 @@ app.post("/v1/enroll/:referralToken", authMiddleware, enrollStudent);
 // Protected Dashboard API
 app.get("/v1/dashboard/summary", authMiddleware, getDashboardSummary);
 app.get("/v1/student/progress", authMiddleware, getStudentProgress);
+app.get("/v1/student/learning-home", authMiddleware, requireRoles("STUDENT"), getStudentLearningHome);
+app.get("/v1/tutor/cockpit", authMiddleware, requireRoles("TUTOR", "ADMIN"), getTutorCockpit);
 app.get("/v1/student/articles/:articleId", authMiddleware, getStudentArticle);
 app.post("/v1/student/share-link", authMiddleware, generateStudentShareLink);
 

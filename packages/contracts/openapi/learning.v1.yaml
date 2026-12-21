@@ -717,6 +717,39 @@ paths:
         "404": { $ref: "#/components/responses/AttendanceError" }
         "409": { $ref: "#/components/responses/AttendanceError" }
         "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/student/learning-home:
+    get:
+      summary: Unified Student Learning Home (classes, Adventure Path, Storytime, voice, Safe-V1 rewards)
+      description: Read-only parallel aggregation keeping /v1/dashboard/summary and /v1/student/progress unchanged.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: classId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: cycleId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: historyFrom, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: historyTo, in: query, required: false, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Learning home snapshot for the authenticated student
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentLearningHome" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/tutor/cockpit:
+    get:
+      summary: Unified Tutor Cockpit (learning summary, classes with schedules, setup queue, Storytime teaching days)
+      description: Aggregates learning-service data for Tutor Today Cockpit while keeping finance-mlm-service calls separate.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Tutor cockpit snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TutorCockpit" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
 components:
   securitySchemes:
@@ -1063,6 +1096,269 @@ components:
               type: string
             details:
               type: object
+    LearningHomeClassSummary:
+      type: object
+      additionalProperties: false
+      required:
+        [classId, name, status, tutorName, nextSession, bookId, bookName, bookCode,
+         seriesCefr, isStorytime, isLive, progressPercent, activeCycleId, cycles]
+      properties:
+        classId: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string }
+        tutorName: { type: string }
+        nextSession: { type: string }
+        bookId: { type: string, format: uuid }
+        bookName: { type: [string, "null"] }
+        bookCode: { type: [string, "null"] }
+        seriesCefr: { type: string }
+        isStorytime: { type: boolean }
+        isLive: { type: boolean }
+        liveArticleId: { type: [string, "null"] }
+        livePhase: { type: [integer, "null"] }
+        progressPercent: { type: integer, minimum: 0, maximum: 100 }
+        activeCycleId: { type: [string, "null"], format: uuid, description: "UUID when persisted ClassBookCycle exists; null for legacy base-book fallback" }
+        cycles:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, bookCode, cefr, sequence, status, hasAccess, completedCount, totalCount, percent, isComplete, isStorytime]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              bookCode: { type: [string, "null"] }
+              cefr: { type: string }
+              sequence: { type: integer, minimum: 1 }
+              status: { type: string }
+              hasAccess: { type: boolean }
+              completedCount: { type: integer, minimum: 0 }
+              totalCount: { type: integer, minimum: 0 }
+              percent: { type: integer, minimum: 0, maximum: 100 }
+              isComplete: { type: boolean }
+              isStorytime: { type: boolean }
+    LearningHomePendingPayment:
+      type: object
+      additionalProperties: false
+      required: [classId, name, status, tutorName, nextSession, bookName, bookCode, seriesCefr, priceThb]
+      properties:
+        classId: { type: string, format: uuid }
+        cycleId: { type: [string, "null"], format: uuid, description: "Populated only for active-enrollment book upgrades" }
+        name: { type: string }
+        status: { type: string }
+        tutorName: { type: string }
+        nextSession: { type: string }
+        bookName: { type: [string, "null"] }
+        bookCode: { type: [string, "null"] }
+        seriesCefr: { type: string }
+        priceThb: { type: number, minimum: 0 }
+        paymentExpiresAt: { type: [string, "null"], format: date-time }
+    AdventurePathNode:
+      type: object
+      additionalProperties: false
+      required: [nodeId, kind, order, title, state, isMilestone, href]
+      properties:
+        nodeId: { type: string }
+        kind: { type: string, enum: [article, storytime_week, storytime_review] }
+        order: { type: integer, minimum: 1 }
+        title: { type: string }
+        state: { type: string, enum: [done, current, available, locked] }
+        isMilestone: { type: boolean }
+        href: { type: string }
+        articleId: { type: [string, "null"] }
+        minutes: { type: [integer, "null"], minimum: 0 }
+        assessmentSupported: { type: boolean }
+        assessmentDone: { type: boolean }
+        week: { type: [integer, "null"], minimum: 1, maximum: 8 }
+        taughtDays: { type: array, items: { type: integer, minimum: 1, maximum: 5 } }
+        taught: { type: boolean }
+        launchable: { type: boolean }
+        storytimeParts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [part, completed]
+            properties:
+              part: { $ref: "#/components/schemas/StorytimePart" }
+              completed: { type: boolean }
+    StudentVoiceSummary:
+      type: object
+      additionalProperties: false
+      required: [enabled, cycleId, totalSeconds, unlockedSeconds, usedSeconds, remainingSeconds, completedArticles, completedSessionsCount, activeSession]
+      properties:
+        enabled: { type: boolean }
+        cycleId: { type: [string, "null"], format: uuid }
+        totalSeconds: { type: integer, minimum: 0 }
+        unlockedSeconds: { type: integer, minimum: 0 }
+        usedSeconds: { type: integer, minimum: 0 }
+        remainingSeconds: { type: integer, minimum: 0 }
+        completedArticles: { type: integer, minimum: 0 }
+        completedSessionsCount: { type: integer, minimum: 0 }
+        activeSession:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [sessionId, expiresAt, articleId, classBookCycleId]
+              properties:
+                sessionId: { type: string, format: uuid }
+                expiresAt: { type: string, format: date-time }
+                articleId: { type: string }
+                classBookCycleId: { type: string, format: uuid }
+    StudentRewardsSummary:
+      type: object
+      additionalProperties: false
+      required: [stars, starsBreakdown, weekStreak, weeklyActivity, badges]
+      properties:
+        stars: { type: integer, minimum: 0 }
+        starsBreakdown:
+          type: object
+          additionalProperties: false
+          required: [articles, storytimeParts, liveSessions, voiceSessions]
+          properties:
+            articles: { type: integer, minimum: 0 }
+            storytimeParts: { type: integer, minimum: 0 }
+            liveSessions: { type: integer, minimum: 0 }
+            voiceSessions: { type: integer, minimum: 0 }
+        weekStreak: { type: integer, minimum: 0 }
+        weeklyActivity:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, minutes, active]
+            properties:
+              day: { type: string }
+              minutes: { type: integer, minimum: 0 }
+              active: { type: boolean }
+        badges:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, unlockedAt]
+            properties:
+              code:
+                type: string
+                enum: [FIRST_STEP, VOICE_BUDDY, LIVE_STAR, TRIO_WEEK, HALFWAY_EXPLORER, BOOK_FINISHER, STEADY_READER, WEEK8_REVIEWER]
+              unlockedAt: { type: [string, "null"], format: date-time }
+    StudentLearningHome:
+      type: object
+      additionalProperties: false
+      required:
+        [generatedAt, activeEnrollments, selectedClassId, selectedCycleId, primaryClass,
+         classes, pendingPayments, adventurePath, voice, rewards, unreadMessages, todayHistory]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        activeEnrollments: { type: integer, minimum: 0 }
+        selectedClassId: { type: [string, "null"], format: uuid }
+        selectedCycleId: { type: [string, "null"] }
+        primaryClass:
+          oneOf:
+            - type: "null"
+            - { $ref: "#/components/schemas/LearningHomeClassSummary" }
+        classes: { type: array, items: { $ref: "#/components/schemas/LearningHomeClassSummary" } }
+        pendingPayments: { type: array, items: { $ref: "#/components/schemas/LearningHomePendingPayment" } }
+        adventurePath:
+          type: object
+          additionalProperties: false
+          required: [classId, cycleId, bookTitle, bookCode, isStorytime, completedCount, totalCount, percent, nodes]
+          properties:
+            classId: { type: [string, "null"], format: uuid }
+            cycleId: { type: [string, "null"] }
+            bookTitle: { type: [string, "null"] }
+            bookCode: { type: [string, "null"] }
+            isStorytime: { type: boolean }
+            completedCount: { type: integer, minimum: 0 }
+            totalCount: { type: integer, minimum: 0 }
+            percent: { type: integer, minimum: 0, maximum: 100 }
+            nodes: { type: array, items: { $ref: "#/components/schemas/AdventurePathNode" } }
+        voice: { $ref: "#/components/schemas/StudentVoiceSummary" }
+        rewards: { $ref: "#/components/schemas/StudentRewardsSummary" }
+        unreadMessages: { type: integer, minimum: 0 }
+        todayHistory: { type: array, items: { type: object, additionalProperties: true } }
+    TutorCockpitClass:
+      type: object
+      additionalProperties: false
+      required:
+        [id, classId, name, book, bookTitle, bookId, bookCode, cefrLevel, status,
+         students, enrolledCount, capacity, maxStudents, packagePriceSatang,
+         nextSession, scheduleData, startsAt, endsAt, isDemo, expiresAt,
+         referralToken, setupRequired, isLive, isStorytime, storytime]
+      properties:
+        id: { type: string, format: uuid }
+        classId: { type: string, format: uuid }
+        name: { type: string }
+        book: { type: string }
+        bookTitle: { type: string }
+        bookId: { type: string, format: uuid }
+        bookCode: { type: [string, "null"] }
+        cefrLevel: { type: [string, "null"] }
+        status: { type: string }
+        students: { type: integer, minimum: 0 }
+        enrolledCount: { type: integer, minimum: 0 }
+        capacity: { type: integer, minimum: 0 }
+        maxStudents: { type: integer, minimum: 0 }
+        packagePriceSatang: { $ref: "#/components/schemas/NonNegativeSatang" }
+        nextSession: { type: string }
+        scheduleData: { type: [array, object, "null"] }
+        startsAt: { type: [string, "null"], format: date-time }
+        endsAt: { type: [string, "null"], format: date-time }
+        isDemo: { type: boolean }
+        expiresAt: { type: [string, "null"], format: date-time }
+        referralToken: { type: [string, "null"] }
+        setupRequired: { type: boolean }
+        isLive: { type: boolean }
+        isStorytime: { type: boolean }
+        storytime:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [cycleId, currentWeek, taughtDaysCount, totalDailyPlans, lastTaughtAt]
+              properties:
+                cycleId: { type: string, format: uuid }
+                currentWeek: { type: [integer, "null"], minimum: 1, maximum: 8 }
+                taughtDaysCount: { type: integer, minimum: 0, maximum: 40 }
+                totalDailyPlans: { type: integer, enum: [40] }
+                lastTaughtAt: { type: [string, "null"], format: date-time }
+    TutorClassNeedingSetup:
+      type: object
+      additionalProperties: false
+      required: [classId, title, bookTitle, activeStudents, setupRequiredAt]
+      properties:
+        classId: { type: string, format: uuid }
+        title: { type: string }
+        bookTitle: { type: [string, "null"] }
+        activeStudents: { type: integer, minimum: 0 }
+        setupRequiredAt: { type: string, format: date-time }
+    TutorCockpit:
+      type: object
+      additionalProperties: false
+      required: [generatedAt, summary, classes, classesNeedingSetup, storytimeTotals]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        summary:
+          type: object
+          additionalProperties: false
+          required: [openClasses, totalStudents, openSeats, classesThisWeek, unreadMessages]
+          properties:
+            openClasses: { type: integer, minimum: 0 }
+            totalStudents: { type: integer, minimum: 0 }
+            openSeats: { type: integer, minimum: 0 }
+            classesThisWeek: { type: integer, minimum: 0 }
+            unreadMessages: { type: integer, minimum: 0 }
+        classes: { type: array, items: { $ref: "#/components/schemas/TutorCockpitClass" } }
+        classesNeedingSetup: { type: array, items: { $ref: "#/components/schemas/TutorClassNeedingSetup" } }
+        storytimeTotals:
+          type: object
+          additionalProperties: false
+          required: [activeClasses, totalTaughtDays, totalPossibleDays]
+          properties:
+            activeClasses: { type: integer, minimum: 0 }
+            totalTaughtDays: { type: integer, minimum: 0 }
+            totalPossibleDays: { type: integer, minimum: 0 }
   responses:
     StorytimeError:
       description: Missing or invalid authentication, entitlement, target, or service availability

@@ -1,0 +1,55 @@
+{
+  "name": "@tutor-advantage/api-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js",
+      "default": "./dist/errors.js"
+    },
+    "./fetch": {
+      "types": "./dist/fetch.d.ts",
+      "import": "./dist/fetch.js",
+      "default": "./dist/fetch.js"
+    },
+    "./cachedResource": {
+      "types": "./dist/cachedResource.d.ts",
+      "import": "./dist/cachedResource.js",
+      "default": "./dist/cachedResource.js"
+    },
+    "./types/learningHome": {
+      "types": "./dist/types/learningHome.d.ts",
+      "import": "./dist/types/learningHome.js",
+      "default": "./dist/types/learningHome.js"
+    },
+    "./types/tutorCockpit": {
+      "types": "./dist/types/tutorCockpit.d.ts",
+      "import": "./dist/types/tutorCockpit.js",
+      "default": "./dist/types/tutorCockpit.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "^5.7.2"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
