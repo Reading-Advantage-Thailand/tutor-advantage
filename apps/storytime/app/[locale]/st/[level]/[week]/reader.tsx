@@ -508,9 +508,9 @@ export function StorytimeReader({
 
   const pendingFile = pendingIndex === null ? undefined : book.pages[pendingIndex]?.image?.file;
   const pageButtonClass = tutorBar ? `${barStyles.control} ${barStyles.pageTurn}` :
-    "min-h-12 rounded-xl border border-[#92400e] bg-[#92400e] px-4 text-white disabled:opacity-40";
+    "min-h-12 min-w-12 rounded-[var(--radius-ctl)] bg-brand-solid px-4 text-on-brand shadow-[0_var(--ledge)_0_var(--brand-solid-edge)] disabled:opacity-45 disabled:shadow-none";
   const audioButtonClass = tutorBar ? barStyles.control :
-    "min-h-12 rounded-xl border border-[#92400e] px-4 aria-pressed:border-amber-500 aria-pressed:bg-amber-100";
+    "min-h-12 rounded-[var(--radius-ctl)] border-[1.5px] border-clay-rim bg-surface-muted px-4 text-fg aria-pressed:border-2 aria-pressed:border-brand-solid aria-pressed:bg-brand-soft aria-pressed:text-brand-soft-fg";
   const selectedMode = tutorBar && mode === "myTurn" ? "myTurn" : pressedMode;
   const modeButtons = [
     { name: "listen", label: tutorBar?.listen ?? labels.readToMe, action: () => startNarration("listen") },
@@ -659,7 +659,7 @@ export function StorytimeReader({
             onTimeUpdate={onTimeUpdate}
           />
           {audioFailed ? (
-            <p role="alert" lang={locale} className="text-red-700">
+            <p role="alert" lang={locale} className="rounded-[var(--radius-ctl)] border border-danger-border bg-danger-bg px-3 py-2 text-[15px] leading-[1.6] text-danger-fg">
               {locale === "th" ? THAI_AUDIO_ERROR : labels.audioError}
             </p>
           ) : null}

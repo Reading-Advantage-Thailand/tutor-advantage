@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronDown, ChevronLeft, Volume2, VolumeX } from "lucide-react";
+import { useSoundEffects } from "@tutor-advantage/ui";
 import styles from "./student-week-header.module.css";
 
 type HeaderProps = {
@@ -13,30 +15,32 @@ type HeaderProps = {
   weekTitles?: Record<string, string>;
 };
 
-/** Let a learner revisit the same activity in another released week. */
+/** Reedy Universe unified Return Bar: back to Tutor Adventure Path + week switcher + sound toggle. */
 export function StudentWeekHeader({ locale, level, week, title, part, backHref, weeks, weekTitles }: HeaderProps) {
+  const { muted, setMuted } = useSoundEffects();
   const thai = locale === "th";
   const weekLabel = (number: number) => thai ? `สัปดาห์ที่ ${number}` : `Week ${number}`;
   const backLabel = thai ? "กลับไปยังคลาส Tutor" : "Return to Tutor class";
+  const muteLabel = muted
+    ? (thai ? "เปิดเสียงเอฟเฟกต์" : "Unmute sound effects")
+    : (thai ? "ปิดเสียงเอฟเฟกต์" : "Mute sound effects");
+
   function changeWeek(next: number) {
     if (next === week || (next !== 8 && !weeks.includes(next))) return;
     const route = next === 8 ? "review" : `st/${level}/${next}${part ? "?part=" + part : ""}`;
     window.location.assign(`/${locale}/tutor/${route}`);
   }
+
   return (
     <nav className={styles.bar} aria-label="Storytime">
       <a href={backHref} aria-label={backLabel} title={backLabel} className={styles.back}>
-        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m14.5 5-7 7 7 7" />
-        </svg>
+        <ChevronLeft aria-hidden="true" width={22} height={22} strokeWidth={2.5} />
       </a>
       <div className={styles.picker}>
         <div className={styles.context}>{thai ? "ระดับ" : "Level"} {level} · {weekLabel(week)}</div>
         <div className={styles.titleLine}>
           <h1 lang={week === 8 ? locale : "en"}>{title}</h1>
-          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m4 6 4 4 4-4" />
-          </svg>
+          <ChevronDown aria-hidden="true" width={16} height={16} strokeWidth={2.2} />
         </div>
         <select aria-label={thai ? "เลือกสัปดาห์" : "Choose week"} value={week} onChange={event => changeWeek(Number(event.target.value))}>
           {weeks.map(n => {
@@ -46,6 +50,18 @@ export function StudentWeekHeader({ locale, level, week, title, part, backHref, 
           <option value={8}>{weekLabel(8)} · {thai ? "ทบทวน" : "Review"}</option>
         </select>
       </div>
+      <button
+        type="button"
+        onClick={() => setMuted(!muted)}
+        aria-pressed={muted}
+        aria-label={muteLabel}
+        title={muteLabel}
+        className={styles.sfxBtn}
+      >
+        {muted
+          ? <VolumeX aria-hidden="true" width={20} height={20} strokeWidth={2.2} />
+          : <Volume2 aria-hidden="true" width={20} height={20} strokeWidth={2.2} />}
+      </button>
     </nav>
   );
 }

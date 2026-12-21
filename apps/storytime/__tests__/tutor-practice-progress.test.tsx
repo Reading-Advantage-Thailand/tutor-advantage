@@ -31,6 +31,7 @@ describe("Tutor activity completion", () => {
       openSong(locale);
       expect(await screen.findByRole("link", { name: label })).toHaveAttribute("href", backHref);
       expect(screen.queryByRole("button", { name: /Retry|ลองอีกครั้ง/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Finish song" }));
       expect(fetcher).toHaveBeenCalledTimes(1);
       expect(router.refresh).not.toHaveBeenCalled();
@@ -45,7 +46,11 @@ describe("Tutor activity completion", () => {
     fireEvent.click(await screen.findByRole("button", { name: "ลองอีกครั้ง" }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("+1 ดาว");
+    expect(screen.getByRole("status")).toHaveTextContent("ร้องเพลงจบแล้ว!");
     fireEvent.click(screen.getByRole("button", { name: "Finish song" }));
     expect(fetcher).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "เก่งมาก ไปต่อเลย" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

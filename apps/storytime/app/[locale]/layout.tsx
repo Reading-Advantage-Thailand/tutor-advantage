@@ -2,34 +2,33 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import localFont from "next/font/local";
 import { hasLocale } from "next-intl";
+import { ThemeVolumeProvider } from "@tutor-advantage/ui";
 import { routing } from "@/i18n/routing";
+import { StorytimeThemeSync } from "./theme-sync";
 import "../globals.css";
 import "../look.css";
 
-// Use the same Thai and Latin reading font as the Tutor app.
-const sarabun = localFont({
-  src: [
-    { path: "../look/fonts/Sarabun-Regular.ttf", weight: "400" },
-    { path: "../look/fonts/Sarabun-Bold.ttf", weight: "700" },
-  ],
-  variable: "--font-sarabun",
+// Reedy Universe 2.0 vendored fonts (zero Google Fonts requests).
+// Preload ONLY Noto Sans Thai Looped (102.3 KB <= 110 KB LINE WebView budget);
+// Kodchasan loads via @font-face with display: "swap" so initial preload stays under budget.
+const notoLooped = localFont({
+  src: "../look/fonts/NotoSansThaiLooped-Variable.woff2",
+  weight: "400 600",
+  variable: "--font-noto-thai-looped",
   display: "swap",
+  preload: true,
+  fallback: ["Noto Sans Thai", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Tahoma", "sans-serif"],
 });
 
-/**
- * The display faces of the look (option 1, Phase 2; the same OFL files that Primary uses):
- * Fredoka draws the Latin display text and Mitr the Thai display text. Sarabun stays the
- * reading face of the sentence, the read-along text, and the lyric lines.
- */
-const fredoka = localFont({
-  src: "../look/fonts/fredoka-latin.woff2",
-  variable: "--font-display-latin",
+const kodchasan = localFont({
+  src: [
+    { path: "../look/fonts/Kodchasan-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../look/fonts/Kodchasan-Bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-kodchasan",
   display: "swap",
-});
-const mitr = localFont({
-  src: "../look/fonts/mitr-500-thai.woff2",
-  variable: "--font-display-thai",
-  display: "swap",
+  preload: false,
+  fallback: ["Noto Sans Thai Looped", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Tahoma", "sans-serif"],
 });
 
 /**
@@ -52,9 +51,15 @@ export default async function LocaleLayout({
   return (
     <html
       lang={locale}
-      className={`${sarabun.variable} ${fredoka.variable} ${mitr.variable}`}
+      suppressHydrationWarning
+      className={`${notoLooped.variable} ${kodchasan.variable}`}
     >
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased bg-app text-fg [font-synthesis:none]">
+        <StorytimeThemeSync />
+        <ThemeVolumeProvider volume="storytime" className="min-h-dvh">
+          {children}
+        </ThemeVolumeProvider>
+      </body>
     </html>
   );
 }

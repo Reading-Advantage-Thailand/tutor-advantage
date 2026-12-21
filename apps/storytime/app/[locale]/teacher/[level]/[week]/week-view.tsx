@@ -55,10 +55,10 @@ export function TeacherWeekView({
     <ClipPlayerProvider mediaUrls={mediaUrls}>
       <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-8 p-6">
         <header className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold" lang="en">
+          <h1 className="font-heading text-3xl font-bold leading-[1.3] text-fg" lang="en">
             <LanguageRuns text={week.meta.title} lang="en" />
           </h1>
-          <p className="text-neutral-600" lang="en">
+          <p className="text-[15px] leading-[1.6] text-fg-muted" lang="en">
             Level {level}, week {weekNumber}
           </p>
         </header>
@@ -69,7 +69,7 @@ export function TeacherWeekView({
         {childViewLabel ? (
           <Link
             href={`${routePrefix}/st/${level}/${weekNumber}`}
-            className="inline-flex min-h-11 w-fit items-center rounded-xl border border-[#92400e] bg-[#fcd34d] px-4 py-2 font-semibold text-[#92400e]"
+            className="inline-flex min-h-12 w-fit items-center rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-brand-soft px-4 py-2 font-semibold text-brand-soft-fg shadow-[0_var(--ledge-sm)_0_var(--brand-soft-border)]"
           >
             {childViewLabel}
           </Link>
@@ -113,7 +113,7 @@ export function TeacherWeekView({
               return (
                 <li
                   key={word}
-                  className="rounded-full border border-[#92400e] bg-[#fcd34d] px-4 py-2 text-lg text-[#92400e]"
+                  className="rounded-full border-[1.5px] border-brand-soft-border bg-brand-soft px-4 py-2 text-lg font-semibold text-brand-soft-fg"
                   lang="en"
                 >
                   {clip ? (
@@ -170,7 +170,7 @@ export function TeacherWeekView({
                         role="img"
                         aria-label={caption}
                         lang="en"
-                        className="flex h-24 w-24 items-center justify-center rounded-xl border border-[#92400e] p-2 text-center text-sm"
+                        className="flex h-24 w-24 items-center justify-center rounded-xl border border-clay-rim bg-surface-muted p-2 text-center text-sm text-fg-muted"
                       >
                         <LanguageRuns text={caption} lang="en" />
                       </span>
@@ -188,26 +188,26 @@ export function TeacherWeekView({
             {week.scripts.map((script) => (
               <li
                 key={script.id}
-                className="flex items-center justify-between gap-4 rounded-2xl border border-[#92400e] p-4"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]"
               >
-                <span className="text-lg font-semibold" lang="en">
+                <span className="text-lg font-semibold text-fg" lang="en">
                   <LanguageRuns text={script.title.en} lang="en" />
                 </span>
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   {/* The child button of the day (plan task 6.2, round 10): it opens the child
                       page at that day, so a tap does not always open day 1. No label renders no
                       button. */}
                   {childViewLabel ? (
                     <Link
                       href={`${routePrefix}/st/${level}/${weekNumber}?day=${script.day}`}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-[#92400e] bg-[#fcd34d] px-4 py-2 font-semibold text-[#92400e]"
+                      className="inline-flex min-h-12 items-center rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-brand-soft px-4 py-2 font-semibold text-brand-soft-fg"
                     >
                       {childViewLabel}
                     </Link>
                   ) : null}
                   <Link
                     href={`${routePrefix}/teacher/${level}/${weekNumber}/${script.day}`}
-                    className="min-h-11 rounded-xl border border-[#92400e] bg-[#92400e] px-4 py-2 text-white"
+                    className="inline-flex min-h-12 items-center rounded-[var(--radius-ctl)] bg-brand-solid px-4 py-2 font-semibold text-on-brand shadow-[0_var(--ledge-sm)_0_var(--brand-solid-edge)]"
                     lang="en"
                   >
                     Open the lesson
@@ -221,24 +221,24 @@ export function TeacherWeekView({
         <section aria-label="The three materials" className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold" lang="en">The three materials</h2>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <li className="flex flex-col gap-1 rounded-2xl border border-[#92400e] p-4">
-              <span className="font-semibold" lang="en">The student book</span>
-              <span className="text-3xl font-semibold" lang="en">
+            <li className="flex flex-col gap-1 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]">
+              <span className="font-semibold text-brand-fg" lang="en">The student book</span>
+              <span className="font-heading text-3xl font-bold text-fg" lang="en">
                 <LanguageRuns text={print?.letterBox?.letter ?? ""} lang="en" />
               </span>
             </li>
             {readAlong ? (
-              <li className="flex flex-col gap-1 rounded-2xl border border-[#92400e] p-4">
-                <span className="font-semibold" lang="en">The read-along</span>
-                <span className="text-lg" lang="en">
+              <li className="flex flex-col gap-1 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]">
+                <span className="font-semibold text-brand-fg" lang="en">The read-along</span>
+                <span className="text-lg text-fg" lang="en">
                   <LanguageRuns text={readAlong.title} lang="en" />
                 </span>
               </li>
             ) : null}
             {decodable ? (
-              <li className="flex flex-col gap-1 rounded-2xl border border-[#92400e] p-4">
-                <span className="font-semibold" lang="en">The decodable</span>
-                <span className="text-lg" lang="en">
+              <li className="flex flex-col gap-1 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]">
+                <span className="font-semibold text-brand-fg" lang="en">The decodable</span>
+                <span className="text-lg text-fg" lang="en">
                   <LanguageRuns text={decodable.title} lang="en" />
                 </span>
               </li>

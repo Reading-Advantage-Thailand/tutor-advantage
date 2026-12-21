@@ -1,12 +1,9 @@
 @import "tailwindcss" source(none);
 @source "./";
 @source "../lib";
-
-/* Sarabun is the Thai-first app face (spec section 6). next/font in the locale layout self-hosts
-   it and exposes it as --font-sarabun, so the browser makes no request to a font provider. */
-@theme {
-  --font-sans: var(--font-sarabun), ui-sans-serif, system-ui, sans-serif;
-}
+@source "../../../packages/ui/src";
+@import "@tutor-advantage/design-tokens/base.css";
+@import "@tutor-advantage/design-tokens/storytime.css";
 
 /* The song stage (spec FR-8, AC-8.2). A laptop shows a 16:9 box that fills the column. A portrait
    phone shows a 9:16 box at most 75 percent of the screen height, with the phone poster. The

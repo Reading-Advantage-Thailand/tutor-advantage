@@ -16,10 +16,15 @@ function failedLaunch(status: 403 | 503, origin: string, locale: string | null, 
   return new Response(`<!doctype html><html lang="${en ? "en" : "th"}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
     <style>
-      body { margin: 0; background: #fffaf0; color: #3b1d0a; font: 1.125rem/1.6 system-ui, sans-serif; }
+      :root { color-scheme: light dark; }
+      body { margin: 0; background: #fffaf3; color: #13211f; font: 1.125rem/1.6 system-ui, sans-serif; }
       main { max-width: 32rem; margin: 12vh auto; padding: 0 1.25rem; }
-      h1 { font-size: 1.6rem; }
-      a { display: inline-block; padding: .6rem 1rem; border-radius: .75rem; background: #92400e; color: white; }
+      h1 { font-size: 1.6rem; line-height: 1.3; }
+      a { display: inline-flex; min-height: 48px; align-items: center; padding: .6rem 1.2rem; border-radius: 1.125rem; background: #007352; color: #fff; text-decoration: none; font-weight: 600; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #101c1b; color: #f3efe7; }
+        a { background: #3ccf98; color: #062a21; }
+      }
     </style>
     </head><body><main><h1>${title}</h1><p>${message}</p><a href="${origin}${returnPath}">${en ? "Return to Tutor" : "กลับไปยัง Tutor"}</a></main></body></html>`, { status, headers });
 }

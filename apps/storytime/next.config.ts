@@ -6,6 +6,7 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
   outputFileTracingIncludes: { "/*": ["./content/l2/*.json", "./app/look/fonts/OFL-*.txt"] },
+  transpilePackages: ["@tutor-advantage/design-tokens", "@tutor-advantage/ui"],
   async headers() {
     return [{
       source: "/:locale/tutor/:path*",

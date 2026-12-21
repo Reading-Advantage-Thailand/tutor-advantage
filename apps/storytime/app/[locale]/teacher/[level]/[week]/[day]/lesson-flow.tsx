@@ -306,16 +306,16 @@ function ShareMomentView({
       aria-label={SHARE_MOMENT_REGION}
       data-share-moment={shot.step}
       data-share-media={shot.media}
-      className="flex flex-col gap-2 rounded-2xl border border-[#92400e] bg-[#fffaf0] p-4"
+      className="flex flex-col gap-2 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]"
     >
-      <h3 className="text-lg font-semibold" data-share-label lang={pickLang(labels, thai)}>
+      <h3 className="text-lg font-semibold text-brand-fg" data-share-label lang={pickLang(labels, thai)}>
         <LanguageRuns text={pick(labels, thai)} lang={pickLang(labels, thai)} />
       </h3>
-      <p className="text-lg" lang={pickLang(share.caption, thai)}>
+      <p className="text-lg text-fg" lang={pickLang(share.caption, thai)}>
         <LanguageRuns text={pick(share.caption, thai)} lang={pickLang(share.caption, thai)} />
       </p>
       {consent ? (
-        <p className="text-neutral-700" lang={pickLang(SHARE_CONSENT_LINE, thai)}>
+        <p className="text-fg-muted" lang={pickLang(SHARE_CONSENT_LINE, thai)}>
           <LanguageRuns text={pick(SHARE_CONSENT_LINE, thai)} lang={pickLang(SHARE_CONSENT_LINE, thai)} />
         </p>
       ) : null}
@@ -357,7 +357,7 @@ function ClipControl({
       data-clip-url={url}
       aria-label={label}
       onClick={() => onPlay(url)}
-      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#92400e] bg-[#fcd34d] px-3 text-[#92400e]"
+      className="flex min-h-12 min-w-12 items-center justify-center rounded-full border-[1.5px] border-brand-soft-border bg-brand-soft px-3 font-semibold text-brand-soft-fg"
     >
       <span lang="en">Play clip</span>
     </button>
@@ -391,12 +391,12 @@ function RecallView({ day, recall, thai, mediaUrls, onPlay }: RecallViewProps) {
     <section
       aria-label="The recall cards"
       data-recall-day={day}
-      className="flex flex-col gap-3 rounded-2xl border border-[#92400e] bg-[#fffaf0] p-4"
+      className="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]"
     >
-      <h2 className="text-xl font-semibold" lang="en">
+      <h2 className="text-xl font-semibold text-brand-fg" lang="en">
         The recall cards
       </h2>
-      <p className="text-lg" lang={pickLang(recall.ask, thai)}>
+      <p className="text-lg text-fg" lang={pickLang(recall.ask, thai)}>
         <LanguageRuns text={pick(recall.ask, thai)} lang={pickLang(recall.ask, thai)} />
       </p>
       <ul className="flex flex-wrap gap-2">
@@ -405,7 +405,7 @@ function RecallView({ day, recall, thai, mediaUrls, onPlay }: RecallViewProps) {
             key={index}
             data-recall-card={index}
             lang="en"
-            className="flex items-center gap-2 rounded-full border border-[#92400e] bg-[#fcd34d] px-4 py-2 text-lg text-[#92400e]"
+            className="flex items-center gap-2 rounded-full border-[1.5px] border-brand-soft-border bg-brand-soft px-4 py-2 text-lg font-semibold text-brand-soft-fg"
           >
             <LanguageRuns text={card.text} lang="en" />
             {card.audio ? (
@@ -497,15 +497,15 @@ function StepView({
     >
       <header className="flex flex-wrap items-baseline gap-3">
         <span
-          className="rounded-full border border-[#92400e] bg-[#fcd34d] px-3 py-1 text-lg text-[#92400e]"
+          className="rounded-full border-[1.5px] border-brand-soft-border bg-brand-soft px-3 py-1 font-heading text-lg font-semibold text-brand-soft-fg"
           lang="en"
         >
           {step.id}
         </span>
-        <h2 className="text-2xl font-semibold" lang={pickLang(step.title, thai)}>
+        <h2 className="font-heading text-2xl font-bold leading-[1.3] text-fg" lang={pickLang(step.title, thai)}>
           <LanguageRuns text={pick(step.title, thai)} lang={pickLang(step.title, thai)} />
         </h2>
-        <span className="text-lg text-neutral-600" lang="en">
+        <span className="text-lg text-fg-muted tabular-nums" lang="en">
           {stepTimeMinutes(step, loops)} min
         </span>
       </header>
@@ -513,7 +513,7 @@ function StepView({
       {sound ? (
         <section
           data-loop="sound-loop"
-          className="flex flex-col gap-2 rounded-2xl border border-[#92400e] bg-[#fcd34d] p-4 text-[#92400e]"
+          className="flex flex-col gap-2 rounded-[var(--radius-card)] border-2 border-brand-soft-border bg-brand-50 p-4 text-fg"
         >
           <h3 className="text-lg font-semibold" lang="en">
             The sound loop
@@ -534,7 +534,7 @@ function StepView({
         <section
           data-loop="blend-drill"
           data-drill-repeats={drill.repeats}
-          className="flex flex-col gap-2 rounded-2xl border border-[#92400e] bg-[#fcd34d] p-4 text-[#92400e]"
+          className="flex flex-col gap-2 rounded-[var(--radius-card)] border-2 border-brand-soft-border bg-brand-50 p-4 text-fg"
         >
           <h3 className="text-lg font-semibold" lang="en">
             The blend drill
@@ -579,7 +579,7 @@ function StepView({
         <section
           data-loop="sight-words"
           data-sight-seconds={sight.seconds}
-          className="flex flex-col gap-2 rounded-2xl border border-[#92400e] bg-[#92400e] p-4 text-white"
+          className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-ink-rim bg-ink-bg p-4 text-ink-fg"
         >
           <h3 className="text-lg font-semibold" lang="en">
             The sight words
@@ -615,7 +615,7 @@ function StepView({
             type="button"
             onClick={onOpen}
             aria-describedby={mediaDescriptionId}
-            className="min-h-11 w-fit rounded-xl border border-[#92400e] bg-[#fcd34d] px-4 py-2 text-[#92400e]"
+            className="min-h-12 w-fit rounded-[var(--radius-ctl)] bg-brand-solid px-4 py-2 font-semibold text-on-brand shadow-[0_var(--ledge-sm)_0_var(--brand-solid-edge)]"
           >
             <span lang="en">Open media</span>
           </button>
@@ -623,7 +623,7 @@ function StepView({
             <LanguageRuns text={media.title} lang="en" />
           </span>
           {player === "missing" ? (
-            <p role="alert" className="text-lg text-[#92400e]">
+            <p role="alert" className="rounded-[var(--radius-ctl)] border border-warning-border bg-warning-bg px-3 py-2 text-[16px] leading-[1.6] text-warning-fg">
               <span lang="en">{MEDIA_MISSING_EN}</span>{" "}
               <span lang="th">{MEDIA_MISSING_TH}</span>
             </p>
@@ -634,16 +634,16 @@ function StepView({
       {player === "open" && media ? (
         <section
           aria-label={PLAYER_REGION}
-          className="flex flex-col gap-3 rounded-2xl border border-[#92400e] bg-[#fffaf0] p-4"
+          className="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-xl font-semibold" lang="en">
+            <h3 className="text-xl font-semibold text-fg" lang="en">
               <LanguageRuns text={media.title} lang="en" />
             </h3>
             <button
               type="button"
               onClick={onClose}
-              className="min-h-11 rounded-xl border border-[#92400e] bg-[#92400e] px-4 py-2 text-white"
+              className="min-h-12 rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-brand-soft px-4 py-2 font-semibold text-brand-soft-fg"
             >
               <span lang="en">Close</span>
             </button>
@@ -656,14 +656,14 @@ function StepView({
         {STEP_HEADINGS.map((heading) => (
           <section
             key={heading.key}
-            className="flex flex-col gap-2 rounded-2xl border border-[#92400e] p-4"
+            className="flex flex-col gap-2 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]"
           >
-            <h3 className="text-lg font-semibold" lang="en">
+            <h3 className="text-lg font-semibold text-brand-fg" lang="en">
               {heading.label}
             </h3>
             <ul className="flex flex-col gap-1">
               {note[heading.key].map((line, index) => (
-                <li key={index} className="text-lg" lang={noteLangs[heading.key]}>
+                <li key={index} className="text-lg leading-[1.65] text-fg" lang={noteLangs[heading.key]}>
                   <LanguageRuns text={line} lang={noteLangs[heading.key]} />
                 </li>
               ))}
@@ -676,12 +676,12 @@ function StepView({
         {VARIANT_LINES.map((variant) => (
           <section
             key={variant.key}
-            className="flex flex-col gap-2 rounded-2xl border border-[#92400e] p-4"
+            className="flex flex-col gap-2 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]"
           >
-            <h3 className="text-lg font-semibold" lang="en">
+            <h3 className="text-lg font-semibold text-brand-fg" lang="en">
               {variant.label}
             </h3>
-            <p className="text-lg" lang={pickLang(step[variant.key], thai)}>
+            <p className="text-lg leading-[1.65] text-fg" lang={pickLang(step[variant.key], thai)}>
               <LanguageRuns text={pick(step[variant.key], thai)} lang={pickLang(step[variant.key], thai)} />
             </p>
           </section>
@@ -774,7 +774,7 @@ function CheckView({ items }: { items: CheckItem[] }) {
         {items.map((item, index) => (
           <li
             key={index}
-            className="flex flex-col gap-2 rounded-2xl border border-[#92400e] p-4"
+            className="flex flex-col gap-2 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 shadow-[var(--shadow-card)]"
           >
             <CheckItemView item={item} />
           </li>
@@ -914,16 +914,16 @@ export function TeacherLessonFlow({
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-5 shadow-[var(--shadow-card)]">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold" lang={script ? pickLang(script.title, thai) : "en"}>
+          <h1 className="font-heading text-3xl font-bold leading-[1.3] text-fg" lang={script ? pickLang(script.title, thai) : "en"}>
             {script ? (
               <LanguageRuns text={pick(script.title, thai)} lang={pickLang(script.title, thai)} />
             ) : (
               ""
             )}
           </h1>
-          <p className="text-neutral-600" lang="en">
+          <p className="text-[15px] leading-[1.6] text-fg-muted" lang="en">
             Day {day}
           </p>
         </div>
@@ -933,13 +933,13 @@ export function TeacherLessonFlow({
             onClick={() => setThai((value) => !value)}
             aria-pressed={thai}
             lang="th"
-            className="min-h-11 rounded-xl border border-[#92400e] bg-[#fcd34d] px-4 py-2 text-[#92400e]"
+            className="min-h-12 rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-surface-muted px-4 py-2 font-semibold text-fg aria-pressed:border-brand-solid aria-pressed:bg-brand-soft aria-pressed:text-brand-soft-fg"
           >
             ไทย
           </button>
           <Link
             href={`${routePrefix}/teacher/${week.meta.level}/${week.meta.week}`}
-            className="min-h-11 rounded-xl border border-[#92400e] bg-[#92400e] px-4 py-2 text-white"
+            className="inline-flex min-h-12 items-center rounded-[var(--radius-ctl)] border-2 border-clay-rim bg-surface px-4 py-2 font-semibold text-fg"
           >
             <span lang="en">Back to the week</span>
           </Link>
@@ -949,7 +949,7 @@ export function TeacherLessonFlow({
           {childViewLabel ? (
             <Link
               href={`${routePrefix}/st/${week.meta.level}/${week.meta.week}?day=${day}`}
-              className="inline-flex min-h-11 items-center rounded-xl border border-[#92400e] bg-[#fcd34d] px-4 py-2 font-semibold text-[#92400e]"
+              className="inline-flex min-h-12 items-center rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-brand-soft px-4 py-2 font-semibold text-brand-soft-fg"
             >
               {childViewLabel}
             </Link>
@@ -973,7 +973,7 @@ export function TeacherLessonFlow({
               return (
                 <li
                   key={index}
-                  className="rounded-2xl border border-[#92400e] p-4 text-lg"
+                  className="rounded-[var(--radius-card)] border-2 border-clay-rim bg-surface p-4 text-lg leading-[1.65] text-fg shadow-[var(--shadow-card)]"
                   lang={lang}
                 >
                   {wordPieces(text).map((piece, pieceIndex) => {
@@ -999,7 +999,7 @@ export function TeacherLessonFlow({
                         key={pieceIndex}
                         type="button"
                         onClick={() => playClip(mediaUrl(mediaUrls, clip))}
-                        className="min-h-11 min-w-11 rounded underline decoration-dotted underline-offset-2"
+                        className="min-h-12 min-w-12 rounded underline decoration-dotted underline-offset-4"
                         lang={wordLang}
                       >
                         {piece.word}
@@ -1022,7 +1022,7 @@ export function TeacherLessonFlow({
             {stripCards.map((card, index) => (
               <li
                 key={index}
-                className="rounded-full border border-[#92400e] bg-[#fcd34d] px-4 py-2 text-lg text-[#92400e]"
+                className="rounded-full border-[1.5px] border-brand-soft-border bg-brand-soft px-4 py-2 text-lg font-semibold text-brand-soft-fg"
                 lang="en"
               >
                 <LanguageRuns text={card.text} lang="en" />
@@ -1060,9 +1060,9 @@ export function TeacherLessonFlow({
           role="region"
           tabIndex={-1}
           aria-label="The end of the lesson"
-          className="flex flex-col gap-3 focus:outline-3 focus:outline-white focus:outline-offset-0 focus:[box-shadow:0_0_0_6px_var(--st-brown)]"
+          className="flex flex-col gap-3 focus-visible:outline-3 focus-visible:outline-focus-ring focus-visible:outline-offset-2"
         >
-          <p className="text-lg font-semibold" lang="en">
+          <p className="text-lg font-semibold text-fg" lang="en">
             This is the last step of the day.
           </p>
           {day === 5 ? <CheckView items={week.check.items} /> : null}
@@ -1074,7 +1074,7 @@ export function TeacherLessonFlow({
           <button
             type="button"
             onClick={nextScreen}
-            className="min-h-11 w-fit rounded-xl border border-[#92400e] bg-[#92400e] px-4 py-2 text-white"
+            className="min-h-12 w-fit rounded-[var(--radius-ctl)] bg-brand-solid px-5 py-2 font-semibold text-on-brand shadow-[0_var(--ledge)_0_var(--brand-solid-edge)]"
           >
             <span lang="en">Next step</span>
           </button>

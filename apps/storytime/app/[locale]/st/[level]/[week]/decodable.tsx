@@ -522,7 +522,7 @@ export function StorytimeDecodable({
                 playPhoneme(element.audio!);
                 soundOwnerRef.current = true;
               }}
-              className="min-h-12 rounded-xl border border-[#92400e] px-4 aria-pressed:border-amber-500 aria-pressed:bg-amber-100"
+              className="min-h-12 rounded-[var(--radius-ctl)] bg-brand-solid px-4 text-on-brand shadow-[0_var(--ledge)_0_var(--brand-solid-edge)] aria-pressed:bg-brand-solid-pressed"
             >
               {soundPlaying ? labels.playing : labels.playSound}
             </button>
@@ -552,7 +552,7 @@ export function StorytimeDecodable({
                       type="button"
                       onClick={() => onWordTap(piece.word!)}
                       style={wordBoxStyle(piece.word, index === pieces.findIndex((entry) => entry.word))}
-                      className="inline-flex min-h-[44px] items-center rounded hover:bg-[#fef3c7]"
+                      className="inline-flex min-h-12 min-w-12 items-center rounded-lg hover:bg-brand-soft/60"
                     >
                       {piece.word}
                     </button>
@@ -582,7 +582,7 @@ export function StorytimeDecodable({
               stopBlendSequence();
               setPageIndex((index) => Math.max(0, index - 1));
             }}
-            className="min-h-12 rounded-xl border border-[#92400e] bg-[#92400e] px-4 text-white disabled:opacity-40"
+            className="min-h-12 min-w-12 rounded-[var(--radius-ctl)] bg-brand-solid px-4 text-on-brand shadow-[0_var(--ledge)_0_var(--brand-solid-edge)] disabled:opacity-45 disabled:shadow-none"
           >
             ←
           </button>
@@ -594,7 +594,7 @@ export function StorytimeDecodable({
               stopBlendSequence();
               setPageIndex((index) => Math.min((decodable?.pages.length ?? 1) - 1, index + 1));
             }}
-            className="min-h-12 rounded-xl border border-[#92400e] bg-[#92400e] px-4 text-white disabled:opacity-40"
+            className="min-h-12 min-w-12 rounded-[var(--radius-ctl)] bg-brand-solid px-4 text-on-brand shadow-[0_var(--ledge)_0_var(--brand-solid-edge)] disabled:opacity-45 disabled:shadow-none"
           >
             →
           </button>
@@ -603,7 +603,7 @@ export function StorytimeDecodable({
           <button
             type="button"
             onClick={onSentenceTap}
-            className="min-h-12 self-start rounded-xl border border-[#92400e] px-4"
+            className="min-h-12 self-start rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-brand-soft px-4 font-semibold text-brand-soft-fg shadow-[0_var(--ledge-sm)_0_var(--brand-soft-border)]"
           >
             {labels.playSentence}
           </button>
@@ -622,12 +622,12 @@ export function StorytimeDecodable({
                       <button
                         type="button"
                         onClick={() => onWordTap(word, clip)}
-                        className="inline-flex min-h-12 min-w-[44px] items-center justify-center rounded-full border border-[#92400e] bg-[#fcd34d] px-4 text-[#92400e]"
+                        className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-full border-2 border-brand-solid bg-brand-soft px-4 font-semibold text-brand-soft-fg shadow-[0_var(--ledge-sm)_0_var(--brand-soft-border)]"
                       >
                         {word}
                       </button>
                     ) : (
-                      <span className="inline-flex min-h-12 min-w-[44px] items-center justify-center px-4">
+                      <span className="inline-flex min-h-12 min-w-12 items-center justify-center px-4 text-fg">
                         {word}
                       </span>
                     )}
@@ -639,7 +639,7 @@ export function StorytimeDecodable({
         ) : null}
       </div>
       {failed ? (
-        <p role="alert" lang={locale} className="text-red-700">
+        <p role="alert" lang={locale} className="rounded-[var(--radius-ctl)] border border-danger-border bg-danger-bg px-3 py-2 text-[15px] leading-[1.6] text-danger-fg">
           {labels.audioError}
         </p>
       ) : null}

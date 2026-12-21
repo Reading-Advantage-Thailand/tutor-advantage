@@ -8,6 +8,7 @@
  * control ends the screen. The end of the screen leaves for the week home page, so the child sees
  * the same start page again (Daniel's finding 1 of task 6.2).
  */
+import { Check, RotateCcw } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { mediaUrl } from "../../../../../lib/media/url";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -225,7 +226,13 @@ export function StorytimeQuestions({
               aria-label={labels.picture.replace("{n}", String(position + 1))}
               aria-pressed={mark === "right" ? true : mark === "gentle" ? false : undefined}
               onClick={() => choose(choice.page)}
-              className="flex min-h-16 min-w-16 flex-col items-center gap-2 rounded-2xl border border-[#92400e] p-2 [@media(max-height:500px)]:gap-1"
+              className={`flex min-h-16 min-w-16 flex-col items-center gap-2 rounded-2xl border-2 p-2 transition-colors [@media(max-height:500px)]:gap-1 ${
+                mark === "right"
+                  ? "border-success-solid bg-success-bg text-success-fg"
+                  : mark === "gentle"
+                    ? "border-field-border bg-surface-muted text-fg-muted"
+                    : "border-clay-rim bg-surface text-fg shadow-[var(--shadow-tap)]"
+              }`}
             >
               {choice.file ? (
                 <img
@@ -239,9 +246,9 @@ export function StorytimeQuestions({
               {mark ? (
                 <span
                   aria-hidden="true"
-                  className={mark === "right" ? "text-2xl text-green-700" : "text-2xl text-amber-700"}
+                  className={mark === "right" ? "text-success-fg" : "text-fg-muted"}
                 >
-                  {mark === "right" ? "✓" : "↺"}
+                  {mark === "right" ? <Check className="size-6" strokeWidth={2.8} /> : <RotateCcw className="size-6" strokeWidth={2.4} />}
                 </span>
               ) : null}
               {mark ? (
@@ -254,7 +261,7 @@ export function StorytimeQuestions({
       <button
         type="button"
         onClick={endScreen}
-        className="min-h-12 rounded-xl border border-[#92400e] bg-[#92400e] px-4 text-white"
+        className="min-h-12 rounded-[var(--radius-ctl)] border-2 border-brand-soft-border bg-brand-soft px-4 font-semibold text-brand-soft-fg shadow-[0_var(--ledge-sm)_0_var(--brand-soft-border)]"
       >
         {labels.skip}
       </button>
