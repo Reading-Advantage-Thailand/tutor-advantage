@@ -1,15 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { StatStrip, type StatStripItem } from "@tutor-advantage/ui";
 import {
   AlertTriangle,
+  AudioLines,
   BookOpen,
   CheckCircle2,
   ChevronRight,
   FilePenLine,
   History,
+  Info,
+  LifeBuoy,
   ReceiptText,
   RefreshCw,
+  School,
   SearchCheck,
   ShieldAlert,
   UserCheck,
@@ -22,16 +27,14 @@ import {
   EmptyState,
   ErrorState,
   IconTile,
-  KpiStrip,
   ListRow,
   ListSkeleton,
   LoadingAnnouncement,
-  Money,
+  nowrapPhrases,
   Page,
   PageHeader,
   SectionHeader,
   Skeleton,
-  StatCard,
   StatGridSkeleton,
   useAdminSession,
   type AdminOverview,
@@ -42,10 +45,17 @@ import { useAdminOverview } from "@/components/app/AdminSummary";
 import { useRefreshAdminSummary } from "@/components/app/adminSummaryContext";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, errorMessage } from "@/lib/api";
-import { formatListTimestamp, formatNumber, formatPeriodMonth, formatRelativeDay, formatThaiTime } from "@/lib/format";
+import {
+  formatListTimestamp,
+  formatNumber,
+  formatPeriodMonth,
+  formatRelativeDay,
+  formatSatang,
+  formatThaiTime,
+} from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { NavBadgeKey } from "@/lib/routes";
-import { keepThaiWords } from "@/lib/thaiText";
+import { keepThaiWords, thaiCopy } from "@/lib/thaiText";
 import { cn } from "@/lib/utils";
 import {
   AUDIT_CATEGORIES,
@@ -84,7 +94,20 @@ interface QueueDef {
   adminOnly?: boolean;
 }
 
+/**
+ * Priority Triage Queue ordered strictly by operational urgency:
+ * Fraud/Risk -> Settlement Approvals -> Adjustments -> Exceptions -> KYC -> Support Tickets.
+ */
 const QUEUES: QueueDef[] = [
+  {
+    key: "fraudFlags",
+    title: t("shell.navFraud"),
+    hint: t("dashboard.queueFraudHint"),
+    href: "/fraud?status=ACTIVE",
+    icon: ShieldAlert,
+    tone: "red",
+    chipTone: "danger",
+  },
   {
     key: "settlements",
     title: t("dashboard.queueApprovalsTitle"),
@@ -92,6 +115,22 @@ const QUEUES: QueueDef[] = [
     href: "/settlements?status=SUBMITTED",
     icon: ReceiptText,
     tone: "brand",
+  },
+  {
+    key: "adjustments",
+    title: t("dashboard.queueAdjustmentsTitle"),
+    hint: t("dashboard.queueAdjustmentsHint"),
+    href: "/adjustments?status=PENDING",
+    icon: FilePenLine,
+    tone: "blue",
+  },
+  {
+    key: "exceptions",
+    title: t("shell.navExceptions"),
+    hint: t("dashboard.queueExceptionsHint"),
+    href: "/operations/exceptions?status=UNRESOLVED",
+    icon: AlertTriangle,
+    tone: "amber",
   },
   {
     key: "verifications",
@@ -103,39 +142,15 @@ const QUEUES: QueueDef[] = [
     adminOnly: true,
   },
   {
-    key: "exceptions",
-    title: t("shell.navExceptions"),
-    hint: t("dashboard.queueExceptionsHint"),
-    href: "/operations/exceptions?status=UNRESOLVED",
-    icon: AlertTriangle,
-    tone: "amber",
-  },
-  {
-    key: "fraudFlags",
-    title: t("shell.navFraud"),
-    hint: t("dashboard.queueFraudHint"),
-    href: "/fraud?status=ACTIVE",
-    icon: ShieldAlert,
-    tone: "red",
-    chipTone: "danger",
-  },
-  {
-    key: "adjustments",
-    title: t("dashboard.queueAdjustmentsTitle"),
-    hint: t("dashboard.queueAdjustmentsHint"),
-    href: "/adjustments?status=PENDING",
-    icon: FilePenLine,
-    tone: "blue",
+    key: "tickets",
+    title: t("dashboard.queueTicketsTitle"),
+    hint: t("dashboard.queueTicketsHint"),
+    href: "/support/tickets",
+    icon: LifeBuoy,
+    tone: "purple",
+    adminOnly: true,
   },
 ];
-
-/*
- * Activity category dots (bold graft: "category dot + event + context · actor
- * + date" with a legend) read the audit log's map (AUDIT_CATEGORY_DOT /
- * auditCategoryLabel), so both screens show one colour per category. The
- * legend under the feed names the categories shown, and each row also carries
- * the category as text for screen readers, so colour is never the only signal.
- */
 
 function waitingSince(iso: string | null | undefined) {
   if (!iso) return null;
@@ -153,7 +168,7 @@ function OverviewSkeleton() {
       <div aria-hidden="true" className={COLUMNS}>
         <div className="flex flex-col gap-2">
           <Skeleton className="h-5 w-40" />
-          <ListSkeleton rows={5} leading />
+          <ListSkeleton rows={6} leading />
         </div>
         <div className="flex flex-col gap-2">
           <Skeleton className="h-5 w-32" />
@@ -167,7 +182,6 @@ function OverviewSkeleton() {
 export default function OverviewPage() {
   const me = useAdminSession();
   const isAdmin = me?.role === "ADMIN";
-  // One shared, visibility-aware poller lives in the shell; this only reads it.
   const overview = useAdminOverview();
   const refreshSummary = useRefreshAdminSummary();
   const [refreshing, setRefreshing] = useState(false);
@@ -185,8 +199,48 @@ export default function OverviewPage() {
   const highRisk = kpis?.highSeverityFraudFlags ?? 0;
   const openRisk = data?.workQueues?.fraudFlags ?? 0;
 
-  // Runs the shell's poller now (and restarts its interval). The button stays
-  // enabled while it runs (aria-disabled + aria-busy) so keyboard focus stays on it.
+  const kpiItems: StatStripItem[] = [
+    {
+      label: t("dashboard.kpiAwaiting"),
+      value: awaiting ? formatSatang(awaiting.netPayoutSatang, { fractionDigits: 2 }) : "–",
+      icon: Wallet,
+      href: "/settlements?status=SUBMITTED",
+      hint:
+        awaiting && awaiting.runs > 0
+          ? t("dashboard.kpiAwaitingHint", { runs: formatNumber(awaiting.runs), lines: formatNumber(awaiting.payoutLines) })
+          : t("dashboard.kpiAwaitingNone"),
+    },
+    {
+      label: t("dashboard.kpiPayments"),
+      value: kpis ? formatSatang(kpis.paymentsLast30Days.amountSatang, { fractionDigits: 2 }) : "–",
+      icon: CheckCircle2,
+      href: "/reconciliation",
+      hint: kpis ? t("dashboard.kpiPaymentsHint", { count: formatNumber(kpis.paymentsLast30Days.count) }) : undefined,
+    },
+    {
+      label: t("dashboard.kpiFraudHigh"),
+      value: formatNumber(highRisk),
+      icon: ShieldAlert,
+      href: "/fraud?status=ACTIVE",
+      risk: highRisk > 0,
+      hint: t("dashboard.kpiFraudHint", { count: formatNumber(openRisk) }),
+      microBar:
+        openRisk > 0
+          ? {
+              segments: [{ pct: (Math.min(highRisk, openRisk) / openRisk) * 100, colorVar: "var(--danger-solid)" }],
+              ariaLabel: t("dashboard.kpiFraudBar", { high: formatNumber(highRisk), total: formatNumber(openRisk) }),
+            }
+          : undefined,
+    },
+    {
+      label: t("dashboard.kpiRuns"),
+      value: formatNumber(kpis?.settlementsLast30Days ?? data?.stats.totalSettlementsLast30Days ?? 0),
+      icon: ReceiptText,
+      href: "/settlements",
+      hint: t("dashboard.kpiRunsHint"),
+    },
+  ];
+
   const refresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -239,52 +293,11 @@ export default function OverviewPage() {
         <OverviewSkeleton />
       ) : (
         <>
-          <KpiStrip aria-label={t("dashboard.kpiTitle")}>
-            <StatCard
-              label={t("dashboard.kpiAwaiting")}
-              value={awaiting ? <Money satang={awaiting.netPayoutSatang} /> : "–"}
-              icon={Wallet}
-              tone="brand"
-              href="/settlements?status=SUBMITTED"
-              hint={
-                awaiting && awaiting.runs > 0
-                  ? t("dashboard.kpiAwaitingHint", { runs: formatNumber(awaiting.runs), lines: formatNumber(awaiting.payoutLines) })
-                  : t("dashboard.kpiAwaitingNone")
-              }
-            />
-            <StatCard
-              label={t("dashboard.kpiPayments")}
-              value={kpis ? <Money satang={kpis.paymentsLast30Days.amountSatang} /> : "–"}
-              icon={CheckCircle2}
-              tone="teal"
-              href="/reconciliation"
-              hint={kpis ? t("dashboard.kpiPaymentsHint", { count: formatNumber(kpis.paymentsLast30Days.count) }) : undefined}
-            />
-            <StatCard
-              label={t("dashboard.kpiFraudHigh")}
-              value={formatNumber(highRisk)}
-              icon={ShieldAlert}
-              tone={kpis && highRisk > 0 ? "red" : "neutral"}
-              href="/fraud?status=ACTIVE"
-              risk={highRisk > 0}
-              hint={t("dashboard.kpiFraudHint", { count: formatNumber(openRisk) })}
-              bar={openRisk > 0 ? [{ value: (Math.min(highRisk, openRisk) / openRisk) * 100, tone: "danger" }] : undefined}
-              barLabel={
-                openRisk > 0 ? t("dashboard.kpiFraudBar", { high: formatNumber(highRisk), total: formatNumber(openRisk) }) : undefined
-              }
-            />
-            <StatCard
-              label={t("dashboard.kpiRuns")}
-              value={formatNumber(kpis?.settlementsLast30Days ?? data.stats.totalSettlementsLast30Days)}
-              icon={ReceiptText}
-              tone="blue"
-              href="/settlements"
-              hint={t("dashboard.kpiRunsHint")}
-            />
-          </KpiStrip>
+          <section aria-label={t("dashboard.kpiTitle")}>
+            <StatStrip items={kpiItems} columns={4} className="border border-solid" />
+          </section>
 
           <div className={COLUMNS}>
-            {/* Left column: the work queue, then (from 1280px) shortcuts; the daily-payments chart will sit below them. */}
             <div className="flex min-w-0 flex-col gap-5">
               <section aria-labelledby="overview-queues" className="flex min-w-0 flex-col gap-2">
                 <SectionHeader
@@ -325,7 +338,7 @@ export default function OverviewPage() {
                 {openQueues.length > 0 ? <p className="px-0.5 text-xs text-fg-muted">{t("dashboard.queuesDescription")}</p> : null}
               </section>
 
-              <Shortcuts id="overview-links" className="hidden xl:flex" />
+              <OpsHealthShortcuts id="overview-ops" isAdmin={isAdmin} className="hidden xl:flex" />
             </div>
 
             <section aria-labelledby="overview-activity" className="flex min-w-0 flex-col gap-2">
@@ -394,39 +407,88 @@ export default function OverviewPage() {
               </div>
             </section>
 
-            {/* Single column (below 1280px): queue, activity, then shortcuts, in reading order. */}
-            <Shortcuts id="overview-links-stacked" className="flex xl:hidden" />
+            <OpsHealthShortcuts id="overview-ops-stacked" isAdmin={isAdmin} className="flex xl:hidden" />
           </div>
+
+          <p className="flex items-start gap-2 text-[0.8125rem] text-fg-muted">
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
+            <span>{thaiCopy(t("dashboard.manualSettlementNote"))}</span>
+          </p>
         </>
       )}
     </Page>
   );
 }
 
-/**
- * Shortcuts (secondary buttons). Rendered twice, one copy hidden with
- * display:none, so the DOM order follows the layout: under the queue in the
- * left column from 1280px, after recent activity when the columns stack.
- */
-function Shortcuts({ id, className }: { id: string; className?: string }) {
-  return (
-    <section aria-labelledby={id} className={cn("flex-wrap items-center gap-2", className)}>
-      <h2 id={id} className="mr-1 text-[0.8125rem] leading-normal font-normal text-fg-muted">
-        {t("dashboard.linksTitle")}
-      </h2>
-      <QuickLink href="/reconciliation" icon={SearchCheck} label={t("dashboard.linkReconciliation")} />
-      <QuickLink href="/audit" icon={History} label={t("dashboard.linkAudit")} />
-      <QuickLink href="/docs" icon={BookOpen} label={t("dashboard.linkDocs")} />
-    </section>
-  );
+interface OpsShortcut {
+  href: string;
+  icon: LucideIcon;
+  tone: TileTone;
+  title: string;
+  hint: string;
+  adminOnly?: boolean;
 }
 
-/** Shortcut: a secondary (outline) button link. */
-function QuickLink({ href, icon: Icon, label }: { href: string; icon: LucideIcon; label: string }) {
+const OPS_SHORTCUTS: OpsShortcut[] = [
+  {
+    href: "/voice-operations",
+    icon: AudioLines,
+    tone: "teal",
+    title: t("dashboard.opsVoiceTitle"),
+    hint: t("dashboard.opsVoiceHint"),
+    adminOnly: true,
+  },
+  {
+    href: "/classes",
+    icon: School,
+    tone: "purple",
+    title: t("dashboard.opsClassesTitle"),
+    hint: t("dashboard.opsClassesHint"),
+    adminOnly: true,
+  },
+  {
+    href: "/reconciliation",
+    icon: SearchCheck,
+    tone: "brand",
+    title: t("dashboard.linkReconciliation"),
+    hint: t("dashboard.opsReconciliationHint"),
+  },
+  {
+    href: "/audit",
+    icon: History,
+    tone: "neutral",
+    title: t("dashboard.linkAudit"),
+    hint: t("dashboard.opsAuditHint"),
+  },
+  {
+    href: "/docs",
+    icon: BookOpen,
+    tone: "blue",
+    title: t("dashboard.linkDocs"),
+    hint: t("dashboard.opsDocsHint"),
+  },
+];
+
+/**
+ * Role-gated System Health & Ops Shortcuts (Voice Ops + Classes/Storytime visible to ADMIN only).
+ */
+function OpsHealthShortcuts({ id, isAdmin, className }: { id: string; isAdmin: boolean; className?: string }) {
+  const shortcuts = OPS_SHORTCUTS.filter((s) => isAdmin || !s.adminOnly);
   return (
-    <Link href={href} className={buttonVariants({ variant: "outline" })}>
-      <Icon aria-hidden="true" />
-      {label}
-    </Link>
+    <section aria-labelledby={id} className={cn("min-w-0 flex-col gap-2", className)}>
+      <SectionHeader id={id} title={t("dashboard.opsHealthTitle")} description={t("dashboard.opsHealthDescription")} />
+      <div className="card overflow-hidden">
+        {shortcuts.map((item) => (
+          <ListRow
+            key={item.href}
+            href={item.href}
+            leading={<IconTile icon={item.icon} tone={item.tone} size="sm" />}
+            title={keepThaiWords(item.title)}
+            subtitle={nowrapPhrases(item.hint)}
+            subtitleClassName="text-balance"
+          />
+        ))}
+      </div>
+    </section>
   );
 }

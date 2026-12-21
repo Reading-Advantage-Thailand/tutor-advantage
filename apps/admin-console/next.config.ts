@@ -10,6 +10,7 @@ const isDev = process.env.NODE_ENV === "development";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  transpilePackages: ["@tutor-advantage/ui", "@tutor-advantage/api-client"],
   // The Next dev badge sat on top of the mobile tab bar / page actions.
   devIndicators: false,
   experimental: {

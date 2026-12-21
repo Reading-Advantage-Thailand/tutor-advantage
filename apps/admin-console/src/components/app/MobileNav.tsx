@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, Menu, MoreHorizontal } from "lucide-react";
+import { ChevronLeft, Menu, MoreHorizontal, Search } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,7 @@ function useNavDrawer() {
  */
 export function MobileNav({ children }: { children: ReactNode }) {
   const drawer = useNavDrawer();
-  const { title, backHref: registeredBack, environment, user, devRoutes } = useShell();
+  const { title, backHref: registeredBack, environment, user, devRoutes, openCommandPalette } = useShell();
   const queues = useWorkQueues();
   const backHref = registeredBack ?? getBackHref(drawer.pathname);
   const barTitle = title ?? getDefaultTitle(drawer.pathname);
@@ -85,6 +85,14 @@ export function MobileNav({ children }: { children: ReactNode }) {
           )}
           <p className="min-w-0 flex-1 truncate pl-1 text-[1.0625rem] leading-[1.35] font-semibold text-fg">{barTitle}</p>
           <EnvBadge environment={environment} className="max-sm:hidden" />
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label={t("shell.quickJumpAria")}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-(--radius-ctl) text-fg-muted hover:bg-press hover:text-fg"
+          >
+            <Search aria-hidden="true" className="size-5" />
+          </button>
           <ThemeToggle className="size-11" />
           {backHref ? (
             <button

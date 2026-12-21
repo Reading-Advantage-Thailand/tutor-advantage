@@ -116,7 +116,7 @@ const PEOPLE: Person[] = [
   { id: "5eed0000-0000-4000-8000-000000000101", name: "T.นกเอี้ยง", email: "t.nokeiang@example.com", role: "TUTOR", docs: { tone: "neutral", label: "ยังไม่ส่งเอกสาร" }, account: ACTIVE, classes: 1, joined: "2026-11-02" },
   { id: "5eed0000-0000-4000-8000-000000000102", name: "Passport Sim Tutor", email: "passport-sim-tutor@local.test", role: "TUTOR", docs: { tone: "warning", label: "รอตรวจสอบ 1 รายการ" }, account: ACTIVE, classes: 0, joined: "2026-10-16" },
   { id: "5eed0000-0000-4000-8000-000000000103", name: "Dev Tutor", email: "dev-tutor@localhost", role: "TUTOR", docs: { tone: "neutral", label: "ยังไม่ส่งเอกสาร" }, account: ACTIVE, classes: 0, joined: "2026-10-02" },
-  { id: "5eed0000-0000-4000-8000-000000000104", name: "Reedy Sim Student", email: "reedy-sim-student@local.test", role: "STUDENT", docs: NO_GUARDIAN, account: ACTIVE, classes: 2, joined: "2026-09-30" },
+  { id: "5eed0000-0000-4000-8000-000000000104", name: "Demo Sim Student", email: "demo-sim-student@local.test", role: "STUDENT", docs: NO_GUARDIAN, account: ACTIVE, classes: 2, joined: "2026-09-30" },
   { id: "5eed0000-0000-4000-8000-000000000105", name: "Dev Student", email: "dev-student@localhost", role: "STUDENT", docs: NO_GUARDIAN, account: ACTIVE, classes: 2, joined: "2026-09-29" },
   { id: "5eed0000-0000-4000-8000-000000000106", name: "Local Student 008", email: null, role: "STUDENT", docs: NO_GUARDIAN, account: ACTIVE, classes: 2, joined: "2026-09-15" },
   { id: "5eed0000-0000-4000-8000-000000000107", name: "Local Student 039", email: null, role: "STUDENT", docs: null, account: { tone: "neutral", label: "ระงับชั่วคราว" }, classes: 1, joined: "2026-09-13" },

@@ -23,6 +23,10 @@ interface ShellContextValue {
   /** Back target registered by the current page. */
   backHref: string | null;
   setBackHref: (href: string | null) => void;
+  /** Global Cmd+K / Ctrl+K Quick Jump palette state. */
+  commandPaletteOpen: boolean;
+  setCommandPaletteOpen: (open: boolean) => void;
+  openCommandPalette: () => void;
 }
 
 const ShellContext = createContext<ShellContextValue>({
@@ -33,6 +37,9 @@ const ShellContext = createContext<ShellContextValue>({
   setTitle: () => {},
   backHref: null,
   setBackHref: () => {},
+  commandPaletteOpen: false,
+  setCommandPaletteOpen: () => {},
+  openCommandPalette: () => {},
 });
 
 export function ShellProvider({
@@ -48,9 +55,21 @@ export function ShellProvider({
 }) {
   const [title, setTitle] = useState<string | null>(null);
   const [backHref, setBackHref] = useState<string | null>(null);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const value = useMemo(
-    () => ({ user, environment, devRoutes, title, setTitle, backHref, setBackHref }),
-    [user, environment, devRoutes, title, backHref],
+    () => ({
+      user,
+      environment,
+      devRoutes,
+      title,
+      setTitle,
+      backHref,
+      setBackHref,
+      commandPaletteOpen,
+      setCommandPaletteOpen,
+      openCommandPalette: () => setCommandPaletteOpen(true),
+    }),
+    [user, environment, devRoutes, title, backHref, commandPaletteOpen],
   );
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
 }
