@@ -16,6 +16,18 @@ export default defineConfig({
         __dirname,
         "packages/shared-config/src/index.ts",
       ),
+      "@tutor-advantage/design-tokens": path.resolve(
+        __dirname,
+        "packages/design-tokens/src/index.ts",
+      ),
+      "@tutor-advantage/ui": path.resolve(
+        __dirname,
+        "packages/ui/src/index.ts",
+      ),
+      "@tutor-advantage/api-client": path.resolve(
+        __dirname,
+        "packages/api-client/src/index.ts",
+      ),
     },
   },
   test: {

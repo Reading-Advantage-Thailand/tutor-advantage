@@ -8,7 +8,8 @@
     "services/*"
   ],
   "scripts": {
-    "build:packages": "npm run build -w @tutor-advantage/shared-config && npm run build -w @tutor-advantage/database",
+    "build:packages": "npm run build -w @tutor-advantage/shared-config && npm run build -w @tutor-advantage/database && npm run build -w @tutor-advantage/design-tokens && npm run build -w @tutor-advantage/api-client",
+    "contrast:check": "npm run verify-contrast -w @tutor-advantage/design-tokens",
     "prebuild": "npm run build:packages",
     "build": "npm run build -w student-liff && npm run build -w tutor-pwa && npm run build -w admin-console && npm run build -w storytime",
     "build:services": "npm run build:packages && concurrently \"npm run build -w identity-service\" \"npm run build -w learning-service\" \"npm run build -w finance-mlm-service\"",
