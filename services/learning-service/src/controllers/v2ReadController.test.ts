@@ -454,6 +454,145 @@ describe("GET /v1/student/learning-home (OpenAPI validated)", () => {
       priceThb: 2700,
     });
   });
+
+  it("honors explicit REVOKED/EXPIRED packageAccess rows on cycle 1 without falling back to cycles[0]", async () => {
+    const cycleSt2 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    prisma.enrollment.findMany.mockResolvedValue([
+      {
+        classId: IDS.classSt,
+        status: "ACTIVE",
+        packageAccess: [{ enrollmentPackageId: IDS.pkgRa, classBookCycleId: IDS.cycleSt, status: "REVOKED" }],
+        class: {
+          classId: IDS.classSt,
+          title: "Storytime Revoked",
+          status: "OPEN",
+          tutorUserId: IDS.tutor,
+          bookId: IDS.bookSt,
+          scheduleDescription: null,
+          scheduleData: null,
+          book: { bookId: IDS.bookSt, title: "Storytime L2 U1", bookCode: "Storytime Level 2 Unit 1", articleCount: 0, series: { cefrLevel: "A1" } },
+          bookCycles: [
+            {
+              classBookCycleId: IDS.cycleSt,
+              bookId: IDS.bookSt,
+              sequence: 1,
+              status: "OPEN",
+              book: { bookId: IDS.bookSt, title: "Storytime L2 U1", bookCode: "Storytime Level 2 Unit 1", articleCount: 0, series: { cefrLevel: "A1" } },
+            },
+          ],
+        },
+      },
+    ]);
+    prisma.user.findMany.mockResolvedValue([{ userId: IDS.tutor, displayName: "Kru Joy" }]);
+
+    const app = getValidatedApp();
+    const revokedRes = await request(app)
+      .get(`/v1/student/learning-home?classId=${IDS.classSt}&cycleId=${IDS.cycleSt}`)
+      .set(asUser(IDS.student, "STUDENT"))
+      .expect(200);
+
+    expect(revokedRes.body.classes[0].cycles[0].hasAccess).toBe(false);
+    expect(revokedRes.body.classes[0].activeCycleId).toBeNull();
+    expect(revokedRes.body.selectedCycleId).toBeNull();
+    expect(revokedRes.body.adventurePath.cycleId).toBeNull();
+    expect(revokedRes.body.adventurePath.nodes).toEqual([]);
+    expect(prisma.storytimeTeachingDay.findMany).not.toHaveBeenCalled();
+
+    // EXPIRED regular-book cycle 1 must also block access and voice entitlement.
+    prisma.enrollment.findMany.mockResolvedValue([
+      {
+        classId: IDS.classRa,
+        status: "ACTIVE",
+        packageAccess: [{ enrollmentPackageId: IDS.pkgRa, classBookCycleId: IDS.cycleRa, status: "EXPIRED" }],
+        class: {
+          classId: IDS.classRa,
+          title: "RA Expired",
+          status: "OPEN",
+          tutorUserId: IDS.tutor,
+          bookId: IDS.bookRa,
+          scheduleDescription: null,
+          scheduleData: null,
+          book: { bookId: IDS.bookRa, title: "Origins 3.1", bookCode: "Origins 3.1", articleCount: 2, series: { cefrLevel: "A1" } },
+          bookCycles: [
+            {
+              classBookCycleId: IDS.cycleRa,
+              bookId: IDS.bookRa,
+              sequence: 1,
+              status: "OPEN",
+              book: { bookId: IDS.bookRa, title: "Origins 3.1", bookCode: "Origins 3.1", articleCount: 2, series: { cefrLevel: "A1" } },
+            },
+          ],
+        },
+      },
+    ]);
+    prisma.article.findMany.mockResolvedValue([
+      { bookId: IDS.bookRa, articleId: "art-1", title: "Lesson 1", createdAt: new Date("2026-01-01") },
+    ]);
+
+    const expiredRes = await request(app)
+      .get("/v1/student/learning-home")
+      .set(asUser(IDS.student, "STUDENT"))
+      .expect(200);
+
+    expect(expiredRes.body.classes[0].cycles[0].hasAccess).toBe(false);
+    expect(expiredRes.body.classes[0].activeCycleId).toBeNull();
+    expect(expiredRes.body.selectedCycleId).toBeNull();
+    expect(expiredRes.body.adventurePath.nodes).toEqual([]);
+    expect(expiredRes.body.voice.cycleId).toBeNull();
+
+    // When cycle 1 is REVOKED and cycle 2 is ACTIVE, teaching days are fetched only for cycle 2.
+    prisma.storytimeTeachingDay.findMany.mockClear();
+    prisma.enrollment.findMany.mockResolvedValue([
+      {
+        classId: IDS.classSt,
+        status: "ACTIVE",
+        packageAccess: [
+          { enrollmentPackageId: IDS.pkgRa, classBookCycleId: IDS.cycleSt, status: "REVOKED" },
+          { enrollmentPackageId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", classBookCycleId: cycleSt2, status: "ACTIVE" },
+        ],
+        class: {
+          classId: IDS.classSt,
+          title: "Storytime Multi",
+          status: "OPEN",
+          tutorUserId: IDS.tutor,
+          bookId: IDS.bookSt,
+          scheduleDescription: null,
+          scheduleData: null,
+          book: { bookId: IDS.bookSt, title: "Storytime L2 U1", bookCode: "Storytime Level 2 Unit 1", articleCount: 0, series: { cefrLevel: "A1" } },
+          bookCycles: [
+            {
+              classBookCycleId: IDS.cycleSt,
+              bookId: IDS.bookSt,
+              sequence: 1,
+              status: "OPEN",
+              book: { bookId: IDS.bookSt, title: "Storytime L2 U1", bookCode: "Storytime Level 2 Unit 1", articleCount: 0, series: { cefrLevel: "A1" } },
+            },
+            {
+              classBookCycleId: cycleSt2,
+              bookId: IDS.bookSt,
+              sequence: 2,
+              status: "OPEN",
+              book: { bookId: IDS.bookSt, title: "Storytime L2 U1 (Retake)", bookCode: "Storytime Level 2 Unit 1", articleCount: 0, series: { cefrLevel: "A1" } },
+            },
+          ],
+        },
+      },
+    ]);
+
+    const multiRes = await request(app)
+      .get(`/v1/student/learning-home?classId=${IDS.classSt}&cycleId=${IDS.cycleSt}`)
+      .set(asUser(IDS.student, "STUDENT"))
+      .expect(200);
+
+    expect(multiRes.body.selectedCycleId).toBe(cycleSt2);
+    expect(multiRes.body.classes[0].cycles[0].hasAccess).toBe(false);
+    expect(multiRes.body.classes[0].cycles[1].hasAccess).toBe(true);
+    expect(prisma.storytimeTeachingDay.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.storytimeTeachingDay.findMany).toHaveBeenCalledWith({
+      where: { cycleId: { in: [cycleSt2] } },
+      select: { cycleId: true, week: true, day: true },
+    });
+  });
 });
 
 describe("GET /v1/tutor/cockpit (OpenAPI validated)", () => {

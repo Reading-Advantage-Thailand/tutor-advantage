@@ -11,12 +11,12 @@ import "./globals.css";
  * components (they may be what failed), only the stylesheet, the font, the
  * button classes and two icons.
  * The same status card as the route error pages, in plain markup; the theme
- * is read the way next-themes stores it (localStorage "theme", else the OS).
+ * is read the way next-themes stores it (localStorage "ta-theme", else the OS).
  */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem("theme");
+      const stored = window.localStorage.getItem("ta-theme");
       const dark = stored === "dark" || (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.classList.toggle("dark", dark);
     } catch {

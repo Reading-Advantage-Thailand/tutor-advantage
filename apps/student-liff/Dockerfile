@@ -55,7 +55,7 @@ ENV LEARNING_SERVICE_URL=$LEARNING_SERVICE_URL
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/apps/student-liff/public ./apps/student-liff/public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/student-liff/public ./apps/student-liff/public
 COPY --from=builder --chown=nextjs:nodejs /app/apps/student-liff/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/student-liff/.next/static ./apps/student-liff/.next/static
 

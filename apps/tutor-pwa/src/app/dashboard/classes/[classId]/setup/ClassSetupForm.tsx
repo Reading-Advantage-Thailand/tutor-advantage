@@ -306,11 +306,11 @@ export function ClassSetupForm({
               />
               <div className="ds-well flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm leading-[1.6] text-fg-muted">
                 <span className="mr-auto">{t("tutorClass.newClass.quickCreate")}</span>
-                <Button type="button" variant="outline" size="sm" onClick={() => window.open("https://meet.google.com/new", "_blank")}>
+                <Button type="button" variant="outline" size="sm" onClick={() => window.open("https://meet.google.com/new", "_blank", "noopener,noreferrer")}>
                   Google Meet
                   <ExternalLink aria-hidden="true" className="size-3.5" />
                 </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => window.open("https://zoom.us/start/videoconference", "_blank")}>
+                <Button type="button" variant="outline" size="sm" onClick={() => window.open("https://zoom.us/start/videoconference", "_blank", "noopener,noreferrer")}>
                   Zoom
                   <ExternalLink aria-hidden="true" className="size-3.5" />
                 </Button>

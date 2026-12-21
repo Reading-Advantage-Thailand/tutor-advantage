@@ -25,7 +25,6 @@ import {
 // Load root .env file
 dotenv.config({
   path: path.resolve(__dirname, "../../../.env"),
-  override: process.env.NODE_ENV !== "production",
 });
 // Log crashes and stray rejections at error level (Error Reporting + Discord).
 installProcessErrorHandlers("identity-service");

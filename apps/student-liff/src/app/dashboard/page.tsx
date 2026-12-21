@@ -112,7 +112,7 @@ export default function DashboardPage() {
   if (!profile) {
     return (
       <Screen>
-        <LiffErrorState className="flex-1 justify-center" />
+        <LiffErrorState headingLevel="h1" className="flex-1 justify-center" />
       </Screen>
     );
   }

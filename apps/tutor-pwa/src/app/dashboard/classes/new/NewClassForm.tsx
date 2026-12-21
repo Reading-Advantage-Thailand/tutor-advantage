@@ -613,11 +613,11 @@ export function NewClassForm({ books }: { books: BookOption[] }) {
               <div className="ds-well flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <span className="type-body-s text-fg-muted sm:mr-auto">{t("tutorClass.newClass.quickCreate")}</span>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" onClick={() => window.open("https://meet.google.com/new", "_blank")}>
+                  <Button type="button" variant="outline" onClick={() => window.open("https://meet.google.com/new", "_blank", "noopener,noreferrer")}>
                     Google Meet
                     <ExternalLink aria-hidden="true" />
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => window.open("https://zoom.us/start/videoconference", "_blank")}>
+                  <Button type="button" variant="outline" onClick={() => window.open("https://zoom.us/start/videoconference", "_blank", "noopener,noreferrer")}>
                     Zoom
                     <ExternalLink aria-hidden="true" />
                   </Button>

@@ -98,8 +98,8 @@ export interface ErrorStateProps {
   kind?: "error" | "offline";
   /** Reedy mascot mood (default "oops"). Pass false to show only the plain icon tile. */
   mascot?: ReedyMood | false;
-  /** Title heading level: h2 under a screen's h1 (default); one below the section heading when nested. */
-  headingLevel?: "h2" | "h3" | "h4";
+  /** Title heading level: h2 under a screen's h1 (default); h1 when replacing a full screen; one below the section heading when nested. */
+  headingLevel?: "h1" | "h2" | "h3" | "h4";
   /**
    * Render as a normal card (rim, card radius, container shadow), as
    * patterns.md asks for load errors in page content. Default false: bare,
