@@ -1,6 +1,6 @@
 "use client";
 
-import { ThemeVolumeProvider } from "@tutor-advantage/ui";
+import { ThemeVolumeProvider } from "@tutor-advantage/ui/volume";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 
 /** Light/dark via the `dark` class; follows the OS by default, pinned to the admin volume dial. */

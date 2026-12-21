@@ -25,7 +25,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={t("app.toggleTheme")}
       aria-pressed={mounted ? isDark : undefined}
       className={cn(
-        "inline-flex size-10 items-center justify-center rounded-(--radius-ctl) text-fg-muted transition-colors hover:bg-press hover:text-fg pointer-coarse:size-11",
+        "inline-flex size-11 items-center justify-center rounded-(--radius-ctl) text-fg-muted transition-colors hover:bg-press hover:text-fg lg:size-10 pointer-coarse:size-11",
         className,
       )}
     >

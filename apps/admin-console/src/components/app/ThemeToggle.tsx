@@ -30,7 +30,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-ctl) text-fg-muted transition-colors hover:bg-press hover:text-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        "inline-flex size-11 shrink-0 items-center justify-center rounded-(--radius-ctl) text-fg-muted transition-colors hover:bg-press hover:text-fg lg:size-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
         className,
       )}
     >

@@ -205,12 +205,12 @@ function ToneTile({ className, children }: { className: string; children: ReactN
  * Toasts stay neutral surfaces (no rich colour fills), so the tile carries the tone.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  const { resolvedTheme = "light" } = useTheme()
   useReleaseToasterAfterTouch()
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={resolvedTheme}
       className="toaster group"
       icons={{
         success: (

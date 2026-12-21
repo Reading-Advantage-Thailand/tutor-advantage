@@ -1,5 +1,9 @@
+import { getVolumeTokens } from "@tutor-advantage/design-tokens";
 import { allowedLaunchOrigin, grantCookie, redeemLaunch, tutorClassUrl, tutorDestination, tutorEnabled } from "../../../../lib/tutor-access";
 import { readTutorPost } from "../../../../lib/tutor-post";
+
+const LIGHT_TOKENS = getVolumeTokens("storytime", "light");
+const DARK_TOKENS = getVolumeTokens("storytime", "dark");
 
 /** A failed single-use link must be opened again from Tutor. Only called for an allowed origin. */
 function failedLaunch(status: 403 | 503, origin: string, locale: string | null, headers: Headers) {
@@ -17,13 +21,13 @@ function failedLaunch(status: 403 | 503, origin: string, locale: string | null, 
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
     <style>
       :root { color-scheme: light dark; }
-      body { margin: 0; background: #fffaf3; color: #13211f; font: 1.125rem/1.6 system-ui, sans-serif; }
+      body { margin: 0; background: ${LIGHT_TOKENS["--surface-bg"]}; color: ${LIGHT_TOKENS["--text-primary"]}; font: 1.125rem/1.6 system-ui, sans-serif; }
       main { max-width: 32rem; margin: 12vh auto; padding: 0 1.25rem; }
       h1 { font-size: 1.6rem; line-height: 1.3; }
-      a { display: inline-flex; min-height: 48px; align-items: center; padding: .6rem 1.2rem; border-radius: 1.125rem; background: #007352; color: #fff; text-decoration: none; font-weight: 600; }
+      a { display: inline-flex; min-height: 48px; align-items: center; padding: .6rem 1.2rem; border-radius: 1.125rem; background: ${LIGHT_TOKENS["--brand-solid"]}; color: ${LIGHT_TOKENS["--on-brand"]}; text-decoration: none; font-weight: 600; }
       @media (prefers-color-scheme: dark) {
-        body { background: #101c1b; color: #f3efe7; }
-        a { background: #3ccf98; color: #062a21; }
+        body { background: ${DARK_TOKENS["--surface-bg"]}; color: ${DARK_TOKENS["--text-primary"]}; }
+        a { background: ${DARK_TOKENS["--brand-solid"]}; color: ${DARK_TOKENS["--on-brand"]}; }
       }
     </style>
     </head><body><main><h1>${title}</h1><p>${message}</p><a href="${origin}${returnPath}">${en ? "Return to Tutor" : "กลับไปยัง Tutor"}</a></main></body></html>`, { status, headers });

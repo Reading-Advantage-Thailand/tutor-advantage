@@ -24,7 +24,7 @@ export function PublicFrame({ children, footer }: PublicFrameProps) {
           <BrandMark size={32} />
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="truncate text-[0.9375rem] leading-[1.35] font-semibold text-fg">{t("shell.brandName")}</p>
-            <p className="truncate text-xs leading-normal text-fg-muted">{t("shell.brandRole")}</p>
+            <p className="truncate text-xs leading-[1.6] text-fg-muted">{t("shell.brandRole")}</p>
           </div>
           <ThemeToggle />
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ThemeVolumeProvider } from "@tutor-advantage/ui";
+import { ThemeVolumeProvider } from "@tutor-advantage/ui/volume";
 import {
   createContext,
   useCallback,
