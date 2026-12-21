@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, Ellipsis, HelpCircle, LogOut, Plus } from "lucide-react";
+import { ChevronLeft, HelpCircle, LogOut, Plus, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -75,8 +75,8 @@ export function AppBar() {
 }
 
 /**
- * Phone bottom tab bar (68 + safe-bottom): ภาพรวม · คลาสเรียน · ตารางสอน ·
- * ข้อความ · เพิ่มเติม. Flat with a top hairline; each tab ≥ 56 tall with the
+ * Phone bottom tab bar (68 + safe-bottom): วันนี้ · คลาสเรียน · รายได้ ·
+ * ข้อความ · โปรไฟล์. Flat with a top hairline; each tab ≥ 56 tall with the
  * icon in a 56×30 pill (active: --brand-soft pill, --brand-fg icon and label,
  * reading 600 12). Badges from the shared notifications poller. Renders an
  * in-flow spacer so page content never hides behind it.
@@ -123,10 +123,10 @@ export function TabBar() {
           className={tabClass(moreActive)}
         >
           <span className={pillClass(moreActive)}>
-            <Ellipsis aria-hidden="true" className="size-[22px]" strokeWidth={moreActive ? 2.2 : 2} />
+            <User aria-hidden="true" className="size-[22px]" strokeWidth={moreActive ? 2.2 : 2} />
             {moreCount > 0 ? <CountBadge count={moreCount} className="absolute -top-1.5 -right-1 h-5 min-w-5 px-1 ring-2 ring-surface-nav" /> : null}
           </span>
-          <span>{t("shell.navMore")}</span>
+          <span className="max-w-full truncate px-0.5">{t("shell.navProfile")}</span>
         </button>
       </nav>
       <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} pathname={pathname} />
@@ -138,7 +138,7 @@ function MoreSheet({ open, onOpenChange, pathname }: { open: boolean; onOpenChan
   const { user } = useShell();
   const counts = useNotifications();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t("shell.moreTitle")}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={t("shell.profileDrawerTitle")}>
       <div className="flex flex-col gap-4">
         {user ? (
           <div className="ds-well flex items-center gap-3 px-3 py-3">

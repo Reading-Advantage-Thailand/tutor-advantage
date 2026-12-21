@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Presentation } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, Presentation } from "lucide-react";
 import { Chip, IconTile, Section, SessionList, SessionRow } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import { formatNumber } from "@/lib/format";
@@ -57,16 +57,26 @@ export function TodaySessions({
         <SessionList aria-label={t("dashboardHome.todaySessions")}>
           {today.map((session) => {
             const isNext = next?.id === session.id;
+            const startHref = session.isStorytime
+              ? `/dashboard/classes/${session.classId}#lesson-picker-title`
+              : `/lesson/${session.classId}`;
             const trailing = isNext ? (
               <Chip tone="brand" dot>
                 {t("dashboardHome.nextChip")}
               </Chip>
             ) : canStartNow(session, schedule) ? (
-              <Button variant="tonal" size="sm" render={<Link href={`/lesson/${session.classId}`} />} nativeButton={false}>
-                <Presentation aria-hidden="true" />
-                {t("tutorClass.view.startTeaching")}
+              <Button variant="tonal" size="sm" render={<Link href={startHref} />} nativeButton={false}>
+                {session.isStorytime ? <BookOpen aria-hidden="true" /> : <Presentation aria-hidden="true" />}
+                {session.isStorytime ? t("dashboardHome.storytimeOpenPlan") : t("tutorClass.view.startTeaching")}
               </Button>
             ) : undefined;
+            const storytimeLabel =
+              session.isStorytime && session.storytime
+                ? fillTemplate(t("dashboardHome.storytimeTaughtBadge"), {
+                    done: formatNumber(session.storytime.taughtDaysCount),
+                    total: formatNumber(session.storytime.totalDailyPlans),
+                  })
+                : null;
             return (
               <SessionRow
                 key={session.id}
@@ -85,6 +95,12 @@ export function TodaySessions({
                       <>
                         <span aria-hidden="true"> · </span>
                         {session.level}
+                      </>
+                    ) : null}
+                    {storytimeLabel ? (
+                      <>
+                        <span aria-hidden="true"> · </span>
+                        <span className="tabular">{storytimeLabel}</span>
                       </>
                     ) : null}
                   </>

@@ -3,9 +3,11 @@
  * fetch so they can be unit-tested (home-data.test.ts).
  */
 
+import type { TutorCockpit, TutorCockpitStorytimeProgress, TutorCockpitStorytimeTotals } from "@tutor-advantage/api-client";
 import type { Tone } from "@/components/app";
 import { t } from "@/lib/i18n";
 import { classSetupHref } from "@/lib/tutorClassFlow";
+import type { HomeClass } from "./home-schedule";
 
 /** Subset of finance `/v1/tutors/earnings/summary` used by the home page. */
 export interface FinanceSummary {
@@ -34,6 +36,78 @@ export interface RecentClass {
   status: string;
   students: number;
   nextSession: string;
+  isStorytime?: boolean;
+  storytime?: TutorCockpitStorytimeProgress | null;
+}
+
+export interface CockpitViewModel {
+  learning: LearningSummary | null;
+  classes: HomeClass[] | null;
+  storytimeTotals: TutorCockpitStorytimeTotals | null;
+  source: "cockpit" | "legacy" | "none";
+}
+
+/**
+ * Normalizes `GET /v1/tutor/cockpit` (preferred) or falls back cleanly to
+ * legacy `GET /v1/dashboard/summary` + `GET /v1/classes`.
+ * Storytime taught days (0–40) remain strictly separate from AttendanceRecord.
+ */
+export function resolveCockpitView(
+  cockpit: TutorCockpit | null | undefined,
+  legacyLearning: LearningSummary | null | undefined,
+  legacyClasses: HomeClass[] | null | undefined,
+): CockpitViewModel {
+  if (cockpit) {
+    const classes: HomeClass[] = cockpit.classes.map((cls) => ({
+      id: cls.id,
+      name: cls.name,
+      book: cls.book,
+      students: cls.students,
+      capacity: cls.capacity,
+      maxStudents: cls.maxStudents,
+      cefrLevel: cls.cefrLevel,
+      status: cls.status,
+      nextSession: cls.nextSession,
+      scheduleData: cls.scheduleData as HomeClass["scheduleData"],
+      startsAt: cls.startsAt ?? undefined,
+      endsAt: cls.endsAt ?? undefined,
+      isDemo: cls.isDemo,
+      expiresAt: cls.expiresAt ?? undefined,
+      isLive: cls.isLive,
+      isStorytime: cls.isStorytime,
+      storytime: cls.storytime,
+    }));
+    const recentClasses: RecentClass[] = cockpit.classes
+      .filter((cls) => !cls.isDemo)
+      .slice(0, 5)
+      .map((cls) => ({
+        id: cls.id,
+        name: cls.name,
+        status: cls.status,
+        students: cls.students,
+        nextSession: cls.nextSession,
+        isStorytime: cls.isStorytime,
+        storytime: cls.storytime,
+      }));
+    return {
+      learning: {
+        openClasses: cockpit.summary.openClasses,
+        totalStudents: cockpit.summary.totalStudents,
+        classesThisWeek: cockpit.summary.classesThisWeek,
+        recentClasses,
+        classesNeedingSetup: cockpit.classesNeedingSetup,
+      },
+      classes,
+      storytimeTotals: cockpit.storytimeTotals,
+      source: "cockpit",
+    };
+  }
+  return {
+    learning: legacyLearning ?? null,
+    classes: legacyClasses ?? null,
+    storytimeTotals: null,
+    source: legacyLearning || legacyClasses ? "legacy" : "none",
+  };
 }
 
 /** A class an admin created for this tutor that still needs a schedule and meeting link. */

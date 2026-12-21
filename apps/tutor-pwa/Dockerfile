@@ -7,12 +7,18 @@ COPY package.json package-lock.json ./
 COPY packages/database/package.json ./packages/database/
 COPY packages/database/prisma ./packages/database/prisma
 COPY packages/shared-config/package.json ./packages/shared-config/
+COPY packages/design-tokens/package.json ./packages/design-tokens/
+COPY packages/ui/package.json ./packages/ui/
+COPY packages/api-client/package.json ./packages/api-client/
 COPY apps/tutor-pwa/package.json ./apps/tutor-pwa/
 
 RUN npm ci
 
 COPY packages/database/ ./packages/database/
 COPY packages/shared-config/ ./packages/shared-config/
+COPY packages/design-tokens/ ./packages/design-tokens/
+COPY packages/ui/ ./packages/ui/
+COPY packages/api-client/ ./packages/api-client/
 COPY apps/tutor-pwa/ ./apps/tutor-pwa/
 
 ENV NODE_ENV=production
@@ -22,6 +28,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npx prisma generate --schema=packages/database/prisma/schema.prisma
 RUN npm run build -w @tutor-advantage/database
 RUN npm run build -w @tutor-advantage/shared-config
+RUN npm run build -w @tutor-advantage/design-tokens
+RUN npm run build -w @tutor-advantage/api-client
 RUN npm run build -w tutor-pwa
 
 FROM node:22.23.4-slim AS runner

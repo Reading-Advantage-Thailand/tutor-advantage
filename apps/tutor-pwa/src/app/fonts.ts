@@ -9,6 +9,7 @@ export const kodchasan = localFont({
   src: "../../public/fonts/Kodchasan-SemiBold.woff2",
   weight: "600",
   display: "swap",
+  preload: false,
   variable: "--font-kodchasan",
   fallback: ["Noto Sans Thai", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Tahoma", "sans-serif"],
 });

@@ -14,9 +14,9 @@ import {
 const byId = (id: string) => NAV_ITEMS.find((item) => item.id === id)!;
 
 describe("navigation config", () => {
-  it("has 4 tab items (+ more) that include schedule, and the rest in the more sheet", () => {
-    expect(TAB_ITEMS.map((item) => item.id)).toEqual(["home", "classes", "schedule", "chat"]);
-    expect(MORE_ITEMS.map((item) => item.id)).toEqual(["demo", "earnings", "network", "performance", "support", "settings"]);
+  it("has 4 v2 tab items (วันนี้, คลาสเรียน, รายได้, ข้อความ) + profile drawer containing the rest", () => {
+    expect(TAB_ITEMS.map((item) => item.id)).toEqual(["home", "classes", "earnings", "chat"]);
+    expect(MORE_ITEMS.map((item) => item.id)).toEqual(["schedule", "demo", "network", "performance", "support", "settings"]);
     expect(new Set(NAV_ITEMS.map((item) => item.href)).size).toBe(NAV_ITEMS.length);
   });
 
@@ -48,10 +48,11 @@ describe("isNavItemActive / getActiveNavItem", () => {
     expect(getActiveNavItem("/lesson/123/select")?.id).toBe("classes");
   });
 
-  it("flags the more tab for secondary sections", () => {
-    expect(isMoreActive("/dashboard/earnings")).toBe(true);
+  it("flags the profile/more drawer for secondary sections", () => {
+    expect(isMoreActive("/dashboard/schedule")).toBe(true);
     expect(isMoreActive("/dashboard/support/new")).toBe(true);
-    expect(isMoreActive("/dashboard/schedule")).toBe(false);
+    expect(isMoreActive("/dashboard/network")).toBe(true);
+    expect(isMoreActive("/dashboard/earnings")).toBe(false);
   });
 });
 

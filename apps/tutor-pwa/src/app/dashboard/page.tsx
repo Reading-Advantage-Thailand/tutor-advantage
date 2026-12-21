@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
-import { Notice, Page, PageHeader, StatStrip } from "@/components/app";
+import type { TutorCockpit } from "@tutor-advantage/api-client";
+import { Notice, Page, PageHeader, StatStrip, type StatStripItem } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import VerificationBanner from "@/components/dashboard/verification-banner";
 import { RoleUpgradeBanner } from "@/components/dashboard/role-upgrade-banner";
@@ -22,6 +23,7 @@ import { fillTemplate } from "./_shared/text";
 import {
   computeRateGoal,
   computeWalletBreakdown,
+  resolveCockpitView,
   signInSetupRedirect,
   type FinanceSummary,
   type LearningSummary,
@@ -41,9 +43,14 @@ async function fetchJsonOrNull<T>(url: string, token: string): Promise<T | null>
   }
 }
 
+/** Preferred unified v2 read endpoint (`GET /v1/tutor/cockpit`). */
+function getCockpitData(token: string) {
+  return fetchJsonOrNull<TutorCockpit>(`${LEARNING_URL}/v1/tutor/cockpit`, token);
+}
+
+/** Legacy fallback calls used only when `/v1/tutor/cockpit` is unavailable. */
 function getLearningData(token: string) {
-  const base = process.env.LEARNING_API_BASE_URL || "http://localhost:3002";
-  return fetchJsonOrNull<LearningSummary>(`${base}/v1/dashboard/summary`, token);
+  return fetchJsonOrNull<LearningSummary>(`${LEARNING_URL}/v1/dashboard/summary`, token);
 }
 
 function getFinanceData(token: string) {
@@ -52,9 +59,7 @@ function getFinanceData(token: string) {
 }
 
 /**
- * The tutor's classes with their schedules: the same learning-service call
- * the schedule page makes (GET /v1/classes). Feeds the next-class card,
- * today's sessions and the week grid; null when it fails.
+ * Legacy classes fallback (`GET /v1/classes`), called only when cockpit fails.
  */
 async function getClassesData(token: string): Promise<HomeClass[] | null> {
   const data = await fetchJsonOrNull<{ classes?: HomeClass[] }>(`${LEARNING_URL}/v1/classes`, token);
@@ -81,13 +86,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const cookieStore = await cookies();
   const token = cookieStore.get("tutor_session")?.value || "";
 
-  const [learning, finance, user, classes, { signedIn }] = await Promise.all([
-    getLearningData(token),
+  const [cockpit, finance, user, { signedIn }] = await Promise.all([
+    getCockpitData(token),
     getFinanceData(token),
     getCurrentUserAction(),
-    getClassesData(token),
     searchParams,
   ]);
+
+  let legacyLearning: LearningSummary | null = null;
+  let legacyClasses: HomeClass[] | null = null;
+  if (!cockpit) {
+    [legacyLearning, legacyClasses] = await Promise.all([getLearningData(token), getClassesData(token)]);
+  }
+  const { learning, classes, storytimeTotals } = resolveCockpitView(cockpit, legacyLearning, legacyClasses);
 
   const classesNeedingSetup = learning?.classesNeedingSetup ?? [];
   const setupRedirect = signInSetupRedirect(signedIn, classesNeedingSetup);
@@ -126,6 +137,42 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   );
 
   const todayCount = schedule.today.length;
+  const openSeatsCount = cockpit?.summary.openSeats ?? (classes ? openSeats(classes) : 0);
+  const statItems: StatStripItem[] = [
+    {
+      label: t("dashboardHome.openClasses"),
+      value: formatNumber(learning?.openClasses ?? 0),
+      hint:
+        classes && (learning?.openClasses ?? 0) > 0
+          ? fillTemplate(t("dashboardHome.seatsLeft"), { n: formatNumber(openSeatsCount) })
+          : undefined,
+      href: "/dashboard/classes",
+    },
+    {
+      label: t("dashboardHome.totalStudents"),
+      value: formatNumber(learning?.totalStudents ?? 0),
+      href: "/dashboard/classes",
+    },
+    {
+      label: t("dashboardHome.weeklyClasses"),
+      value: formatNumber(weeklyCount),
+      hint:
+        todayCount > 0
+          ? fillTemplate(t("dashboardHome.todayCount"), { n: formatNumber(todayCount) })
+          : weeklyCount > 0
+            ? t("dashboardHome.teachingThisWeek")
+            : t("dashboardHome.noClassesThisWeek"),
+      href: "/dashboard/schedule",
+    },
+  ];
+  if (storytimeTotals && storytimeTotals.activeClasses > 0) {
+    statItems.push({
+      label: t("dashboardHome.storytimeStatLabel"),
+      value: `${formatNumber(storytimeTotals.totalTaughtDays)}/${formatNumber(storytimeTotals.totalPossibleDays)}`,
+      hint: t("dashboardHome.storytimeStatHint"),
+      href: "/dashboard/classes",
+    });
+  }
 
   return (
     <Page>
@@ -165,20 +212,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Notice>
       ) : null}
 
-      {/* Row 1: wallet + stats | next class (phones: wallet, next, stats). */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-5">
+      {/* Row 1: mobile leads with 1-tap Next Class Hero → Deep Ink Wallet → Stats.
+          Desktop pairs Deep Ink Wallet + Stats beside the tall Next Class Hero. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)] lg:grid-rows-[auto_1fr] lg:gap-5">
+        <NextClass
+          next={schedule.next}
+          hasClasses={hasClasses}
+          unavailable={classes === null}
+          className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        />
         <HomeWallet
           goal={goal}
           estimatedIncome={estimatedIncome}
           hasFinance={Boolean(finance)}
           breakdown={breakdown}
           className="lg:col-start-1 lg:row-start-1"
-        />
-        <NextClass
-          next={schedule.next}
-          hasClasses={hasClasses}
-          unavailable={classes === null}
-          className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
         />
         <StatStrip
           aria-label={t("dashboardHome.statsLabel")}
@@ -187,34 +235,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           // desktop, the spare height is split above and below.
           align="center"
           className="lg:col-start-1 lg:row-start-2"
-          items={[
-            {
-              label: t("dashboardHome.openClasses"),
-              value: formatNumber(learning?.openClasses ?? 0),
-              hint:
-                classes && (learning?.openClasses ?? 0) > 0
-                  ? fillTemplate(t("dashboardHome.seatsLeft"), { n: formatNumber(openSeats(classes)) })
-                  : undefined,
-              href: "/dashboard/classes",
-            },
-            {
-              label: t("dashboardHome.totalStudents"),
-              value: formatNumber(learning?.totalStudents ?? 0),
-              href: "/dashboard/classes",
-            },
-            {
-              label: t("dashboardHome.weeklyClasses"),
-              value: formatNumber(weeklyCount),
-              // The strip balances its hints (no one-word last line in a narrow cell).
-              hint:
-                todayCount > 0
-                  ? fillTemplate(t("dashboardHome.todayCount"), { n: formatNumber(todayCount) })
-                  : weeklyCount > 0
-                    ? t("dashboardHome.teachingThisWeek")
-                    : t("dashboardHome.noClassesThisWeek"),
-              href: "/dashboard/schedule",
-            },
-          ]}
+          items={statItems}
         />
       </div>
 

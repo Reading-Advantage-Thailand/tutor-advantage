@@ -4,7 +4,7 @@ export const dashboardHome = {
   totalStudents: "นักเรียนทั้งหมด",
   monthlyIncome: "รายได้เดือนนี้",
   weeklyClasses: "คลาสสัปดาห์นี้",
-  title: "ภาพรวม",
+  title: "วันนี้",
   subtitle: "สรุปคลาสและรายได้ของคุณในเดือนนี้",
   nextRateGoal: "เป้าหมายเรทถัดไป",
   currentRate: "เรทปัจจุบัน",
@@ -67,4 +67,13 @@ export const dashboardHome = {
   scheduleUnavailable: "โหลดตารางสอนไม่สำเร็จ",
   scheduleUnavailableHint: "ตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง",
   recentClassesUnavailable: "โหลดคลาสเรียนล่าสุดไม่สำเร็จ",
+  // v2 Today Cockpit + Storytime teaching progress (kept separate from attendance)
+  storytimeTaughtBadge: "สอนแล้ว {done}/{total} คาบ",
+  storytimeOpenPlan: "เปิดแผนสอนวันนี้",
+  storytimeStatLabel: "Storytime ที่สอนแล้ว",
+  storytimeStatHint: "แยกจากการเช็กชื่อเข้าเรียน",
+  storytimeProgressTitle: "แผนสอนรายวัน Storytime",
+  storytimeMarkToday: "บันทึกการสอนวันนี้ {next}/{total} คาบ",
+  storytimeSeparateNote: "บันทึกคาบสอน Storytime แยกจากการเช็กชื่อนักเรียนเข้าเรียน",
+  todayLiveNow: "กำลังสอนอยู่",
 } as const;

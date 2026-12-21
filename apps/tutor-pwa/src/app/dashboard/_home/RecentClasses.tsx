@@ -75,6 +75,15 @@ export function RecentClasses({
             const capacity = full?.capacity ?? full?.maxStudents ?? null;
             const students = cls.students ?? 0;
             const schedule = keepTimesTogether(cls.nextSession);
+            const storytimeInfo = cls.storytime ?? full?.storytime ?? null;
+            const isStorytime = Boolean(cls.isStorytime || full?.isStorytime);
+            const storytimeText =
+              isStorytime && storytimeInfo
+                ? fillTemplate(t("dashboardHome.storytimeTaughtBadge"), {
+                    done: formatNumber(storytimeInfo.taughtDaysCount),
+                    total: formatNumber(storytimeInfo.totalDailyPlans),
+                  })
+                : null;
             return (
               <ListRow
                 key={cls.id}
@@ -94,12 +103,24 @@ export function RecentClasses({
                           {schedule}
                         </>
                       ) : null}
+                      {storytimeText ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span className="tabular">{storytimeText}</span>
+                        </>
+                      ) : null}
                     </>
                   ) : (
                     <>
                       {schedule}
                       <span aria-hidden="true"> · </span>
                       {formatNumber(students)} {t("dashboardHome.studentsUnit")}
+                      {storytimeText ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span className="tabular">{storytimeText}</span>
+                        </>
+                      ) : null}
                     </>
                   )
                 }

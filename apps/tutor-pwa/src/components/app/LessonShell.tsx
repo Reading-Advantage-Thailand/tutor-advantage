@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Maximize, Minimize, X } from "lucide-react";
+import { Maximize, Minimize, Moon, Sun, X } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ShellProvider, useShell } from "./ShellContext";
-import { ThemeToggle } from "./ThemeToggle";
 import { Toaster } from "./Toast";
 
 const ACTIONS_SLOT_ID = "lesson-bar-actions";
@@ -42,6 +42,36 @@ function useFullscreen() {
   return { isFullscreen, supported, toggle };
 }
 
+function ProjectorThemeButton() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isDark = mounted && resolvedTheme === "dark";
+  const label = isDark ? t("shell.projectorLightMode") : t("shell.projectorDarkMode");
+  return (
+    <button
+      id="btn-theme-toggle"
+      type="button"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={label}
+      aria-pressed={mounted ? !isDark : undefined}
+      title={label}
+      className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-(--radius-ctl) border border-clay-rim bg-surface px-2.5 text-xs font-semibold text-fg transition-colors hover:bg-press pointer-coarse:h-11 pointer-coarse:min-w-11"
+    >
+      {mounted ? (
+        isDark ? (
+          <Sun aria-hidden="true" className="size-4 text-brand-fg" />
+        ) : (
+          <Moon aria-hidden="true" className="size-4 text-fg-muted" />
+        )
+      ) : (
+        <span className="size-4" />
+      )}
+      <span className="hidden md:inline">{isDark ? "สว่าง · โปรเจกเตอร์" : "มืด · TV"}</span>
+    </button>
+  );
+}
+
 function LessonBar({ exitHref, exitLabel }: { exitHref: string; exitLabel: string }) {
   const { title } = useShell();
   const { isFullscreen, supported, toggle } = useFullscreen();
@@ -72,7 +102,7 @@ function LessonBar({ exitHref, exitLabel }: { exitHref: string; exitLabel: strin
           {isFullscreen ? <Minimize aria-hidden="true" className="size-[18px]" /> : <Maximize aria-hidden="true" className="size-[18px]" />}
         </button>
       ) : null}
-      <ThemeToggle />
+      <ProjectorThemeButton />
     </header>
   );
 }

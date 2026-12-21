@@ -2,6 +2,7 @@
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import { type ThemeProviderProps } from "next-themes";
+import { ThemeVolumeProvider } from "@tutor-advantage/ui";
 
 import { useEffect } from "react";
 
@@ -36,5 +37,9 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     };
   }, []);
 
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  return (
+    <NextThemesProvider {...props}>
+      <ThemeVolumeProvider volume="tutor">{children}</ThemeVolumeProvider>
+    </NextThemesProvider>
+  );
 }

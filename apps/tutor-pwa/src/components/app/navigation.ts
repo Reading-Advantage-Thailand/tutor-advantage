@@ -65,10 +65,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
     badge: "availableAuctions",
     alsoActiveFor: ["/lesson"],
   },
-  { id: "schedule", href: "/dashboard/schedule", label: t("app.navSchedule"), icon: CalendarDays, group: "teaching", tab: true },
+  { id: "schedule", href: "/dashboard/schedule", label: t("app.navSchedule"), icon: CalendarDays, group: "teaching" },
   { id: "chat", href: "/dashboard/chat", label: t("app.navChat"), icon: MessageCircle, group: "teaching", tab: true, badge: "unreadChat" },
   { id: "demo", href: "/dashboard/demo", label: t("app.navDemo"), railLabel: t("app.navDemoShort"), icon: Sparkles, group: "teaching" },
-  { id: "earnings", href: "/dashboard/earnings", label: t("app.navEarnings"), icon: Wallet, group: "business" },
+  { id: "earnings", href: "/dashboard/earnings", label: t("app.navEarnings"), icon: Wallet, group: "business", tab: true },
   { id: "network", href: "/dashboard/network", label: t("app.navNetwork"), icon: Network, group: "business" },
   { id: "performance", href: "/dashboard/performance", label: t("app.navPerformance"), icon: Award, group: "business" },
   {
@@ -89,10 +89,12 @@ export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
   account: t("shell.navGroupAccount"),
 };
 
-/** Items in the mobile tab bar (the 5th slot is the "more" sheet). */
-export const TAB_ITEMS: readonly NavItem[] = NAV_ITEMS.filter((item) => item.tab);
+const TAB_ORDER: readonly NavItemId[] = ["home", "classes", "earnings", "chat"];
 
-/** Items in the mobile "more" sheet. */
+/** Items in the mobile tab bar (วันนี้ · คลาสเรียน · รายได้ · ข้อความ; 5th slot is the Profile/More drawer). */
+export const TAB_ITEMS: readonly NavItem[] = TAB_ORDER.map((id) => NAV_ITEMS.find((item) => item.id === id)!).filter(Boolean);
+
+/** Items in the mobile Profile / More drawer (zero routes lost). */
 export const MORE_ITEMS: readonly NavItem[] = NAV_ITEMS.filter((item) => !item.tab);
 
 function normalize(pathname: string): string {

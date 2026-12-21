@@ -35,8 +35,32 @@ export async function createClass(data: CreateClassForm) {
     throw new Error(getClassActionErrorMessage(err, t("tutorClass.errors.createClass")));
   }
 
+  const created = (await res.json()) as {
+    message?: string;
+    class?: { classId?: string; id?: string; title?: string; referralLink?: string; referralToken?: string | null };
+  };
+  const classId = created?.class?.classId ?? created?.class?.id ?? "";
+  let referralLink = created?.class?.referralLink ?? "";
+
+  // Load the authoritative LIFF referral link (matching GET /v1/classes/:classId)
+  // so the 3-step wizard's Share QR screen is ready immediately after creation.
+  if (classId && !referralLink) {
+    try {
+      const detailRes = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (detailRes.ok) {
+        const detail = (await detailRes.json()) as { class?: { referralLink?: string } };
+        referralLink = detail?.class?.referralLink ?? "";
+      }
+    } catch {
+      // Non-fatal: the tutor can always open the class detail page to share the link.
+    }
+  }
+
   revalidatePath("/dashboard/classes");
-  return res.json();
+  return { ...created, classId, referralLink };
 }
 
 /** Result instead of a throw so the form can show the server's reason (thrown messages are hidden in production). */

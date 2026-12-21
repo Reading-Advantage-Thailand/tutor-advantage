@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarPlus, Presentation } from "lucide-react";
+import { AlertTriangle, BookOpen, CalendarPlus, Presentation } from "lucide-react";
 import { Chip, IconTile, NextClassCard } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import { ReedyMini } from "@/components/mascot/ReedyMini";
@@ -103,24 +103,46 @@ export function NextClass({
   }
 
   const book = bookLine(next.book, next.level);
+  const isLiveNow = Boolean(next.inProgress || next.isLive);
+  const storytimeBadge =
+    next.isStorytime && next.storytime
+      ? fillTemplate(t("dashboardHome.storytimeTaughtBadge"), {
+          done: formatNumber(next.storytime.taughtDaysCount),
+          total: formatNumber(next.storytime.totalDailyPlans),
+        })
+      : null;
+  const startHref = next.isStorytime
+    ? `/dashboard/classes/${next.classId}#lesson-picker-title`
+    : `/lesson/${next.classId}`;
+  const startLabel = next.isStorytime ? t("dashboardHome.storytimeOpenPlan") : t("dashboardHome.startLive");
+  const lines = [book, storytimeBadge ? `Storytime · ${storytimeBadge}` : null].filter(
+    (line): line is string => Boolean(line),
+  );
+
   return (
     <NextClassCard
       className={className}
       label={t("dashboardHome.nextClass")}
       chip={
-        <Chip tone={next.dayOffset === 0 ? "brand" : "neutral"} dot>
-          {formatRelativeDay(keyToDate(next.dateKey))}
-        </Chip>
+        isLiveNow ? (
+          <Chip tone="danger" dot>
+            {t("dashboardHome.todayLiveNow")}
+          </Chip>
+        ) : (
+          <Chip tone={next.dayOffset === 0 ? "brand" : "neutral"} dot>
+            {formatRelativeDay(keyToDate(next.dateKey))}
+          </Chip>
+        )
       }
       time={next.start}
       timeNote={nextTimeNote(next)}
       title={next.title}
-      lines={book ? [book] : undefined}
+      lines={lines.length > 0 ? lines : undefined}
       studentsLabel={fillTemplate(t("dashboardHome.studentsCount"), { n: formatNumber(next.students) })}
       primaryAction={
-        <Button size="xl" className="w-full" render={<Link href={`/lesson/${next.classId}`} />} nativeButton={false}>
-          <Presentation aria-hidden="true" />
-          {t("dashboardHome.startLive")}
+        <Button size="xl" className="w-full" render={<Link href={startHref} />} nativeButton={false}>
+          {next.isStorytime ? <BookOpen aria-hidden="true" /> : <Presentation aria-hidden="true" />}
+          {startLabel}
         </Button>
       }
       secondaryAction={

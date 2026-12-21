@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { TutorCockpit } from "@tutor-advantage/api-client";
 import {
   classStatusTone,
   computeRateGoal,
   computeWalletBreakdown,
   DEFAULT_RATE_TARGET_THB,
+  resolveCockpitView,
   setupNoticeLine,
   signInSetupRedirect,
   type ClassNeedingSetup,
@@ -122,5 +124,68 @@ describe("computeWalletBreakdown", () => {
     expect(
       computeWalletBreakdown({ currentRate: 0.5, grossVolumeTHB: 20_000, personalVolumeTHB: 0, networkBonusTHB: 0 }),
     ).toEqual({ kind: "network", personalVolume: 0, networkBonus: 0 });
+  });
+});
+
+describe("resolveCockpitView", () => {
+  const sampleCockpit: TutorCockpit = {
+    generatedAt: "2026-12-21T05:00:00.000Z",
+    summary: { openClasses: 2, totalStudents: 12, openSeats: 48, classesThisWeek: 4, unreadMessages: 1 },
+    classes: [
+      {
+        id: "st-1",
+        classId: "st-1",
+        name: "Storytime L2 Mon-Fri",
+        book: "Storytime Level 2 Unit 1",
+        bookTitle: "Storytime Level 2 Unit 1",
+        bookId: "b-st",
+        bookCode: "Storytime L2 U1",
+        cefrLevel: "A0",
+        status: "open",
+        students: 5,
+        enrolledCount: 5,
+        capacity: 30,
+        maxStudents: 30,
+        packagePriceSatang: 300000,
+        nextSession: "จ–ศ 18:00-18:30",
+        scheduleData: [],
+        startsAt: null,
+        endsAt: null,
+        isDemo: false,
+        expiresAt: null,
+        referralToken: null,
+        setupRequired: false,
+        isLive: false,
+        isStorytime: true,
+        storytime: {
+          cycleId: "cyc-1",
+          currentWeek: 2,
+          taughtDaysCount: 7,
+          totalDailyPlans: 40,
+          lastTaughtAt: "2026-12-20T11:30:00.000Z",
+        },
+      },
+    ],
+    classesNeedingSetup: [],
+    storytimeTotals: { activeClasses: 1, totalTaughtDays: 7, totalPossibleDays: 40 },
+  };
+
+  it("prefers /v1/tutor/cockpit and preserves Storytime teaching day totals", () => {
+    const view = resolveCockpitView(sampleCockpit, null, null);
+    expect(view.source).toBe("cockpit");
+    expect(view.learning?.openClasses).toBe(2);
+    expect(view.storytimeTotals).toEqual({ activeClasses: 1, totalTaughtDays: 7, totalPossibleDays: 40 });
+    expect(view.classes?.[0].storytime?.taughtDaysCount).toBe(7);
+    expect(view.learning?.recentClasses?.[0].isStorytime).toBe(true);
+  });
+
+  it("falls back gracefully to legacy summary + classes when cockpit is null", () => {
+    const legacyLearning = { openClasses: 1, totalStudents: 3, classesThisWeek: 1, recentClasses: [] };
+    const legacyClasses = [{ id: "c1", name: "Origins A1" }];
+    const view = resolveCockpitView(null, legacyLearning, legacyClasses);
+    expect(view.source).toBe("legacy");
+    expect(view.learning).toBe(legacyLearning);
+    expect(view.classes).toBe(legacyClasses);
+    expect(view.storytimeTotals).toBeNull();
   });
 });
