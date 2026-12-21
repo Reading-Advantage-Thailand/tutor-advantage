@@ -45,12 +45,12 @@ export async function storytimeHandoff(
     return new Response(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${copy.title}</title>
 <style nonce="${nonce}">
-  body { margin: 0; background: #fffaf0; color: #3b1d0a; font: 1rem/1.6 system-ui, sans-serif; }
+  body { margin: 0; background: #fffaf3; color: #13211f; font: 1rem/1.6 system-ui, sans-serif; }
   main { max-width: 28rem; margin: 12vh auto; padding: 0 1.25rem; }
   h1 { font-size: 1.5rem; line-height: 1.3; }
   a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: .75rem;
-      background: #92400e; color: white; font-weight: 600; text-decoration: none; }
-  a:focus-visible { outline: 3px solid #3b1d0a; outline-offset: 3px; }
+      background: #007352; color: white; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 3px solid #13211f; outline-offset: 3px; }
 </style>
 </head><body><main><h1>${copy.title}</h1><p>${detail}</p><a href="${classes}">${copy.classes}</a></main></body></html>`, {
       status, headers: { ...headers, "Content-Type": "text/html; charset=utf-8",
