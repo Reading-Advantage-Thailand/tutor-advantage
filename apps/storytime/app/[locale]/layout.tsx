@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import localFont from "next/font/local";
 import { hasLocale } from "next-intl";
-import { ThemeVolumeProvider } from "@tutor-advantage/ui";
+import { ThemeVolumeProvider } from "@tutor-advantage/ui/volume";
 import { routing } from "@/i18n/routing";
 import { StorytimeThemeSync } from "./theme-sync";
 import "../globals.css";

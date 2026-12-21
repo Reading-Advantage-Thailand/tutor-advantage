@@ -20,6 +20,10 @@ export default defineConfig({
         __dirname,
         "packages/design-tokens/src/index.ts",
       ),
+      "@tutor-advantage/ui/volume": path.resolve(
+        __dirname,
+        "packages/ui/src/lib/volume.tsx",
+      ),
       "@tutor-advantage/ui": path.resolve(
         __dirname,
         "packages/ui/src/index.ts",

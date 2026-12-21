@@ -2,7 +2,7 @@
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import { type ThemeProviderProps } from "next-themes";
-import { ThemeVolumeProvider } from "@tutor-advantage/ui";
+import { ThemeVolumeProvider } from "@tutor-advantage/ui/volume";
 
 import { useEffect } from "react";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Users } from "lucide-react";
@@ -20,6 +20,10 @@ import { SESSION_ERROR_DETAIL, getLiffErrorKind, safeIsLoggedIn } from "../../_c
 import { useLiffRecovery } from "../../_components/useLiffRecovery";
 import { getSafeRedirect } from "./_components/loginRedirect";
 
+const emptySubscribe = () => () => {};
+const getClientSearch = () => window.location.search;
+const getServerSearch = () => "";
+
 /** Keep Thai policy titles intact when the sentence wraps on narrow phones. */
 const legalLinkClass =
   "inline-flex min-h-11 items-center rounded-sm px-1 font-semibold whitespace-nowrap text-brand-fg underline decoration-brand-fg/40 underline-offset-4";
@@ -34,7 +38,8 @@ export default function LoginPage() {
   const [acceptanceError, setAcceptanceError] = useState(false);
 
   // Only same-origin paths (no open redirect); defaults to /dashboard.
-  const redirectPath = getSafeRedirect(typeof window !== "undefined" ? window.location.search : null);
+  const search = useSyncExternalStore(emptySubscribe, getClientSearch, getServerSearch);
+  const redirectPath = getSafeRedirect(search);
   const recover = useLiffRecovery(redirectPath);
   const isLoggedIn = isReady && safeIsLoggedIn(liff);
 
