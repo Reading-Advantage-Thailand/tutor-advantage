@@ -56,16 +56,18 @@ COPY packages/database/prisma ./packages/database/prisma
 RUN npm ci --omit=dev
 
 # Copy compiled output from builder
-COPY --from=builder /app/packages/shared-config/dist ./packages/shared-config/dist
-COPY --from=builder /app/packages/database/dist      ./packages/database/dist
-COPY --from=builder /app/services/learning-service/dist ./services/learning-service/dist
+COPY --from=builder --chown=node:node /app/packages/shared-config/dist ./packages/shared-config/dist
+COPY --from=builder --chown=node:node /app/packages/database/dist      ./packages/database/dist
+COPY --from=builder --chown=node:node /app/services/learning-service/dist ./services/learning-service/dist
 
 # Copy Prisma generated client (hoisted to root node_modules)
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder --chown=node:node /app/node_modules/.prisma ./node_modules/.prisma
 
 # Copy Prisma schema (needed for migrations at runtime if required)
-COPY --from=builder /app/packages/database/prisma ./packages/database/prisma
-COPY --from=builder /app/packages/contracts/openapi ./packages/contracts/openapi
+COPY --from=builder --chown=node:node /app/packages/database/prisma ./packages/database/prisma
+COPY --from=builder --chown=node:node /app/packages/contracts/openapi ./packages/contracts/openapi
+
+USER node
 
 # Cloud Run injects PORT env var (default 8080), service also accepts 3002
 EXPOSE 8080

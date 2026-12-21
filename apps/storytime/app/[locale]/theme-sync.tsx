@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-const THEME_STORAGE_KEY = "storytime-theme";
+const THEME_STORAGE_KEY = "ta-theme";
 
 /**
  * Keeps the Night-Green `.dark` class in sync with an explicit Storytime preference

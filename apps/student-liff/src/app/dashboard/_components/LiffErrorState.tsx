@@ -14,12 +14,24 @@ import { t } from "@/lib/i18n";
  * - auth (or no profile without an error) → "log in again" + retry
  * - config / unknown → generic copy + retry
  */
-export function LiffErrorState({ className, card }: Pick<ErrorStateProps, "className" | "card">) {
+export function LiffErrorState({
+  className,
+  card,
+  headingLevel,
+}: Pick<ErrorStateProps, "className" | "card" | "headingLevel">) {
   const { errorCode, retry, logout } = useLiff();
   const code: LiffErrorCode = errorCode ?? "auth";
 
   if (code === "network") {
-    return <ErrorState kind="offline" onRetry={retry} card={card} className={className} />;
+    return (
+      <ErrorState
+        kind="offline"
+        onRetry={retry}
+        card={card}
+        headingLevel={headingLevel}
+        className={className}
+      />
+    );
   }
 
   if (code === "auth") {
@@ -29,6 +41,7 @@ export function LiffErrorState({ className, card }: Pick<ErrorStateProps, "class
         description={t("dashboard.startupAuthError")}
         onRetry={retry}
         card={card}
+        headingLevel={headingLevel}
         className={className}
         secondaryAction={
           <Button variant="brandSoft" size="touch" onClick={logout}>
@@ -45,6 +58,7 @@ export function LiffErrorState({ className, card }: Pick<ErrorStateProps, "class
       description={code === "config" ? t("dashboard.startupConfigError") : undefined}
       onRetry={retry}
       card={card}
+      headingLevel={headingLevel}
       className={className}
     />
   );

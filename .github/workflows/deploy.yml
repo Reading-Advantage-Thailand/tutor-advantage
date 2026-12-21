@@ -137,6 +137,8 @@ jobs:
               - '.github/workflows/deploy.yml'
             storytime:
               - 'apps/storytime/**'
+              - 'packages/design-tokens/**'
+              - 'packages/ui/**'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/deploy.yml'

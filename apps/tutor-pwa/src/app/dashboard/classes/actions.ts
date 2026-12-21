@@ -106,7 +106,7 @@ export async function updateClassStatus(classId: string, status: "open" | "full"
     throw new Error("Unauthorized");
   }
 
-  const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/status`, {
+  const res = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}/status`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
@@ -135,7 +135,7 @@ export async function rescheduleClass(
     throw new Error("Unauthorized");
   }
 
-  const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/schedule`, {
+  const res = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}/schedule`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
@@ -186,7 +186,7 @@ export async function applyCoupon(classId: string, code: string) {
     throw new Error("Unauthorized");
   }
 
-  const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/apply-coupon`, {
+  const res = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}/apply-coupon`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -239,7 +239,7 @@ export async function deleteClass(classId: string) {
     throw new Error("Unauthorized");
   }
 
-  const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}`, {
+  const res = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`
@@ -262,7 +262,7 @@ export async function updateMeetingUrl(classId: string, meetingUrl: string) {
     throw new Error("Unauthorized");
   }
 
-  const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/meeting-url`, {
+  const res = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}/meeting-url`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
@@ -290,7 +290,7 @@ export async function getClassArticles(classId: string, cycleId?: string) {
   }
 
   const query = cycleId ? `?cycleId=${encodeURIComponent(cycleId)}` : "";
-  const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/articles${query}`, {
+  const res = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}/articles${query}`, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -313,7 +313,7 @@ export async function createClassBookCycle(classId: string, payload: { bookId: s
     throw new Error("Unauthorized");
   }
 
-  const res = await fetch(`${LEARNING_URL}/v1/classes/${classId}/book-cycles`, {
+  const res = await fetch(`${LEARNING_URL}/v1/classes/${encodeURIComponent(classId)}/book-cycles`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

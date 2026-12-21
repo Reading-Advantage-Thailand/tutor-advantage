@@ -30,6 +30,19 @@ function sessionBelongsToBookCycle(
   return cycle.sequence === 1;
 }
 
+function hasCycleAccess(
+  classBookId: string,
+  cycle: { classBookCycleId: string | null; bookId: string; sequence: number },
+  accessByCycleId: Map<string, { status: string }>,
+): boolean {
+  if (cycle.classBookCycleId !== null) {
+    const explicitAccess = accessByCycleId.get(cycle.classBookCycleId);
+    if (explicitAccess) return explicitAccess.status === "ACTIVE";
+  }
+  // Older first-book enrollments had no package row; an explicit row always governs access.
+  return cycle.sequence === 1 && cycle.bookId === classBookId;
+}
+
 async function getUnreadMessageCount(userId: string): Promise<number> {
   const rows = await prisma.$queryRaw<{ count: bigint }[]>`
     SELECT COUNT(*)::bigint AS count
@@ -128,7 +141,7 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
             },
           },
         },
-        packageAccess: { where: { status: "ACTIVE" } },
+        packageAccess: true,
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -220,11 +233,14 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
   const storytimeCycleIdsSet = new Set<string>();
 
   for (const e of enrollments) {
+    const accessByCycleId = new Map(
+      e.packageAccess.map((access) => [access.classBookCycleId, access]),
+    );
     if (e.class.bookId) bookIdsSet.add(e.class.bookId);
     for (const cycle of e.class.bookCycles ?? []) {
       bookIdsSet.add(cycle.bookId);
       cycleBookIdMap.set(cycle.classBookCycleId, cycle.bookId);
-      if (isStorytimeBook(cycle.book?.bookCode)) {
+      if (isStorytimeBook(cycle.book?.bookCode) && hasCycleAccess(e.class.bookId, cycle, accessByCycleId)) {
         storytimeCycleIdsSet.add(cycle.classBookCycleId);
       }
     }
@@ -386,10 +402,11 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
           },
         ];
 
-    const activeAccessCycleIds = new Set(enrollment.packageAccess.map((access) => access.classBookCycleId));
+    const accessByCycleId = new Map(
+      enrollment.packageAccess.map((access) => [access.classBookCycleId, access]),
+    );
     const canAccessCycle = (cycle: (typeof rawCycles)[number]) =>
-      (cycle.sequence === 1 && cycle.bookId === cls.bookId) ||
-      (cycle.classBookCycleId !== null && activeAccessCycleIds.has(cycle.classBookCycleId));
+      hasCycleAccess(cls.bookId, cycle, accessByCycleId);
 
     const cycles: ResolvedCycle[] = rawCycles.map((cycle) => {
       const bookCode = cycle.book?.bookCode ?? null;
@@ -476,12 +493,12 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
     });
 
     const accessibleCycles = cycles.filter((c) => c.hasAccess);
-    const defaultCycle =
+    const defaultCycle: ResolvedCycle | null =
       accessibleCycles
         .filter((c) => c.latestMs > 0)
         .sort((a, b) => b.latestMs - a.latestMs || b.sequence - a.sequence)[0] ??
       [...accessibleCycles].sort((a, b) => b.sequence - a.sequence)[0] ??
-      cycles[0];
+      null;
 
     const liveSession = lessonSessionService.getSessionByClassId(cls.classId);
     const activeBookCode = defaultCycle?.book?.bookCode ?? cls.book?.bookCode ?? null;
@@ -562,7 +579,7 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
         cycleId: selectedCycle.classBookCycleId,
         completedPartsByWeek,
         taughtDaysByWeek,
-        launchable: storytimeIntegrationEnabled,
+        launchable: storytimeIntegrationEnabled && selectedCycle.hasAccess,
       });
       adventurePath = {
         classId,
@@ -645,7 +662,9 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
 
   const findVoiceCandidate = (entry: (typeof resolvedClasses)[number], cycle: ResolvedCycle | null) => {
     if (!cycle || cycle.isStorytime || !cycle.classBookCycleId) return null;
-    const access = entry.enrollment.packageAccess.find((p) => p.classBookCycleId === cycle.classBookCycleId);
+    const access = entry.enrollment.packageAccess.find(
+      (p) => p.classBookCycleId === cycle.classBookCycleId && p.status === "ACTIVE",
+    );
     if (!access) return null;
     return {
       enrollmentPackageId: access.enrollmentPackageId,

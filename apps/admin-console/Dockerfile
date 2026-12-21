@@ -46,7 +46,7 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl && 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-RUN mkdir -p ./public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/admin-console/public ./apps/admin-console/public
 COPY --from=builder --chown=nextjs:nodejs /app/apps/admin-console/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/admin-console/.next/static ./apps/admin-console/.next/static
 

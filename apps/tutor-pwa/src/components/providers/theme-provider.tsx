@@ -12,7 +12,7 @@ type AudioWindow = Window & {
   __globalAudioCtx?: AudioContext;
 };
 
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
+export function ThemeProvider({ children, storageKey = "ta-theme", ...props }: ThemeProviderProps) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     
@@ -38,7 +38,7 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   }, []);
 
   return (
-    <NextThemesProvider {...props}>
+    <NextThemesProvider storageKey={storageKey} {...props}>
       <ThemeVolumeProvider volume="tutor">{children}</ThemeVolumeProvider>
     </NextThemesProvider>
   );

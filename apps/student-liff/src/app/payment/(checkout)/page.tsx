@@ -95,7 +95,7 @@ function PaymentFlowScreen(params: PaymentFlowParams) {
         <SelectMethodStep
           policyAccepted={flow.policyAccepted}
           onPolicyAcceptedChange={actions.acceptPolicy}
-          backHref={params.classId ? `/classes/${params.classId}` : "/classes"}
+          backHref={params.classId ? `/classes/${encodeURIComponent(params.classId)}` : "/classes"}
           classStatus={flow.classStatus}
           display={flow.display}
           onRetryClass={flow.retryClass}

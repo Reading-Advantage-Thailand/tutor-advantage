@@ -34,6 +34,14 @@ jobs:
       - name: Run unit tests with coverage thresholds
         run: npm run test:coverage
 
+      - name: Check design token contrast
+        run: npm run contrast:check
+
+      - name: Typecheck shared UI and API client packages
+        run: |
+          npm run typecheck -w @tutor-advantage/ui
+          npm run typecheck -w @tutor-advantage/api-client
+
       - name: Check OpenAPI route contracts
         run: npm run contract:check
 
