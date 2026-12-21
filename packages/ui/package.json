@@ -1,0 +1,36 @@
+{
+  "name": "@tutor-advantage/ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./primitives/*": "./src/primitives/*.tsx",
+    "./edtech/*": "./src/edtech/*.tsx",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./icons/*": "./src/icons/*.tsx",
+    "./cn": "./src/lib/cn.ts",
+    "./thaiText": "./src/lib/thaiText.tsx",
+    "./volume": "./src/lib/volume.tsx"
+  },
+  "sideEffects": false,
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.575.0",
+    "tailwind-merge": "^3.5.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}

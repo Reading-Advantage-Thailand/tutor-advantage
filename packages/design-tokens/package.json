@@ -1,0 +1,33 @@
+{
+  "name": "@tutor-advantage/design-tokens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./base.css": "./dist/base.css",
+    "./student.css": "./dist/student.css",
+    "./storytime.css": "./dist/storytime.css",
+    "./tutor.css": "./dist/tutor.css",
+    "./admin.css": "./dist/admin.css",
+    "./legacy-games-compat.css": "./dist/legacy-games-compat.css"
+  },
+  "files": [
+    "dist",
+    "scripts/verify-contrast.mjs"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node src/build-css.mjs",
+    "build:css": "tsc -p tsconfig.json && node src/build-css.mjs",
+    "verify-contrast": "node scripts/verify-contrast.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
