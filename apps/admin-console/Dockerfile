@@ -7,6 +7,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared-config/package.json ./packages/shared-config/
 COPY packages/database/package.json      ./packages/database/
+COPY packages/design-tokens/package.json ./packages/design-tokens/
+COPY packages/ui/package.json            ./packages/ui/
+COPY packages/api-client/package.json    ./packages/api-client/
 COPY apps/admin-console/package.json ./apps/admin-console/
 
 # Prisma schema must exist before npm ci: the database package's `prepare`
@@ -17,6 +20,9 @@ RUN npm ci
 
 COPY packages/shared-config/ ./packages/shared-config/
 COPY packages/database/      ./packages/database/
+COPY packages/design-tokens/ ./packages/design-tokens/
+COPY packages/ui/            ./packages/ui/
+COPY packages/api-client/    ./packages/api-client/
 COPY apps/admin-console/ ./apps/admin-console/
 
 ENV NODE_ENV=production
@@ -25,6 +31,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build -w @tutor-advantage/shared-config
 RUN npx prisma generate --schema=packages/database/prisma/schema.prisma
 RUN npm run build -w @tutor-advantage/database
+RUN npm run build -w @tutor-advantage/design-tokens
+RUN npm run build -w @tutor-advantage/api-client
 RUN npm run build -w admin-console
 
 FROM node:22.23.4-slim AS runner

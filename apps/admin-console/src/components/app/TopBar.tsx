@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronRight } from "lucide-react";
-import { Fragment } from "react";
+import { Bell, ChevronRight, Search } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { normalizePath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -137,17 +137,37 @@ export function NotificationBell({ className, id = "notification-panel" }: { cla
 }
 
 /**
- * Desktop top bar (≥1024px, components.md §9): 56px, sticky, --surface-bg with
- * a bottom hairline. Breadcrumb on the left; theme toggle and bell (36) on the
- * right. Ctrl-K search is deferred until a search endpoint exists.
+ * Desktop top bar (>=1024px): 56px, sticky, --surface-bg with a bottom hairline.
+ * Breadcrumb on the left; Quick Jump (Cmd/Ctrl+K), theme toggle and bell on the right.
  */
 export function TopBar() {
   const pathname = usePathname() ?? "/";
-  const { title } = useShell();
+  const { title, openCommandPalette } = useShell();
+  const [shortcutHint, setShortcutHint] = useState("Ctrl K");
   const crumbs = breadcrumbFor(pathname, title);
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform)) {
+      setShortcutHint("⌘K");
+    }
+  }, []);
+
   return (
     <header className="app-topbar">
       <Breadcrumb crumbs={crumbs} className="flex-1" />
+      <button
+        type="button"
+        id="btn-command-palette"
+        onClick={openCommandPalette}
+        aria-label={t("shell.quickJumpAria")}
+        className="inline-flex h-9 shrink-0 items-center gap-2 rounded-(--radius-ctl) border border-clay-rim bg-surface px-3 text-[13px] font-medium text-fg-muted transition-colors hover:bg-row-hover hover:text-fg pointer-coarse:min-h-11"
+      >
+        <Search aria-hidden="true" className="size-4 text-fg-subtle" />
+        <span className="whitespace-nowrap">{t("shell.quickJump")}</span>
+        <kbd className="rounded-[5px] border border-hairline bg-surface-muted px-1.5 py-0.5 font-mono text-[12px] leading-none text-fg-subtle">
+          {shortcutHint}
+        </kbd>
+      </button>
       <ThemeToggle />
       <NotificationBell />
     </header>

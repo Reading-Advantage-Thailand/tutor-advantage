@@ -76,6 +76,20 @@ export const dashboard = {
   queuesSummary: "{count} รายการใน {queues} คิว",
   kpiFraudBar: "{high} จาก {total} เคส",
   legendLabel: "ความหมายของสี",
+  // ── v2 Command Center (appended) ──
+  queueTicketsTitle: "คำร้องจากผู้ใช้",
+  queueTicketsHint: "คำร้องสนับสนุนที่รอทีมงานตอบกลับ",
+  kpiAwaitingBar: "มีรอบจ่ายรออนุมัติ {runs} รอบ",
+  opsHealthTitle: "สุขภาพระบบและทางลัด",
+  opsHealthDescription: "เข้าถึงมุมมองติดตามงานปฏิบัติการและเครื่องมือที่สิทธิ์ของคุณเปิดได้",
+  opsVoiceTitle: "การฝึกเสียงกับรีดี้",
+  opsVoiceHint: "ต้นทุน AI · อัตราหลุด · การหยุดเพื่อความปลอดภัย",
+  opsClassesTitle: "คลาสเรียน & Storytime",
+  opsClassesHint: "คลาสที่เปิด · การเช็กชื่อ · สถานะความพร้อมของหลักสูตร",
+  opsReconciliationHint: "เทียบรายการชำระ PromptPay / บัตร และเหตุการณ์ผิดปกติ",
+  opsAuditHint: "ตรวจสอบบันทึกการทำงานและการอนุมัติ Maker-Checker",
+  opsDocsHint: "ขั้นตอนการจ่ายเงิน กฎความปลอดภัย และสิทธิ์ผู้ใช้งาน",
+  manualSettlementNote: "การสร้างรอบจ่ายเงินประจำเดือนดำเนินการแบบกดสั่งด้วยตนเอง (Manual) ยังไม่มีตัวตั้งเวลาอัตโนมัติในระบบจริง",
 } as const;
 
 registerMessages("dashboard", dashboard);

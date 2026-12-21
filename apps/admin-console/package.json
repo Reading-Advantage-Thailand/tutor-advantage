@@ -11,7 +11,10 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.2.0",
+    "@tutor-advantage/api-client": "1.0.0",
     "@tutor-advantage/database": "1.0.0",
+    "@tutor-advantage/design-tokens": "1.0.0",
+    "@tutor-advantage/ui": "1.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "jose": "^6.2.3",

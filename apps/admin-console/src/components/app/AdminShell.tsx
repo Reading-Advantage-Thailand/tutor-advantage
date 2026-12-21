@@ -7,6 +7,7 @@ import { clearResourceCache } from "@/lib/cachedResource";
 import { t } from "@/lib/i18n";
 import { isPublicPath } from "@/lib/routes";
 import type { AppEnvironment } from "@/lib/security";
+import { AdminCommandPalette } from "./AdminCommandPalette";
 import { AdminSummaryProvider } from "./AdminSummary";
 import { SIDEBAR_COOKIE } from "./constants";
 import { MobileNav } from "./MobileNav";
@@ -101,6 +102,7 @@ export function AdminShell({ user, environment, devRoutes, sidebarMode, sidebarC
               </MobileNav>
             </div>
             <Toaster />
+            <AdminCommandPalette />
             {devRoutes && user.role === "ADMIN" ? <DevToolbar /> : null}
           </div>
         </AdminSummaryProvider>
