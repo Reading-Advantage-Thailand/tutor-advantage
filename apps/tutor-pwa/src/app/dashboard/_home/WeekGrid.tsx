@@ -93,23 +93,48 @@ export function WeekGrid({
                 </span>
                 <div className="relative h-6">
                   {day.sessions.length === 0 ? <span className="sr-only">{t("dashboardSchedule.noClassesDay")}</span> : null}
-                  {day.sessions.map((session) => {
-                    const { left, width } = gridPosition(session, hourFrom, hourTo);
-                    return (
-                      <span
-                        key={session.id}
-                        title={`${session.title} · ${timeRange(session)}`}
-                        style={{ left: `${left}%`, width: `${width}%` }}
-                        className={cn(
-                          "absolute top-0 flex h-6 min-w-6 items-center overflow-hidden rounded-md pr-1.5 pl-2 text-xs leading-none font-semibold whitespace-nowrap shadow-[inset_3px_0_0_currentColor]",
-                          tileToneClass[levelTone(session.level)],
-                        )}
-                      >
-                        <span className="truncate">{session.title}</span>
-                        <span className="sr-only"> {timeRange(session)}</span>
-                      </span>
-                    );
-                  })}
+                  {(() => {
+                    const positioned = day.sessions
+                      .map((session) => ({ session, ...gridPosition(session, hourFrom, hourTo) }))
+                      .sort((a, b) => a.left - b.left || a.session.startMin - b.session.startMin);
+                    return positioned.map(({ session, left, width }, idx) => {
+                      const next = positioned.slice(idx + 1).find((item) => item.left > left + 0.01);
+                      const availablePct = Math.max(width, (next ? next.left : 100) - left);
+                      const roomExpr = next ? `calc(${availablePct}% - 2px)` : `${availablePct}%`;
+                      const isNarrow = width < 11;
+                      const showStartOnly = isNarrow && availablePct >= 6;
+                      const hideText = isNarrow && availablePct < 6;
+                      const label = `${session.title} · ${timeRange(session)}`;
+                      return (
+                        <span
+                          key={session.id}
+                          title={label}
+                          style={{
+                            left: `${left}%`,
+                            width: `${width}%`,
+                            minWidth: hideText ? "0px" : `min(52px, ${roomExpr})`,
+                            maxWidth: roomExpr,
+                          }}
+                          className={cn(
+                            "absolute top-0 flex h-6 items-center overflow-hidden rounded-md pr-1 pl-1.5 text-xs leading-none font-semibold whitespace-nowrap shadow-[inset_3px_0_0_currentColor]",
+                            tileToneClass[levelTone(session.level)],
+                          )}
+                        >
+                          {hideText ? null : showStartOnly ? (
+                            <span aria-hidden="true" className="tabular-nums">
+                              {session.start}
+                            </span>
+                          ) : (
+                            <span className="truncate">{session.title}</span>
+                          )}
+                          <span className="sr-only">
+                            {isNarrow ? `${session.title} ` : " "}
+                            {timeRange(session)}
+                          </span>
+                        </span>
+                      );
+                    });
+                  })()}
                 </div>
               </li>
             ))}

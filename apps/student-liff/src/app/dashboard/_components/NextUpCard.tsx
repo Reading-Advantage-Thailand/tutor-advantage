@@ -3,7 +3,7 @@ import { isStorytimeBook } from "@tutor-advantage/shared-config/dist/storytimeCa
 import { BookOpenText, CreditCard, Play, Video } from "lucide-react";
 import { Chip, IconTile, ProgressBar } from "@/components/mobile";
 import { buttonVariants } from "@/components/ui/button";
-import { keepTimesTogether, noOrphan } from "@/lib/format";
+import { keepTimesTogether, NBSP, noOrphan } from "@/lib/format";
 import { buildEnrollmentHref, hasNextSession, type Enrollment } from "@/lib/enrollmentStatus";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,11 @@ import type { NextUpKind } from "./dashboardModel";
 
 /** Self-study continues on the Progress tab (current lesson + "เรียนต่อ"). */
 const CONTINUE_HREF = "/progress";
+
+/** Keep middots glued to the preceding token so wrapped lines never start with "·". */
+function glueMiddot(text: string): string {
+  return text.replace(/\s+·\s+/g, `${NBSP}· `);
+}
 
 /** A container card (rim + soft shadow, no ledge): only its button is tappable. */
 const cardClass =
@@ -57,7 +62,7 @@ export function NextUpCard({ enrollment, kind, needsPayment }: NextUpCardProps) 
               {t("dashboard.liveNow")}
             </Chip>
             <h2 id="next-up-live" className="t-title-l mt-1 line-clamp-2 text-balance text-fg">
-              {noOrphan(enrollment.name)}
+              {glueMiddot(noOrphan(enrollment.name))}
             </h2>
             <p className="t-body-s truncate text-fg-muted">{tutorLine}</p>
           </div>
@@ -82,10 +87,10 @@ export function NextUpCard({ enrollment, kind, needsPayment }: NextUpCardProps) 
           {/* Three lines: on a 320px phone a two-day schedule plus its time range needs a third
               line, and the time is the part of this line that must never be cut. */}
           <p className="t-body-s line-clamp-3 text-fg-muted">
-            {t("dashboard.nextLesson")} · {hasNextSession(enrollment) ? keepTimesTogether(enrollment.nextSession) : t("dashboard.noNextSession")}
+            {t("dashboard.nextLesson")}{NBSP}· {hasNextSession(enrollment) ? keepTimesTogether(enrollment.nextSession) : t("dashboard.noNextSession")}
           </p>
           <h2 id="next-up-session" className="t-title-l line-clamp-2 text-balance text-fg">
-            {noOrphan(enrollment.name)}
+            {glueMiddot(noOrphan(enrollment.name))}
           </h2>
           <p className="t-body-s truncate text-fg-muted">{tutorLine}</p>
         </div>

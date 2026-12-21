@@ -146,7 +146,8 @@ export default function LoginPage() {
                 className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand-solid"
               />
               <span className="t-body-s font-semibold text-fg">
-                ฉันอ่านและยอมรับข้อตกลงและนโยบายข้างต้น
+                ฉันอ่านและยอมรับข้อตกลง
+                <span className="whitespace-nowrap">และนโยบายข้างต้น</span>
               </span>
             </label>
             <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-[1.6] text-fg-muted">

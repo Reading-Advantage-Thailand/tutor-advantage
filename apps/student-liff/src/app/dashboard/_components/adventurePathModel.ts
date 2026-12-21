@@ -77,7 +77,7 @@ export function mapNodeToPathData(
     kind,
     state: isThisNodeLive ? "live" : node.state,
     starsEarned,
-    metaLabel: metaParts.join(" · ") || undefined,
+    metaLabel: metaParts.join("\u00A0· ") || undefined,
     href: node.href,
   };
 }
@@ -148,6 +148,6 @@ export function findPreviousLockedLabel(nodes: AdventurePathNode[], target: Adve
 }
 
 export function buildClassChipLabel(cls: LearningHomeClassSummary): string {
-  if (cls.isLive) return `${cls.name} · สด`;
+  if (cls.isLive) return `${cls.name}\u00A0· สด`;
   return cls.name;
 }
