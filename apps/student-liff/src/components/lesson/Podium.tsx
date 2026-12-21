@@ -36,7 +36,8 @@ export function Podium<T extends PodiumParticipant>({ entries, className }: { en
           <li
             key={participant.studentId || index}
             aria-current={isMe ? "true" : undefined}
-            className={cn("flex w-[31%] max-w-[148px] min-w-0 flex-col items-center", ORDER[index])}
+            className={cn("animate-pop-in flex w-[31%] max-w-[148px] min-w-0 flex-col items-center", ORDER[index])}
+            style={{ animationDelay: `${(rank - 1) * 70}ms` }}
           >
             <span className="sr-only">{`${t("lessonHistory.rankLabel")} ${rank}`}</span>
             <UserAvatar src={participant.pictureUrl} name={participant.name || "?"} size="md" ring={isMe ? "you" : "surface"} decorative />

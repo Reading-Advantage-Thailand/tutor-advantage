@@ -7,11 +7,17 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 COPY packages/shared-config/package.json ./packages/shared-config/
+COPY packages/design-tokens/package.json ./packages/design-tokens/
+COPY packages/ui/package.json ./packages/ui/
+COPY packages/api-client/package.json ./packages/api-client/
 COPY apps/student-liff/package.json ./apps/student-liff/
 
 RUN npm ci
 
 COPY packages/shared-config/ ./packages/shared-config/
+COPY packages/design-tokens/ ./packages/design-tokens/
+COPY packages/ui/ ./packages/ui/
+COPY packages/api-client/ ./packages/api-client/
 COPY apps/student-liff/ ./apps/student-liff/
 
 ENV NODE_ENV=production
@@ -32,6 +38,8 @@ ARG FINANCE_SERVICE_URL=https://finance-mlm-service-1090865515742.asia-southeast
 ENV FINANCE_SERVICE_URL=$FINANCE_SERVICE_URL
 
 RUN npm run build -w @tutor-advantage/shared-config
+RUN npm run build -w @tutor-advantage/design-tokens
+RUN npm run build -w @tutor-advantage/api-client
 RUN npm run build -w student-liff
 
 FROM node:22.23.4-slim AS runner

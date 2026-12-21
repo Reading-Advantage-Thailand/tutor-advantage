@@ -63,15 +63,18 @@ describe("tab root matching", () => {
 
   it("matches only exact tab roots", () => {
     expect(isTabRootPath("/dashboard")).toBe(true);
+    expect(isTabRootPath("/practice")).toBe(true);
+    expect(isTabRootPath("/practice/")).toBe(true);
     expect(isTabRootPath("/classes")).toBe(true);
     expect(isTabRootPath("/classes/")).toBe(true);
-    expect(isTabRootPath("/progress")).toBe(true);
     expect(isTabRootPath("/profile")).toBe(true);
+    expect(isTabRootPath("/progress")).toBe(false);
     expect(isTabRootPath("/classes/abc")).toBe(false);
     expect(isTabRootPath("/chat")).toBe(false);
     expect(isTabRootPath("/dashboards")).toBe(false);
     expect(isTabRootPath("/")).toBe(false);
-    expect(getActiveTab("/progress")).toBe("/progress");
+    expect(getActiveTab("/practice")).toBe("/practice");
+    expect(getActiveTab("/progress")).toBeNull();
     expect(getActiveTab("/payment")).toBeNull();
   });
 });

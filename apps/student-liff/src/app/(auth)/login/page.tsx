@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Users } from "lucide-react";
+import { ShieldCheck, Users } from "lucide-react";
 import { Notice, Screen } from "@/components/mobile";
 import { useLiff } from "@/components/providers/LiffProvider";
 import { BrandMark } from "@/components/icons/BrandMark";
@@ -22,7 +22,7 @@ import { getSafeRedirect } from "./_components/loginRedirect";
 
 /** Keep Thai policy titles intact when the sentence wraps on narrow phones. */
 const legalLinkClass =
-  "rounded-sm font-semibold whitespace-nowrap text-brand-fg underline decoration-brand-fg/40 underline-offset-4";
+  "inline-flex min-h-11 items-center rounded-sm px-1 font-semibold whitespace-nowrap text-brand-fg underline decoration-brand-fg/40 underline-offset-4";
 
 export default function LoginPage() {
   const { liff, isReady, error, errorCode, signupConsentRequired, retry } = useLiff();
@@ -125,16 +125,18 @@ export default function LoginPage() {
           <h1 id="login-title" className="t-title-l text-fg">
             สมัครหรือเข้าสู่ระบบ
           </h1>
-          <p className="t-body-s mt-0.5 text-fg-muted">{t("app.loginSubtitle")}</p>
+          <p className="t-body-s mt-1 text-fg-muted">{t("app.loginSubtitle")}</p>
 
           <form className="mt-5" onSubmit={handleLogin}>
-            <p id="student-signup-policies" className="t-body-s text-fg-muted">
-              โปรดอ่าน{" "}
-              <Link href="/terms" className={legalLinkClass}>{t("app.terms")}</Link>{" "}
-              {t("app.and")}{" "}
-              <Link href="/privacy" className={legalLinkClass}>{t("app.privacyPolicy")}</Link>
-            </p>
-            <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-ctl-sm)] border border-clay-rim bg-surface-muted px-3 py-2.5">
+            <div id="student-signup-policies" className="t-body-s text-fg-muted">
+              <p className="font-medium text-fg">ก่อนเริ่มต้น โปรดอ่านเอกสารสำคัญ</p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
+                <Link href="/terms" className={legalLinkClass}>{t("app.terms")}</Link>
+                <span aria-hidden="true" className="text-fg-subtle">{t("app.and")}</span>
+                <Link href="/privacy" className={legalLinkClass}>{t("app.privacyPolicy")}</Link>
+              </div>
+            </div>
+            <label className="mt-1.5 flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-field)] border-[1.5px] border-clay-rim bg-surface-muted px-3.5 py-3">
               <input
                 type="checkbox"
                 required
@@ -147,6 +149,10 @@ export default function LoginPage() {
                 ฉันอ่านและยอมรับข้อตกลงและนโยบายข้างต้น
               </span>
             </label>
+            <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-[1.6] text-fg-muted">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-icon-brand" strokeWidth={2.2} />
+              <span>ข้อมูลของคุณได้รับการคุ้มครองตามกฎหมาย PDPA และใช้เพื่อการเรียนเท่านั้น</span>
+            </p>
             {acceptanceError ? (
               <p role="alert" className="t-body-s mt-2 text-danger-fg">
                 ดำเนินการเข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง
@@ -157,7 +163,7 @@ export default function LoginPage() {
               type="submit"
               variant="line"
               size="cta"
-              className="mt-4 w-full"
+              className={cn("mt-4 w-full", signupConsentRequired && "px-6")}
               loading={submitting}
               disabled={!acceptedTerms || submitting}
             >

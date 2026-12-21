@@ -1,7 +1,7 @@
 import { AppBar, BottomActionBar, LoadingAnnouncement, Screen, Skeleton } from "@/components/mobile";
 import { t } from "@/lib/i18n";
+import { CheckoutStepper } from "./CheckoutStepper";
 import { OrderSummarySkeleton } from "./OrderSummaryCard";
-import { PaymentStepCaption } from "./PaymentStepCaption";
 
 /**
  * Method-screen placeholder in the final layout. Used by payment/loading.tsx
@@ -11,9 +11,9 @@ export function PaymentSkeleton() {
   return (
     <Screen>
       <AppBar title={t("payment.select.title")} back fallbackHref="/classes" />
-      <PaymentStepCaption step={1} />
+      <CheckoutStepper currentStep={2} className="mx-auto w-full max-w-2xl" />
       <LoadingAnnouncement />
-      <div className="flex flex-col gap-5 px-4 pt-4 pb-6" aria-hidden="true">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pt-4 pb-6" aria-hidden="true">
         <OrderSummarySkeleton />
         <div className="flex flex-col gap-3 pt-1">
           <Skeleton className="h-6 w-40 rounded-full" />
@@ -33,7 +33,9 @@ export function PaymentSkeleton() {
         </div>
       </div>
       <BottomActionBar>
-        <Skeleton className="h-14 flex-1 rounded-[20px]" />
+        <div className="mx-auto flex w-full max-w-2xl">
+          <Skeleton className="h-14 flex-1 rounded-[20px]" />
+        </div>
       </BottomActionBar>
     </Screen>
   );

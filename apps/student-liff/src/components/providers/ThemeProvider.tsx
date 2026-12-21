@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeVolumeProvider } from "@tutor-advantage/ui";
 import {
   createContext,
   useCallback,
@@ -159,7 +160,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [theme, resolvedTheme, setTheme, toggleTheme],
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <ThemeVolumeProvider volume="student">{children}</ThemeVolumeProvider>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextValue {

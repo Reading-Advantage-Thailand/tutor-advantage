@@ -63,7 +63,7 @@ export function ResultBanner({ outcome, title, points, detail, correctLetter, ma
           <span className="min-w-0">{title}</span>
         </h2>
         {correct && typeof points === "number" ? (
-          <span className="mt-2 mb-1 inline-flex h-[30px] items-center gap-1 rounded-full bg-accent-solid px-2.5 text-[15px] leading-none font-semibold text-on-accent tabular-nums shadow-[inset_0_0_0_1.5px_var(--accent-edge)]">
+          <span className="animate-score-bump mt-2 mb-1 inline-flex h-[30px] items-center gap-1 rounded-full bg-accent-solid px-2.5 text-[15px] leading-none font-semibold text-on-accent tabular-nums shadow-[inset_0_0_0_1.5px_var(--accent-edge)]">
             <Star aria-hidden="true" className="size-4 fill-current" strokeWidth={1.5} />
             +{points} {t("interactivePlay.pointsUnit")}
           </span>

@@ -82,17 +82,24 @@ function ConsentDetails({ summary }: { summary: ConsentSummary }) {
     : { tone: "neutral", chip: t("legal.chipMissing"), detail: t("legal.consentNotAccepted") };
 
   const guardianStatus: Record<ConsentSummary["guardian"], StatusLineProps> = {
-    granted: { tone: "success", chip: t("legal.chipGranted"), detail: null },
-    required: { tone: "warning", chip: t("legal.chipMissing"), detail: t("legal.consentGuardianRequired") },
+    granted: { tone: "success", chip: t("legal.chipGranted"), detail: "บันทึกความยินยอมเรียบร้อยแล้ว" },
+    required: {
+      tone: "warning",
+      chip: t("legal.chipMissing"),
+      detail: `${t("legal.consentGuardianRequired")} ก่อนชำระเงิน`,
+    },
     notNeeded: { tone: "neutral", chip: t("legal.chipNotNeeded"), detail: t("legal.consentGuardianNotNeeded") },
   };
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-2 pb-[calc(24px+var(--safe-bottom))]">
-      {/* What this screen is about: a soft brand card, not a tap target. */}
-      <div className="flex items-center gap-3.5 rounded-[var(--radius-card)] border-[1.5px] border-brand-soft-border bg-brand-soft p-4">
+      {/* Warm PDPA explanation card: calm surface with clay rim, not a tap target. */}
+      <div className="flex items-start gap-3.5 rounded-[var(--radius-card)] border-[1.5px] border-brand-soft-border bg-brand-soft p-4 shadow-[var(--shadow-card)]">
         <IconTile icon={ShieldCheck} tone="brand" size="lg" className="bg-surface" />
-        <p className="t-body-s text-brand-soft-fg">{thaiCopy(t("legal.consentSubtitle"))}</p>
+        <div className="min-w-0 flex-1">
+          <h2 className="t-title-s text-brand-soft-fg">คุ้มครองข้อมูลตาม PDPA</h2>
+          <p className="t-body-s mt-1 text-brand-soft-fg">{thaiCopy(t("legal.consentSubtitle"))}</p>
+        </div>
       </div>
 
       <ListGroup header={t("legal.consentStatusHeader")}>
@@ -112,6 +119,7 @@ function ConsentDetails({ summary }: { summary: ConsentSummary }) {
           subtitle={<StatusLine {...guardianStatus[guardian]} />}
           // Missing guardian consent → the guardian form.
           href={guardian === "required" ? "/guardian" : undefined}
+          chevron={guardian === "required"}
         />
       </ListGroup>
 

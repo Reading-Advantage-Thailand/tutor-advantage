@@ -3,8 +3,23 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowRight, BarChart2, BookOpen, CalendarDays, CheckCircle2, Link2Off, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BarChart2,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  DoorOpen,
+  Home,
+  Link2Off,
+  Sparkles,
+  TicketPercent,
+  Users,
+} from "lucide-react";
+import { ReedyMascot } from "@tutor-advantage/ui";
 import { toast } from "sonner";
+import { Confetti } from "@/components/celebrate/Confetti";
 import {
   BottomActionBar,
   Chip,
@@ -27,8 +42,10 @@ import { classDetailResourceKey } from "@/lib/classAccess";
 import { formatTHB, noOrphan } from "@/lib/format";
 import { t, type I18nKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { CheckoutStepper } from "./_components/CheckoutStepper";
 import { EnrollAppBar, EnrollSkeleton } from "./_components/EnrollSkeleton";
 import { InfoRow } from "./_components/InfoRow";
+import { buildEnrollmentSuccessAction } from "../payment/_components/checkoutHelpers";
 import {
   buildEnrollLoginRedirect,
   buildEnrollPaymentHref,
@@ -51,12 +68,28 @@ const ENROLL_ERROR_COPY: Record<EnrollErrorKind, I18nKey> = {
   generic: "enroll.enrollErrors.generic",
 };
 
-type EnrollDetailsResponse = { class: Parameters<typeof mapEnrollClassDetails>[0] };
+type EnrollDetailsResponse = {
+  class: Parameters<typeof mapEnrollClassDetails>[0] & { bookCode?: string | null };
+};
 
-function BrowseClassesLink({ variant = "brand" }: { variant?: "brand" | "brandSoft" }) {
+function BrowseClassesLink({
+  variant = "brand",
+  label = "ดูคลาสเรียนทั้งหมด",
+}: {
+  variant?: "brand" | "brandSoft";
+  label?: string;
+}) {
   return (
-    <Link href="/classes" className={buttonVariants({ variant, size: variant === "brand" ? "cta" : "touch" })}>
-      {t("enroll.browseClasses")}
+    <Link href="/courses" className={buttonVariants({ variant, size: variant === "brand" ? "cta" : "touch" })}>
+      {label}
+    </Link>
+  );
+}
+
+function SupportLink() {
+  return (
+    <Link href="/support" className={buttonVariants({ variant: "outline", size: "touch" })}>
+      แจ้งทีมงาน
     </Link>
   );
 }
@@ -70,6 +103,7 @@ function EnrollContent() {
   const referralToken = searchParams.get("referralToken") ?? searchParams.get("token");
 
   const [enrolling, setEnrolling] = useState(false);
+  const [freeEnrolled, setFreeEnrolled] = useState(false);
   // Synchronous double-submit guard (state updates are async).
   const enrollingRef = useRef(false);
 
@@ -105,7 +139,9 @@ function EnrollContent() {
         if (enrollment.status === "ACTIVE") {
           // Home, Classes and Progress must show the new class right away.
           if (profile) invalidateResource(`${profile.userId}:`);
-          router.replace("/dashboard");
+          setFreeEnrolled(true);
+          enrollingRef.current = false;
+          setEnrolling(false);
           return;
         }
       } catch (err) {
@@ -132,10 +168,12 @@ function EnrollContent() {
         <EnrollAppBar />
         <StatusScreen
           icon={Link2Off}
-          tone="neutral"
+          tone="amber"
+          mascot="oops"
           title={t("enroll.missingTitle")}
           description={t("enroll.errors.missingClass")}
           primaryAction={<BrowseClassesLink />}
+          secondaryAction={<SupportLink />}
         />
       </Screen>
     );
@@ -162,12 +200,101 @@ function EnrollContent() {
         ) : (
           <StatusScreen
             icon={Link2Off}
-            tone="neutral"
+            tone="amber"
+            mascot="oops"
             title={t("enroll.cannotEnrollTitle")}
             description={t(ENROLL_ERROR_COPY[kind])}
             primaryAction={<BrowseClassesLink />}
+            secondaryAction={<SupportLink />}
           />
         )}
+      </Screen>
+    );
+  }
+
+  /* ── Free demo enrollment celebration ── */
+  if (freeEnrolled) {
+    const bookCode = resource.data?.class?.bookCode ?? null;
+    const nextAction = buildEnrollmentSuccessAction({
+      classId: classDetails.classId,
+      bookLabel: bookCode ?? classDetails.bookTitle,
+      classTitle: classDetails.className,
+    });
+    return (
+      <Screen>
+        <Confetti intensity="big" origin={{ x: 0.5, y: 0.25 }} />
+        <EnrollAppBar />
+        <CheckoutStepper currentStep={1} completed className="mx-auto w-full max-w-2xl" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-4 pt-6 pb-6 text-center"
+        >
+          <ReedyMascot mood="cheer" size="lg" decorative />
+          <h2 className="mt-4 font-heading text-2xl leading-[1.3] font-bold text-balance text-fg">
+            ยินดีต้อนรับสู่ {noOrphan(classDetails.className)}
+          </h2>
+          <p className="mt-1.5 max-w-[320px] text-[15px] leading-[1.6] text-balance text-fg-muted">
+            สมัครเรียนเรียบร้อยแล้ว พร้อมเริ่มบทเรียนแรกได้เลยนะ
+          </p>
+          <span
+            data-reward-group="sunshine"
+            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-solid px-4 text-sm leading-none font-semibold text-on-accent shadow-[inset_0_0_0_1.5px_var(--accent-edge)]"
+          >
+            <Sparkles aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.4} />
+            ปลดล็อกบทเรียนแล้ว
+          </span>
+
+          <div className="mt-5 w-full rounded-[var(--radius-card)] border-[1.5px] border-clay-rim bg-surface text-left shadow-[var(--shadow-card)]">
+            <dl className="divide-y-[1.5px] divide-hairline px-5 py-1">
+              <div className="flex min-h-12 items-center justify-between gap-4 py-2.5 text-[15px] leading-[1.6]">
+                <dt className="shrink-0 text-fg-muted">{t("enroll.book")}</dt>
+                <dd className="min-w-0 text-right font-semibold break-words text-fg">{classDetails.bookTitle}</dd>
+              </div>
+              <div className="flex min-h-12 items-center justify-between gap-4 py-2.5 text-[15px] leading-[1.6]">
+                <dt className="shrink-0 text-fg-muted">{t("enroll.tutor")}</dt>
+                <dd className="min-w-0 text-right font-semibold break-words text-fg">{classDetails.tutorName}</dd>
+              </div>
+              <div className="flex min-h-12 items-center justify-between gap-4 py-2.5 text-[15px] leading-[1.6]">
+                <dt className="shrink-0 text-fg-muted">{t("enroll.schedule")}</dt>
+                <dd className="min-w-0 text-right font-semibold break-words text-fg">{classDetails.schedule}</dd>
+              </div>
+              <div className="flex min-h-12 items-center justify-between gap-4 py-2.5 text-[15px] leading-[1.6]">
+                <dt className="shrink-0 text-fg-muted">{t("enroll.tuition")}</dt>
+                <dd>
+                  <Chip tone="success" icon={CheckCircle2}>
+                    {t("enroll.free")}
+                  </Chip>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+        <BottomActionBar>
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-2.5">
+            {nextAction ? (
+              <Link
+                href={nextAction.href}
+                id="btn-start-first-lesson"
+                className={cn(buttonVariants({ variant: "brand", size: "cta-lg" }), "w-full")}
+              >
+                {nextAction.isStorytime ? <BookOpen aria-hidden="true" /> : <DoorOpen aria-hidden="true" />}
+                {nextAction.label}
+              </Link>
+            ) : null}
+            <Link
+              href="/dashboard"
+              id="btn-go-dashboard"
+              className={cn(
+                buttonVariants({ variant: nextAction ? "outline" : "brand", size: nextAction ? "touch" : "cta-lg" }),
+                "w-full",
+              )}
+            >
+              <Home aria-hidden="true" />
+              {nextAction ? "ไปเส้นทางการเรียนรู้" : t("payment.success.dashboardCta")}
+            </Link>
+          </div>
+        </BottomActionBar>
       </Screen>
     );
   }
@@ -179,8 +306,9 @@ function EnrollContent() {
   return (
     <Screen>
       <EnrollAppBar />
+      <CheckoutStepper currentStep={1} className="mx-auto w-full max-w-2xl" />
 
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-2 pb-6">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-3 pb-6">
         {/* Class hero in the level's tone (flat, rim, no ledge). */}
         <section
           aria-labelledby="enroll-class-title"
@@ -213,7 +341,7 @@ function EnrollContent() {
             role="status"
             title={t("enroll.fallbackBannerTitle")}
             description={t("enroll.fallbackBannerDesc")}
-            action={<BrowseClassesLink variant="brandSoft" />}
+            action={<BrowseClassesLink variant="brandSoft" label={t("enroll.browseClasses")} />}
           />
         ) : null}
 
@@ -251,7 +379,7 @@ function EnrollContent() {
             className="mt-2.5"
           />
           {seats.urgent ? (
-            <p className="mt-2.5 flex items-center gap-1.5 text-sm leading-[1.6] font-semibold text-danger-fg">
+            <p className="mt-2.5 flex items-center gap-1.5 text-sm leading-[1.6] font-semibold text-warning-fg">
               <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
               {t("enroll.urgentSeatsPrefix")} {seats.spotsLeft} {t("enroll.urgentSeatsSuffix")}
             </p>
@@ -271,35 +399,49 @@ function EnrollContent() {
             {t("enroll.hoursPrefix")} {classDetails.totalHours} {t("enroll.hoursSuffix")}
           </p>
         ) : null}
+
+        {classDetails.price > 0 && !seats.isFull ? (
+          <p className="flex items-start gap-2 rounded-[var(--radius-field)] bg-surface-muted px-3.5 py-2.5 text-[13px] leading-[1.6] text-fg-muted">
+            <TicketPercent aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-icon-brand" strokeWidth={2.2} />
+            <span>มีโค้ดส่วนลด? กรอกและดูยอดสุทธิได้ทันทีในหน้าชำระเงิน</span>
+          </p>
+        ) : null}
       </div>
 
       <BottomActionBar>
-        <div className="min-w-0 shrink-0">
-          <p className="text-xs leading-[1.6] font-medium text-fg-muted">{t("enroll.tuition")}</p>
-          <p className="text-[22px] leading-[1.3] font-semibold text-fg tabular-nums">
-            {classDetails.price === 0 ? t("enroll.free") : formatTHB(classDetails.price)}
-            {classDetails.price === 0 ? null : (
-              <span className="ml-1 text-xs font-normal text-fg-muted">{t("enroll.perCourse")}</span>
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+          <div className="min-w-0 shrink-0">
+            <p className="text-xs leading-[1.6] font-medium text-fg-muted">{t("enroll.tuition")}</p>
+            <p className="text-[22px] leading-[1.3] font-semibold text-fg tabular-nums max-[374px]:text-xl">
+              {classDetails.price === 0 ? t("enroll.free") : formatTHB(classDetails.price)}
+              {classDetails.price === 0 ? null : (
+                <span className="ml-1 text-xs font-normal text-fg-muted max-[374px]:ml-0 max-[374px]:block">
+                  {t("enroll.perCourse")}
+                </span>
+              )}
+            </p>
+          </div>
+          <Button
+            variant="brand"
+            size="cta-lg"
+            className={cn(
+              "min-w-0 flex-1 max-[374px]:px-3.5 max-[374px]:text-[15px]",
+              seats.isFull && "bg-fill-muted text-fg-muted shadow-none",
             )}
-          </p>
+            onClick={handleAction}
+            disabled={seats.isFull}
+            loading={enrolling}
+          >
+            {enrolling
+              ? t("enroll.processing")
+              : cta === "full"
+                ? t("enroll.ctaFull")
+                : cta === "free"
+                  ? t("enroll.ctaFree")
+                  : "ไปขั้นตอนชำระเงิน"}
+            {enrolling || cta === "full" ? null : <ArrowRight aria-hidden="true" />}
+          </Button>
         </div>
-        <Button
-          variant="brand"
-          size="cta-lg"
-          className={cn("min-w-0 flex-1", seats.isFull && "bg-fill-muted text-fg-muted shadow-none")}
-          onClick={handleAction}
-          disabled={seats.isFull}
-          loading={enrolling}
-        >
-          {enrolling
-            ? t("enroll.processing")
-            : cta === "full"
-              ? t("enroll.ctaFull")
-              : cta === "free"
-                ? t("enroll.ctaFree")
-                : t("enroll.continue")}
-          {enrolling || cta === "full" ? null : <ArrowRight aria-hidden="true" />}
-        </Button>
       </BottomActionBar>
     </Screen>
   );
