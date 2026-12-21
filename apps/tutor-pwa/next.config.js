@@ -19,6 +19,7 @@ const withSerwist = require("@serwist/next").default({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  transpilePackages: ["@tutor-advantage/ui", "@tutor-advantage/api-client"],
   // Game art names are not hashed, so a day fresh and then a background refresh for a week.
   async headers() {
     return [

@@ -59,4 +59,9 @@ export const shell = {
   rowsCount: "รายการ",
   copied: "คัดลอกแล้ว",
   copy: "คัดลอก",
+  // v2 4-tab IA + Profile drawer
+  navProfile: "โปรไฟล์",
+  profileDrawerTitle: "โปรไฟล์และเมนูเพิ่มเติม",
+  projectorLightMode: "โหมดโปรเจกเตอร์ (สว่าง)",
+  projectorDarkMode: "โหมดจอมืด (TV)",
 } as const;

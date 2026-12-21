@@ -16,6 +16,8 @@ export type CreateClassForm = {
   endsAt?: string;
   totalHours?: number;
   couponCode?: string;
+  /** Integer satang (THB * 100); omitted for coupon/default server pricing. */
+  packagePriceSatang?: number;
 };
 
 export type CreateClassRequest = {
@@ -29,6 +31,7 @@ export type CreateClassRequest = {
   endsAt?: string;
   totalHours?: number;
   couponCode?: string;
+  packagePriceSatang?: number;
 };
 
 // Maximum live-teaching hours allowed per class schedule
@@ -228,6 +231,14 @@ export function buildCreateClassRequest(
   data: CreateClassForm,
   capacity = 30,
 ): CreateClassRequest {
+  const hasCoupon = Boolean(data.couponCode?.trim());
+  const validPrice =
+    !hasCoupon &&
+    typeof data.packagePriceSatang === "number" &&
+    Number.isSafeInteger(data.packagePriceSatang) &&
+    data.packagePriceSatang > 0
+      ? data.packagePriceSatang
+      : undefined;
   return {
     title: data.name,
     bookId: data.book,
@@ -239,6 +250,7 @@ export function buildCreateClassRequest(
     endsAt: data.endsAt || undefined,
     totalHours: data.totalHours,
     couponCode: data.couponCode?.trim() || undefined,
+    ...(validPrice !== undefined ? { packagePriceSatang: validPrice } : {}),
   };
 }
 

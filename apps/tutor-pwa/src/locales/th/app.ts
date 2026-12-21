@@ -31,7 +31,7 @@ export const app = {
   signInWithGoogle: "เข้าสู่ระบบด้วย Google",
   signInWithFacebook: "เข้าสู่ระบบด้วย Facebook",
   toggleTheme: "สลับธีม",
-  navOverview: "ภาพรวม",
+  navOverview: "วันนี้",
   navClasses: "คลาสเรียน",
   navDemo: "ลองสอน Demo",
   navSchedule: "ตารางสอน",

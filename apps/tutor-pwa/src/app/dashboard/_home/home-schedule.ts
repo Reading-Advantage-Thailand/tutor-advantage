@@ -10,15 +10,19 @@
  * or counted down to.
  */
 
+import type { TutorCockpitStorytimeProgress } from "@tutor-advantage/api-client";
 import { formatThaiTime, NBSP, toDateKey } from "@/lib/format";
 import { addDays, buildEvents, weekdayOf, type DateKey, type ScheduleClass } from "../schedule/lib/schedule-events";
 
-/** Class as returned by learning-service `GET /v1/classes` (fields used on Home). */
+/** Class as returned by learning-service `GET /v1/tutor/cockpit` or legacy `GET /v1/classes`. */
 export interface HomeClass extends ScheduleClass {
   cefrLevel?: string | null;
   status?: string | null;
   capacity?: number | null;
   maxStudents?: number | null;
+  isLive?: boolean;
+  isStorytime?: boolean;
+  storytime?: TutorCockpitStorytimeProgress | null;
 }
 
 /** One timed session of a class on one day. */
@@ -30,6 +34,9 @@ export interface HomeSession {
   students: number;
   /** CEFR band of the class's book ("A0"), for the level dot / block tone. */
   level: string | null;
+  isLive?: boolean;
+  isStorytime?: boolean;
+  storytime?: TutorCockpitStorytimeProgress | null;
   dateKey: DateKey;
   /** "17:00" */
   start: string;
@@ -112,7 +119,7 @@ export function buildHomeSchedule(classes: HomeClass[] | null | undefined, now: 
   const horizon = addDays(todayKey, 7);
   const rangeEnd = horizon > weekEnd ? horizon : weekEnd;
 
-  const levelById = new Map((classes ?? []).map((cls) => [cls.id, cls.cefrLevel ?? null]));
+  const byClassId = new Map((classes ?? []).map((cls) => [cls.id, cls]));
   const regular = (classes ?? []).filter((cls) => !cls.isDemo);
 
   const sessions: HomeSession[] = [];
@@ -121,13 +128,17 @@ export function buildHomeSchedule(classes: HomeClass[] | null | undefined, now: 
     if (event.isDemo || startMin === null || event.start === null) continue;
     const endRaw = toMinutes(event.end);
     const durationMin = endRaw !== null && endRaw > startMin ? endRaw - startMin : null;
+    const source = byClassId.get(event.classId);
     sessions.push({
       id: event.id,
       classId: event.classId,
       title: event.title,
       book: event.book,
       students: event.students,
-      level: levelById.get(event.classId) ?? null,
+      level: source?.cefrLevel ?? null,
+      isLive: source?.isLive,
+      isStorytime: source?.isStorytime,
+      storytime: source?.storytime ?? null,
       dateKey: event.dateKey,
       start: event.start,
       end: durationMin !== null ? event.end : null,
