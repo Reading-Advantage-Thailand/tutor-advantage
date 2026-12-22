@@ -38,11 +38,13 @@ import {
   StatGridSkeleton,
   useAdminSession,
   type AdminOverview,
+  type DailyPaymentPoint,
   type TileTone,
   type Tone,
 } from "@/components/app";
 import { useAdminOverview } from "@/components/app/AdminSummary";
 import { useRefreshAdminSummary } from "@/components/app/adminSummaryContext";
+import { DailyPaymentsChart } from "@/components/app/DailyPaymentsChart";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, errorMessage } from "@/lib/api";
 import {
@@ -78,6 +80,7 @@ interface OverviewExtras {
     highSeverityFraudFlags: number;
   };
   generatedAt?: string;
+  dailyPayments?: DailyPaymentPoint[];
   recentActivity: (AdminOverview["recentActivity"][number] & { actorName?: string | null })[];
 }
 
@@ -174,6 +177,19 @@ function OverviewSkeleton() {
     <>
       <LoadingAnnouncement />
       <StatGridSkeleton count={4} />
+      <div aria-hidden="true" className="flex flex-col gap-2">
+        <Skeleton className="h-5 w-48" />
+        <div className="card p-4 sm:p-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-7 w-36" />
+              <Skeleton className="h-4 w-56 max-w-full" />
+            </div>
+            <Skeleton className="h-14 w-full rounded-(--radius-ctl) lg:w-64" />
+          </div>
+          <Skeleton className="mt-4 h-[156px] w-full rounded-(--radius-ctl-sm) sm:h-[180px]" />
+        </div>
+      </div>
       <div aria-hidden="true" className={COLUMNS}>
         <div className="flex flex-col gap-2">
           <Skeleton className="h-5 w-40" />
@@ -305,6 +321,10 @@ export default function OverviewPage() {
           <section aria-label={t("dashboard.kpiTitle")}>
             <StatStrip items={kpiItems} columns={4} className="border border-solid" />
           </section>
+
+          {Array.isArray(data.dailyPayments) && data.dailyPayments.length > 0 ? (
+            <DailyPaymentsChart points={data.dailyPayments} />
+          ) : null}
 
           <div className={COLUMNS}>
             <div className="flex min-w-0 flex-col gap-5">

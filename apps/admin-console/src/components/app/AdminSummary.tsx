@@ -11,6 +11,16 @@ import { useAdminSession } from "./ShellContext";
 
 export { useRefreshAdminSummary } from "./adminSummaryContext";
 
+/** One calendar day bucket in Asia/Bangkok (ICT, UTC+7) from GET /v1/admin/overview. */
+export interface DailyPaymentPoint {
+  /** Calendar date in Asia/Bangkok (ICT), formatted as "YYYY-MM-DD". */
+  date: string;
+  /** Number of successful payments on this ICT day. */
+  count: number;
+  /** Total successful payment volume in integer satang (minor units). */
+  amountSatang: number;
+}
+
 /** GET /v1/admin/overview (finance). */
 export interface AdminOverview {
   stats: {
@@ -32,6 +42,8 @@ export interface AdminOverview {
     periodMonth?: string | null;
     createdAt: string;
   }>;
+  /** 30-day ascending ICT zero-filled daily successful payments series (additive v2 field). */
+  dailyPayments?: DailyPaymentPoint[];
   [key: string]: unknown;
 }
 

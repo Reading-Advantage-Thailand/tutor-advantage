@@ -151,6 +151,77 @@ describe("@tutor-advantage/ui primitives", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("preserves skipClientFilter server groups and keeps static items usable while loading or showing statusMessage", () => {
+    const onSelectServer = vi.fn();
+    const onSelectStatic = vi.fn();
+    const onOpenChange = vi.fn();
+
+    const { rerender } = render(
+      <CommandPalette
+        open
+        onOpenChange={onOpenChange}
+        searchValue="chrg_test_999"
+        onSearchChange={vi.fn()}
+        loading
+        loadingText="กำลังค้นหาข้อมูลในระบบ…"
+        groups={[
+          {
+            heading: "รายการชำระเงิน",
+            skipClientFilter: true,
+            items: [
+              {
+                id: "pay-1",
+                label: "฿1,500.00",
+                subtitle: "ชำระแล้ว · พร้อมเพย์",
+                badge: "ชำระแล้ว",
+                onSelect: onSelectServer,
+              },
+            ],
+          },
+          {
+            heading: "ไปที่หน้า",
+            items: [
+              { id: "nav-rec", label: "ตรวจสอบการชำระเงิน", keywords: ["chrg_test_999"], onSelect: onSelectStatic },
+              { id: "nav-other", label: "ตั้งค่า", onSelect: vi.fn() },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    // Server group bypasses client filter even though query does not appear in label/subtitle
+    expect(screen.getByRole("option", { name: /฿1,500\.00/ })).toBeTruthy();
+    // Static group remains filtered and visible while loading (not wiped out!)
+    expect(screen.getByRole("option", { name: /ตรวจสอบการชำระเงิน/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /ตั้งค่า/ })).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("กำลังค้นหาข้อมูลในระบบ…");
+
+    // Keyboard select works on skipClientFilter server hit
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelectServer).toHaveBeenCalledTimes(1);
+
+    // Non-blocking statusMessage displays alongside static items when search fails offline
+    rerender(
+      <CommandPalette
+        open
+        onOpenChange={onOpenChange}
+        searchValue="ตรวจสอบ"
+        onSearchChange={vi.fn()}
+        loading={false}
+        statusMessage="ค้นหาข้อมูลระบบไม่สำเร็จชั่วคราว — ยังสามารถเลือกเมนูและทางลัดได้"
+        groups={[
+          {
+            heading: "ไปที่หน้า",
+            items: [{ id: "nav-rec", label: "ตรวจสอบการชำระเงิน", onSelect: onSelectStatic }],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toContain("ค้นหาข้อมูลระบบไม่สำเร็จชั่วคราว");
+    expect(screen.getByRole("option", { name: /ตรวจสอบการชำระเงิน/ })).toBeTruthy();
+  });
+
   it("enforces ConfirmDialog reasonRequired and typeToConfirm guards", () => {
     const onConfirm = vi.fn();
     render(

@@ -92,6 +92,20 @@ export const dashboard = {
   opsAuditHint: "ตรวจสอบบันทึกการทำงานและการอนุมัติ Maker-Checker",
   opsDocsHint: "ขั้นตอนการจ่ายเงิน กฎความปลอดภัย และสิทธิ์ผู้ใช้งาน",
   manualSettlementNote: "การสร้างรอบจ่ายเงินประจำเดือนดำเนินการแบบกดสั่งด้วยตนเอง (Manual) ยังไม่มีตัวตั้งเวลาอัตโนมัติในระบบจริง",
+  // ── v2 30-Day Daily Payments Chart (appended) ──
+  dailyPaymentsTitle: "ยอดชำระสำเร็จรายวัน 30 วัน",
+  dailyPaymentsDescription: "สรุปยอดชำระที่สำเร็จตามวันที่เวลาประเทศไทย (ICT)",
+  dailyPaymentsTotalCount: "{count} รายการชำระสำเร็จ",
+  dailyPaymentsDailyAvg: "เฉลี่ย {amount}/วัน",
+  dailyPaymentsPeak: "สูงสุด {amount} ({date})",
+  dailyPaymentsEmpty: "ยังไม่มียอดชำระสำเร็จในช่วง 30 วันที่ผ่านมา",
+  dailyPaymentsChartAria: "แผนภูมิแท่งยอดชำระสำเร็จรายวันย้อนหลัง 30 วัน ใช้ปุ่มลูกศรซ้ายหรือขวาเพื่อเลือกวัน",
+  dailyPaymentsDaySummary: "{date}: {amount} ({count} รายการ)",
+  dailyPaymentsSrSummary: "ยอดชำระสำเร็จย้อนหลัง 30 วัน ตั้งแต่ {startDate} ถึง {endDate} รวม {totalAmount} จาก {totalCount} รายการ เฉลี่ยวันละ {avgAmount} สูงสุดวันที่ {peakDate} ยอด {peakAmount}",
+  dailyPaymentsSrSummaryEmpty: "ยังไม่มียอดชำระสำเร็จในช่วง 30 วัน ตั้งแต่ {startDate} ถึง {endDate}",
+  dailyPaymentsPrevDay: "ดูยอดชำระวันก่อนหน้า",
+  dailyPaymentsNextDay: "ดูยอดชำระวันถัดไป",
+  dailyPaymentsViewReconciliation: "ดูรายการชำระทั้งหมด",
 } as const;
 
 registerMessages("dashboard", dashboard);

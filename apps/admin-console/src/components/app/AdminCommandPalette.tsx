@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteItem } from "@tutor-advantage/ui";
 import {
   AlertTriangle,
   AudioLines,
+  CreditCard,
   FilePenLine,
   LifeBuoy,
   Moon,
@@ -17,11 +18,23 @@ import {
   Ticket,
   TicketPercent,
   UserCheck,
+  Users,
   type LucideIcon,
 } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { api } from "../../lib/api";
+import { t } from "../../lib/i18n";
+import { isAdminRole } from "../../lib/routes";
 import { useWorkQueues } from "./AdminSummary";
-import { quickActionsForRole } from "./commandPaletteModel";
+import {
+  ADMIN_SEARCH_DEBOUNCE_MS,
+  ADMIN_SEARCH_LIMIT,
+  ADMIN_SEARCH_MAX_CHARS,
+  ADMIN_SEARCH_MIN_CHARS,
+  buildSearchResultGroups,
+  quickActionsForRole,
+  type AdminSearchEntity,
+  type AdminSearchResponse,
+} from "./commandPaletteModel";
 import { NAV_GROUP_LABELS, navItemsFor } from "./navigation";
 import { useShell } from "./ShellContext";
 
@@ -36,6 +49,14 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   "act-discount-codes-create": TicketPercent,
   "act-classes": School,
   "act-voice-ops": AudioLines,
+};
+
+const ENTITY_ICONS: Record<AdminSearchEntity, LucideIcon> = {
+  payments: CreditCard,
+  settlements: ReceiptText,
+  users: Users,
+  classes: School,
+  tickets: LifeBuoy,
 };
 
 /** Bilingual search keywords per route id for fast operator jumps. */
@@ -61,9 +82,10 @@ const ROUTE_KEYWORDS: Record<string, string[]> = {
 };
 
 /**
- * Role-gated `Cmd+K` / `Ctrl+K` Quick Jump Command Palette.
- * Strictly filters routes and quick actions by the verified session role (`ADMIN` vs `FINANCE_CHECKER`)
- * so unauthorized routes and actions are never exposed.
+ * Role-gated `Cmd+K` / `Ctrl+K` Quick Jump & Live Global Search Command Palette.
+ * Strictly filters static routes, quick actions, and live entity search results by the
+ * verified session role (`ADMIN` vs `FINANCE_CHECKER`) so unauthorized routes and data
+ * are never exposed.
  */
 export function AdminCommandPalette() {
   const router = useRouter();
@@ -71,7 +93,81 @@ export function AdminCommandPalette() {
   const { user, devRoutes, commandPaletteOpen, setCommandPaletteOpen } = useShell();
   const queues = useWorkQueues();
 
-  const groups = useMemo<CommandPaletteGroup[]>(() => {
+  const [query, setQuery] = useState("");
+  const [searchResponse, setSearchResponse] = useState<AdminSearchResponse | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const requestSeqRef = useRef(0);
+
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      setCommandPaletteOpen(nextOpen);
+      if (!nextOpen) {
+        requestSeqRef.current += 1;
+        setQuery("");
+        setSearchResponse(null);
+        setSearchLoading(false);
+        setSearchError(false);
+      }
+    },
+    [setCommandPaletteOpen],
+  );
+
+  useEffect(() => {
+    if (!commandPaletteOpen || !isAdminRole(user?.role)) {
+      requestSeqRef.current += 1;
+      setSearchResponse(null);
+      setSearchLoading(false);
+      setSearchError(false);
+      return;
+    }
+
+    const trimmed = query.trim();
+    if (trimmed.length < ADMIN_SEARCH_MIN_CHARS) {
+      requestSeqRef.current += 1;
+      setSearchResponse(null);
+      setSearchLoading(false);
+      setSearchError(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const seq = ++requestSeqRef.current;
+    setSearchLoading(false);
+    setSearchError(false);
+
+    const timer = window.setTimeout(() => {
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+      setSearchLoading(true);
+      const q = trimmed.slice(0, ADMIN_SEARCH_MAX_CHARS);
+      void api
+        .get<AdminSearchResponse>("/v1/admin/search", {
+          query: { q, limit: ADMIN_SEARCH_LIMIT },
+          signal: controller.signal,
+        })
+        .then((res) => {
+          if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+          setSearchResponse(res);
+          setSearchError(false);
+        })
+        .catch(() => {
+          if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+          setSearchResponse(null);
+          setSearchError(true);
+        })
+        .finally(() => {
+          if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+          setSearchLoading(false);
+        });
+    }, ADMIN_SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [commandPaletteOpen, query, user?.role]);
+
+  const staticGroups = useMemo<CommandPaletteGroup[]>(() => {
     const allowedNav = navItemsFor(user?.role, devRoutes);
     const navGroupItems: CommandPaletteItem[] = allowedNav.map((item) => {
       const pending = item.badge ? queues[item.badge] : 0;
@@ -113,12 +209,42 @@ export function AdminCommandPalette() {
     ];
   }, [user?.role, devRoutes, queues, resolvedTheme, router, setTheme]);
 
+  const groups = useMemo<CommandPaletteGroup[]>(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < ADMIN_SEARCH_MIN_CHARS || !searchResponse) {
+      return staticGroups;
+    }
+    const liveGroups: CommandPaletteGroup[] = buildSearchResultGroups(searchResponse, user?.role, devRoutes).map(
+      (group) => ({
+        heading: group.heading,
+        skipClientFilter: true,
+        items: group.items.map((item) => ({
+          id: item.id,
+          label: item.label,
+          subtitle: item.subtitle,
+          badge: item.badge,
+          icon: ENTITY_ICONS[item.entity],
+          onSelect: () => router.push(item.href),
+        })),
+      }),
+    );
+    return [...liveGroups, ...staticGroups];
+  }, [query, searchResponse, user?.role, devRoutes, router, staticGroups]);
+
+  const placeholder =
+    user?.role === "ADMIN" ? t("shell.quickJumpPlaceholderAdmin") : t("shell.quickJumpPlaceholderChecker");
+
   return (
     <CommandPalette
       open={commandPaletteOpen}
-      onOpenChange={setCommandPaletteOpen}
+      onOpenChange={handleOpenChange}
       groups={groups}
-      placeholder={t("shell.quickJumpPlaceholder")}
+      searchValue={query}
+      onSearchChange={setQuery}
+      loading={searchLoading}
+      loadingText={t("shell.quickJumpSearching")}
+      statusMessage={searchError ? t("shell.quickJumpSearchError") : null}
+      placeholder={placeholder}
       emptyText={t("shell.quickJumpEmpty")}
       enableShortcut
     />

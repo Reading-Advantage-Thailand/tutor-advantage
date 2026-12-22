@@ -33,6 +33,7 @@ const ADMIN: readonly AdminRole[] = ["ADMIN"];
 export const PROXY_RULES: readonly ProxyRule[] = [
   // ── Shell / overview (G0, G1) ──
   { methods: ["GET"], path: "/v1/admin/overview", service: "finance" },
+  { methods: ["GET"], path: "/v1/admin/search", service: "finance" },
   { methods: ["GET"], path: "/v1/audit-logs", service: "finance" },
   { methods: ["GET"], path: "/v1/audit-logs/export", service: "finance" }, // G1: CSV export (audited)
   { methods: ["GET"], path: "/v1/admin/voice-operations", service: "learning", roles: ADMIN },

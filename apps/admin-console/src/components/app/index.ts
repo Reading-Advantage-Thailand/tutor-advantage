@@ -39,6 +39,7 @@ export {
   overviewKey,
   EMPTY_QUEUES,
   type AdminOverview,
+  type DailyPaymentPoint,
 } from "./AdminSummary";
 export { Dropdown, type DropdownProps, type DropdownPlacement } from "./Dropdown";
 export { ThemeToggle } from "./ThemeToggle";

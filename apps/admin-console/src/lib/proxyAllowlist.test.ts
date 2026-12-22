@@ -9,6 +9,7 @@ describe("proxy allowlist", () => {
   it("allows the endpoints the console uses, routed to the right service", () => {
     const cases: [string, string, string][] = [
       ["GET", "/v1/admin/overview", "finance"],
+      ["GET", "/v1/admin/search", "finance"],
       ["GET", "/v1/audit-logs", "finance"],
       ["GET", "/v1/audit-logs/export", "finance"],
       ["GET", "/v1/settlements", "finance"],
@@ -74,6 +75,24 @@ describe("proxy allowlist", () => {
     const match = matchProxyRequest(seg("/v1/settlements"), "DELETE", admin);
     expect(match).toMatchObject({ ok: false, status: 405, code: "PROXY_METHOD_NOT_ALLOWED" });
     expect(matchProxyRequest(seg("/v1/admin/overview"), "POST", admin)).toMatchObject({ ok: false, status: 405 });
+    expect(matchProxyRequest(seg("/v1/admin/search"), "POST", admin)).toMatchObject({ ok: false, status: 405 });
+    expect(matchProxyRequest(seg("/v1/admin/search"), "DELETE", checker)).toMatchObject({ ok: false, status: 405 });
+  });
+
+  it("allows GET /v1/admin/search for both ADMIN and FINANCE_CHECKER on finance service only", () => {
+    const adminMatch = matchProxyRequest(seg("/v1/admin/search"), "GET", admin);
+    expect(adminMatch).toMatchObject({ ok: true, path: "/v1/admin/search" });
+    expect(adminMatch.ok && adminMatch.rule.service).toBe("finance");
+
+    const checkerMatch = matchProxyRequest(seg("/v1/admin/search"), "GET", checker);
+    expect(checkerMatch).toMatchObject({ ok: true, path: "/v1/admin/search" });
+    expect(checkerMatch.ok && checkerMatch.rule.service).toBe("finance");
+
+    expect(matchProxyRequest(seg("/v1/admin/search/extra"), "GET", admin)).toMatchObject({
+      ok: false,
+      status: 403,
+      code: "PROXY_PATH_NOT_ALLOWED",
+    });
   });
 
   it("rejects traversal and odd segments", () => {
