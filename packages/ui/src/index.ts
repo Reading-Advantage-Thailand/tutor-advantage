@@ -10,10 +10,18 @@ export {
   NBSP,
   noOrphan,
   keepTimesTogether,
+  createThaiTextFormatter,
+  COMMON_THAI_PHRASES,
+  STUDENT_TUTOR_SHARED_PHRASES,
+  STUDENT_THAI_PHRASES,
+  TUTOR_THAI_PHRASES,
+  ADMIN_THAI_PHRASES,
+  UI_THAI_PHRASES,
   keepThaiWords,
   thaiCopy,
   thaiLabel,
   bilingualCopy,
+  type ThaiTextFormatter,
 } from "./lib/thaiText";
 
 // Brand Icons

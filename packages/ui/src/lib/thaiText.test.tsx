@@ -3,8 +3,15 @@ import { describe, expect, it } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 import {
+  ADMIN_THAI_PHRASES,
+  COMMON_THAI_PHRASES,
   NBSP,
+  STUDENT_THAI_PHRASES,
+  STUDENT_TUTOR_SHARED_PHRASES,
+  TUTOR_THAI_PHRASES,
+  UI_THAI_PHRASES,
   bilingualCopy,
+  createThaiTextFormatter,
   keepThaiWords,
   keepTimesTogether,
   noOrphan,
@@ -53,5 +60,43 @@ describe("thaiText helpers", () => {
     expect(blocks.length).toBe(2);
     expect(blocks[0].textContent).toBe("ฟังนิทาน");
     expect(blocks[1].textContent).toBe("· Read Along");
+  });
+
+  it("creates isolated formatters with createThaiTextFormatter() and handles empty phrase lists", () => {
+    const custom = createThaiTextFormatter(["ผู้ปกครอง", "คำเฉพาะ", "คำเฉพาะ"]);
+    const { container } = render(<p>{custom.keepThaiWords("แจ้งคำเฉพาะให้ผู้ปกครอง")}</p>);
+    const nowrap = Array.from(container.querySelectorAll(".whitespace-nowrap")).map((el) => el.textContent);
+    expect(nowrap).toEqual(["คำเฉพาะ", "ผู้ปกครอง"]);
+
+    const empty = createThaiTextFormatter([]);
+    expect(empty.keepThaiWords("ข้อความปกติ")).toBe("ข้อความปกติ");
+    expect(empty.thaiCopy("เรียนภาษาอังกฤษ นะ")).toBe(`เรียนภาษาอังกฤษ${NBSP}นะ`);
+    expect(empty.thaiLabel("เรียนภาษาอังกฤษ นะ")).toBe("เรียนภาษาอังกฤษ นะ");
+  });
+
+  it("preserves domain-specific dictionary isolation across student, tutor, admin, and UI sets", () => {
+    expect(COMMON_THAI_PHRASES).toContain("ของตัวเอง");
+    expect(STUDENT_TUTOR_SHARED_PHRASES).toContain("แชทกลุ่ม");
+    expect(STUDENT_THAI_PHRASES).not.toContain("ของคลาส");
+    expect(TUTOR_THAI_PHRASES).toContain("ของคลาส");
+    expect(STUDENT_THAI_PHRASES).not.toContain("หมดเวลา");
+    expect(ADMIN_THAI_PHRASES).toContain("หมดเวลา");
+    expect(UI_THAI_PHRASES).toContain("ของตัวเอง");
+    expect(UI_THAI_PHRASES).toContain("Storytime Advantage");
+    expect(UI_THAI_PHRASES).toContain("ฟังนิทาน");
+
+    // Verify student and tutor formatters diverge cleanly on domain-specific phrases.
+    const student = createThaiTextFormatter(STUDENT_THAI_PHRASES);
+    const tutor = createThaiTextFormatter(TUTOR_THAI_PHRASES);
+    const sRes = render(<p>{student.keepThaiWords("แชทกลุ่มของคลาส")}</p>);
+    expect(
+      Array.from(sRes.container.querySelectorAll(".whitespace-nowrap")).map((el) => el.textContent),
+    ).toEqual(["แชทกลุ่ม"]);
+    cleanup();
+
+    const tRes = render(<p>{tutor.keepThaiWords("แชทกลุ่มของคลาส")}</p>);
+    expect(
+      Array.from(tRes.container.querySelectorAll(".whitespace-nowrap")).map((el) => el.textContent),
+    ).toEqual(["แชทกลุ่ม", "ของคลาส"]);
   });
 });
