@@ -4,11 +4,12 @@ export type ArcadeGameId =
   | "enchanted-library"
   | "rune-match"
   | "castle-defense"
-  | "potion-rush";
+  | "potion-rush"
+  | "rune-forge-chamber";
 
 export const LESSON_ARCADE_IDS: readonly ArcadeGameId[] = [
   "dragon-flight", "wizard-vs-zombie", "enchanted-library",
-  "rune-match", "castle-defense", "potion-rush",
+  "rune-match", "castle-defense", "potion-rush", "rune-forge-chamber",
 ];
 
 export function isLessonArcadeGame(id?: string | null): id is ArcadeGameId {
@@ -73,6 +74,7 @@ const SPRITES: Record<ArcadeGameId, readonly string[]> = {
   "rune-match": ["arena", "cast"],
   "castle-defense": ["battlefield", "defenders"],
   "potion-rush": ["workshop"],
+  "rune-forge-chamber": ["actor", "anvil", "relic", "ember"],
 };
 
 // Game art is cached by URL in the tutor app. Revision the cover and the in-game art together.
@@ -123,5 +125,13 @@ export const ARCADE_COPY: Record<ArcadeGameId, { description: string; steps: rea
   "potion-rush": {
     description: "เลือกคำจากสายพาน ใส่หม้อตามใบสั่ง แล้วส่งขวดยาให้ลูกค้า",
     steps: ["อ่านใบสั่ง แล้วแตะหรือลากวัตถุดิบคำศัพท์ลงหม้อตามลำดับประโยค", "ถ้าใส่ผิด ให้เทหม้อทิ้งแล้วลองเรียงใบสั่งเดิมอีกครั้ง", "เมื่อยาพร้อม ลากขวดไปหาลูกค้าหรือแตะเสิร์ฟยาเพื่อรับคนถัดไป"],
+  },
+  "rune-forge-chamber": {
+    description: "แตะรูนคำศัพท์เรียงประโยคบนทั่งเวทมนตร์ เพื่อหลอมศาสตราคริสตัลให้สมบูรณ์",
+    steps: [
+      "อ่านแบบพิมพ์ภาษาไทย แล้วแตะรูนคำอังกฤษตามลำดับประโยค (ใช้ปุ่ม 1–9 ได้)",
+      "แตะถูกแต่ละคำค้อนจะตีเร่งไฟเตาหลอมและขึ้นรูปศาสตรา ถ้าแตะผิดไม่เสียคำที่หลอมไว้",
+      "เรียงครบประโยคเพื่อชุบศาสตราขึ้นแท่นสะสม แล้วหลอมชิ้นต่อไปให้ทัน 60 วินาที",
+    ],
   },
 };

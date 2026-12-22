@@ -11,7 +11,8 @@
     "./enchanted-library": "./src/enchanted-library/index.tsx",
     "./rune-match": "./src/rune-match/index.tsx",
     "./castle-defense": "./src/castle-defense/index.tsx",
-    "./potion-rush": "./src/potion-rush/index.tsx"
+    "./potion-rush": "./src/potion-rush/index.tsx",
+    "./rune-forge-chamber": "./src/rune-forge-chamber/index.tsx"
   },
   "peerDependencies": {
     "react": "^19.3.1"
