@@ -4,6 +4,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
   clearResourceCache,
+  createResourceCache,
   createResourceStore,
   useCachedResource,
   type CachedResource,
@@ -186,5 +187,66 @@ describe("useCachedResource", () => {
     });
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(last(results).data).toBe(2);
+  });
+});
+
+describe("createResourceCache", () => {
+  it("isolates cache entries, handlers, and bound useCachedResource hooks per instance", async () => {
+    vi.useFakeTimers();
+    const onUnauthorizedA = vi.fn();
+    const onUnauthorizedB = vi.fn();
+    const cacheA = createResourceCache({ onUnauthorized: onUnauthorizedA });
+    const cacheB = createResourceCache({ onUnauthorized: onUnauthorizedB });
+
+    await cacheA.fetchResource("u1:profile", async () => "alice");
+    expect(cacheA.peekResource("u1:profile")).toBe("alice");
+    expect(cacheB.peekResource("u1:profile")).toBeUndefined();
+
+    const unauth = new ApiClientError({ status: 401 });
+    await cacheA.fetchResource("u1:fail", async () => { throw unauth; });
+    await vi.runAllTimersAsync();
+    expect(onUnauthorizedA).toHaveBeenCalledTimes(1);
+    expect(onUnauthorizedB).not.toHaveBeenCalled();
+
+    const resultsA: CachedResource<string>[] = [];
+    const resultsB: CachedResource<string>[] = [];
+    function BoundProbe({
+      cache,
+      hookKey,
+      fetcher,
+      results,
+    }: {
+      cache: ReturnType<typeof createResourceCache>;
+      hookKey: string;
+      fetcher: () => Promise<string>;
+      results: CachedResource<string>[];
+    }) {
+      results.push(cache.useCachedResource(hookKey, fetcher));
+      return null;
+    }
+
+    const otherContainer = document.createElement("div");
+    const otherRoot = createRoot(otherContainer);
+    await act(async () => {
+      root.render(
+        React.createElement(BoundProbe, {
+          cache: cacheA,
+          hookKey: "u1:profile",
+          fetcher: async () => "should-not-overwrite-fresh",
+          results: resultsA,
+        }),
+      );
+      otherRoot.render(
+        React.createElement(BoundProbe, {
+          cache: cacheB,
+          hookKey: "u1:profile",
+          fetcher: async () => "bob",
+          results: resultsB,
+        }),
+      );
+    });
+    expect(last(resultsA).data).toBe("alice");
+    expect(last(resultsB).data).toBe("bob");
+    await act(async () => otherRoot.unmount());
   });
 });

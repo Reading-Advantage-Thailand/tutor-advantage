@@ -505,3 +505,56 @@ export function useCachedResource<T>(
     [data, state.error, isLoading, state.isValidating, isPreviousData, refetch, mutate],
   );
 }
+
+export interface ResourceCache {
+  store: ResourceStore;
+  configure: ResourceStore["configure"];
+  setUnauthorizedHandler: ResourceStore["setUnauthorizedHandler"];
+  resetUnauthorizedState: ResourceStore["resetUnauthorizedState"];
+  getResourceState: ResourceStore["getResourceState"];
+  peekResource: ResourceStore["peekResource"];
+  subscribeResource: ResourceStore["subscribeResource"];
+  fetchResource: ResourceStore["fetchResource"];
+  prefetchResource: ResourceStore["prefetchResource"];
+  mutateResource: ResourceStore["mutateResource"];
+  invalidateResource: ResourceStore["invalidateResource"];
+  clearResourceCache: ResourceStore["clearResourceCache"];
+  useCachedResource<T>(
+    key: string | null,
+    fetcher: () => Promise<T>,
+    options?: CachedResourceOptions,
+  ): CachedResource<T>;
+}
+
+/**
+ * Create an isolated SWR resource store paired with a bound `useCachedResource` hook.
+ * Each web app creates one module-level instance so stores and 401/session handlers
+ * never leak across apps or test suites.
+ */
+export function createResourceCache(initialConfig: ResourceStoreConfig = {}): ResourceCache {
+  const store = createResourceStore(initialConfig);
+
+  function useBoundCachedResource<T>(
+    key: string | null,
+    fetcher: () => Promise<T>,
+    options?: CachedResourceOptions,
+  ): CachedResource<T> {
+    return useCachedResource(key, fetcher, { ...options, store });
+  }
+
+  return {
+    store,
+    configure: store.configure,
+    setUnauthorizedHandler: store.setUnauthorizedHandler,
+    resetUnauthorizedState: store.resetUnauthorizedState,
+    getResourceState: store.getResourceState,
+    peekResource: store.peekResource,
+    subscribeResource: store.subscribeResource,
+    fetchResource: store.fetchResource,
+    prefetchResource: store.prefetchResource,
+    mutateResource: store.mutateResource,
+    invalidateResource: store.invalidateResource,
+    clearResourceCache: store.clearResourceCache,
+    useCachedResource: useBoundCachedResource,
+  };
+}

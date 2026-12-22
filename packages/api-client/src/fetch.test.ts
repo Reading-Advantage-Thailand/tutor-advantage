@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClientError } from "./errors.js";
-import { buildQueryString, createApiClient, learningEndpoints } from "./fetch.js";
+import { ApiClientError, HttpError } from "./errors.js";
+import { buildQueryString, createApiClient, fetchJson, learningEndpoints } from "./fetch.js";
 
 describe("createApiClient", () => {
   afterEach(() => {
@@ -136,5 +136,32 @@ describe("createApiClient", () => {
       }),
     ).toBe("/student/learning-home?classId=class-1&cycleId=cycle-2&historyFrom=2026-12-01T00%3A00%3A00.000Z");
     expect(learningEndpoints.tutorCockpit()).toBe("/tutor/cockpit");
+  });
+});
+
+describe("fetchJson", () => {
+  it("returns parsed JSON with cache no-store and throws HttpError with status and body on failure", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: 1 }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "x" }), { status: 401 }))
+      .mockResolvedValueOnce(new Response("plain text error", { status: 502 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(fetchJson("/api/a")).resolves.toEqual({ ok: 1 });
+      expect(fetchMock).toHaveBeenCalledWith("/api/a", { cache: "no-store" });
+
+      const err401 = await fetchJson("/api/b").catch((e: unknown) => e);
+      expect(err401).toBeInstanceOf(HttpError);
+      expect((err401 as HttpError).status).toBe(401);
+      expect((err401 as HttpError).body).toEqual({ error: "x" });
+
+      const err502 = await fetchJson("/api/c").catch((e: unknown) => e);
+      expect(err502).toBeInstanceOf(HttpError);
+      expect((err502 as HttpError).status).toBe(502);
+      expect((err502 as HttpError).body).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

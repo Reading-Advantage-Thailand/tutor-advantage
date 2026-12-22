@@ -35,7 +35,12 @@ describe("ApiClientError & classifyError", () => {
     expect(isApiClientError(err)).toBe(true);
     expect(isUnauthorizedError(err)).toBe(true);
     expect(err.category).toBe("unauthorized");
+    expect(err.body).toEqual({ error: { requestId: "req-401" } });
     expect(getErrorRequestId(err)).toBe("req-401");
+
+    const fallback = new HttpError(404);
+    expect(fallback.message).toBe("HTTP 404");
+    expect(fallback.body).toBeUndefined();
   });
 
   it.each([

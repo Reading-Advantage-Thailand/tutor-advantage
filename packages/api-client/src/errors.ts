@@ -82,9 +82,12 @@ export class ApiClientError extends Error {
 
 /** Convenience subclass matching tutor-pwa / admin-console HttpError ergonomics. */
 export class HttpError extends ApiClientError {
+  readonly body?: unknown;
+
   constructor(status: number, message?: string, body?: unknown, requestId?: string) {
-    super({ status, message, data: body, requestId });
+    super({ status, message: message ?? `HTTP ${status}`, data: body, requestId });
     this.name = "HttpError";
+    this.body = body;
   }
 }
 

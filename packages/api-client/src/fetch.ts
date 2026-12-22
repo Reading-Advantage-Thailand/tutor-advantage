@@ -5,7 +5,7 @@
  * (zero @line/liff or Next.js router dependencies).
  */
 
-import { ApiClientError, isUnauthorizedError } from "./errors.js";
+import { ApiClientError, HttpError, isUnauthorizedError } from "./errors.js";
 import type { StudentLearningHomeParams } from "./types/learningHome.js";
 
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -319,4 +319,22 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     delete: <T>(endpoint: string, options?: Omit<ApiRequestOptions, "method" | "body">) =>
       request<T>(endpoint, { ...options, method: "DELETE" }),
   };
+}
+
+/**
+ * Fetch a same-origin JSON endpoint with `cache: "no-store"` and throw an
+ * {@link HttpError} on non-2xx responses (`status` drives 401 handling).
+ */
+export async function fetchJson<T>(input: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(input, { cache: "no-store", ...init });
+  if (!response.ok) {
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      body = undefined;
+    }
+    throw new HttpError(response.status, `HTTP ${response.status} ${input}`, body);
+  }
+  return (await response.json()) as T;
 }
