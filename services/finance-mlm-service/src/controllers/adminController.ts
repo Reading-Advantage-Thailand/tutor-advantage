@@ -9,10 +9,113 @@ export const ACTIVE_FRAUD_STATUSES = ["OPEN", "INVESTIGATING", "MONITORING", "FR
 const HIGH_FRAUD_SEVERITIES = ["HIGH", "CRITICAL"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+export const DAILY_PAYMENTS_DAYS = 30;
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+export interface DailyPaymentPoint {
+  date: string;
+  count: number;
+  amountSatang: number;
+}
+
+export interface DailyPaymentBucketRow {
+  day: string;
+  count: bigint | number | string;
+  amount_minor: bigint | number | string;
+}
 
 function toNumber(value: bigint | number | null | undefined): number {
   if (value === null || value === undefined) return 0;
   return typeof value === "bigint" ? Number(value) : value;
+}
+
+function toBigInt(value: bigint | number | string | null | undefined): bigint {
+  if (value === null || value === undefined) return 0n;
+  if (typeof value === "bigint") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || !Number.isInteger(value)) {
+      throw new RangeError(`Expected integer satang value, got ${value}`);
+    }
+    return BigInt(value);
+  }
+  return BigInt(value);
+}
+
+function toNonNegativeSafeInt(value: bigint): number {
+  if (value <= 0n) return 0;
+  return Number(value > MAX_SAFE_BIGINT ? MAX_SAFE_BIGINT : value);
+}
+
+/** Format any UTC instant as its Asia/Bangkok (ICT, UTC+7) YYYY-MM-DD calendar date. */
+export function toBangkokDateKey(instant: Date): string {
+  return new Date(instant.getTime() + BANGKOK_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Compute [windowStartUtc, windowEndUtc) UTC instant bounds and the exact
+ * chronologically ascending list of `days` Asia/Bangkok (ICT, UTC+7) calendar
+ * dates ending on `nowMs`'s ICT calendar day (inclusive).
+ *
+ * Uses pure UTC+7 epoch math (zero local-timezone Date calls), producing
+ * identical buckets regardless of host TZ (Asia/Bangkok, UTC, Asia/Tokyo).
+ */
+export function bangkokDailyWindow(
+  nowMs: number,
+  days = DAILY_PAYMENTS_DAYS,
+): { windowStartUtc: Date; windowEndUtc: Date; dates: string[] } {
+  const bangkokNow = new Date(nowMs + BANGKOK_OFFSET_MS);
+  const todayStartUtcMs =
+    Date.UTC(
+      bangkokNow.getUTCFullYear(),
+      bangkokNow.getUTCMonth(),
+      bangkokNow.getUTCDate(),
+    ) - BANGKOK_OFFSET_MS;
+  const windowStartUtcMs = todayStartUtcMs - (days - 1) * DAY_MS;
+  const windowEndUtcMs = todayStartUtcMs + DAY_MS;
+
+  const dates: string[] = [];
+  for (let i = 0; i < days; i += 1) {
+    dates.push(toBangkokDateKey(new Date(windowStartUtcMs + i * DAY_MS)));
+  }
+
+  return {
+    windowStartUtc: new Date(windowStartUtcMs),
+    windowEndUtc: new Date(windowEndUtcMs),
+    dates,
+  };
+}
+
+/**
+ * Fold pre-aggregated SQL day buckets into a contiguous, zero-filled,
+ * chronologically ascending Asia/Bangkok daily series using integer BigInt math.
+ */
+export function buildDailyPaymentsSeries(
+  rows: DailyPaymentBucketRow[],
+  nowMs: number,
+  days = DAILY_PAYMENTS_DAYS,
+): DailyPaymentPoint[] {
+  const { dates } = bangkokDailyWindow(nowMs, days);
+  const buckets = new Map<string, { count: bigint; amountMinor: bigint }>();
+  for (const date of dates) {
+    buckets.set(date, { count: 0n, amountMinor: 0n });
+  }
+
+  for (const row of rows) {
+    const entry = buckets.get(row.day);
+    if (!entry) continue;
+    entry.count += toBigInt(row.count);
+    entry.amountMinor += toBigInt(row.amount_minor);
+  }
+
+  return dates.map((date) => {
+    const entry = buckets.get(date)!;
+    return {
+      date,
+      count: toNonNegativeSafeInt(entry.count),
+      amountSatang: toNonNegativeSafeInt(entry.amountMinor),
+    };
+  });
 }
 
 function iso(value: Date | null | undefined): string | null {
@@ -37,9 +140,11 @@ function iso(value: Date | null | undefined): string | null {
  *                   (learning-service /v1/admin/tickets counts.awaitingSupport)
  */
 export async function getAdminOverview(req: AuthenticatedRequest, res: Response) {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const now = Date.now();
     const thirtyDaysAgo = new Date(now - 30 * DAY_MS);
+    const { windowStartUtc, windowEndUtc } = bangkokDailyWindow(now, DAILY_PAYMENTS_DAYS);
     const verificationWhere = tutorVerificationReviewWhere();
     const tutorApprovalWhere = tutorApprovalReviewWhere();
     const fraudWhere = { status: { in: ACTIVE_FRAUD_STATUSES } };
@@ -63,6 +168,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
       oldestException,
       oldestFraudFlag,
       awaitingSupportTickets,
+      dailyPaymentRows,
     ] = await Promise.all([
       prisma.settlementRun.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
       prisma.settlementRun.count({ where: { status: "SUBMITTED" } }),
@@ -94,7 +200,21 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
       prisma.exception.findFirst({ where: { status: "UNRESOLVED" }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       prisma.fraudFlag.findFirst({ where: fraudWhere, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       prisma.supportTicket.count({ where: { status: { not: "RESOLVED" }, awaitingSupport: true } }),
+      prisma.$queryRaw<DailyPaymentBucketRow[]>`
+        SELECT
+          to_char(paid_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS day,
+          COUNT(*)::bigint AS count,
+          COALESCE(SUM(amount_minor), 0)::bigint AS amount_minor
+        FROM finance_mlm.payment_intents
+        WHERE status = 'SUCCESS'
+          AND paid_at >= ${windowStartUtc}
+          AND paid_at < ${windowEndUtc}
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `,
     ]);
+
+    const dailyPayments = buildDailyPaymentsSeries(dailyPaymentRows, now, DAILY_PAYMENTS_DAYS);
 
     const actorIds = [...new Set(recentAuditEvents.map((e) => e.actorId))].filter((id) => UUID_RE.test(id));
     const actors = actorIds.length
@@ -163,6 +283,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
           createdAt: event.createdAt,
         };
       }),
+      dailyPayments,
       // The queries above already hit the database, so reaching here means it is up.
       health: { api: "ok", database: "ok" },
       generatedAt: new Date(now).toISOString(),
@@ -173,7 +294,7 @@ export async function getAdminOverview(req: AuthenticatedRequest, res: Response)
       error: {
         code: "INTERNAL_SERVER_ERROR",
         message: "Could not fetch admin overview",
-        requestId: req.id,
+        requestId: req.id ?? "",
       },
     });
   }

@@ -423,3 +423,187 @@ describe("finance admin endpoints OpenAPI contract (admin G2–G5)", () => {
     }
   });
 });
+
+describe("finance admin overview and global search OpenAPI contracts", () => {
+  const paymentId = "11111111-2222-4333-8444-555555555555";
+  const settlementId = "22222222-3333-4444-8555-666666666666";
+  const userId = "33333333-4444-4555-8666-777777777777";
+  const classId = "44444444-5555-4666-8777-888888888888";
+  const ticketId = "66666666-7777-4888-8999-aaaaaaaaaaaa";
+
+  const validDailyPayments = Array.from({ length: 30 }, (_, idx) => {
+    const day = String(idx + 1).padStart(2, "0");
+    return {
+      date: `2026-09-${day}`,
+      count: idx === 29 ? 3 : 0,
+      amountSatang: idx === 29 ? 900000 : 0,
+    };
+  });
+
+  const validOverview = {
+    stats: { totalSettlementsLast30Days: 1, pendingApprovals: 0 },
+    workQueues: { settlements: 0, adjustments: 0, verifications: 0, tutorApprovals: 0, exceptions: 0, fraudFlags: 0, tickets: 0 },
+    queueOldest: { settlements: null },
+    kpis: { paymentsLast30Days: { count: 3, amountSatang: 900000 } },
+    recentActivity: [],
+    dailyPayments: validDailyPayments,
+    health: { api: "ok", database: "ok" },
+    generatedAt: "2026-09-30T12:00:00.000Z",
+  };
+
+  const validAdminSearch = {
+    query: "chrg",
+    limit: 5,
+    role: "ADMIN",
+    allowedEntities: ["payments", "settlements", "users", "classes", "tickets"],
+    results: {
+      payments: [
+        {
+          paymentIntentId: paymentId,
+          providerRef: null,
+          status: "PENDING",
+          method: "PROMPTPAY",
+          amountSatang: 300000,
+          paidAt: null,
+          createdAt: "2026-09-30T10:00:00.000Z",
+          href: `/reconciliation?view=payments&issue=ALL&days=180&q=${paymentId}`,
+        },
+        {
+          paymentIntentId: settlementId,
+          providerRef: "chrg_test_1",
+          status: "SUCCESS",
+          method: "CARD",
+          amountSatang: 450000,
+          paidAt: "2026-09-30T11:00:00.000Z",
+          createdAt: "2026-09-30T10:59:00.000Z",
+          href: `/reconciliation?view=payments&issue=ALL&days=180&q=${settlementId}`,
+        },
+      ],
+      settlements: [
+        {
+          settlementRunId: settlementId,
+          periodMonth: "2026-09",
+          status: "SUBMITTED",
+          createdAt: "2026-09-30T08:00:00.000Z",
+          href: `/settlements/${settlementId}`,
+        },
+      ],
+      users: [
+        {
+          userId,
+          displayName: null,
+          email: "tutor@example.com",
+          role: "TUTOR",
+          isActive: true,
+          href: `/users/${userId}`,
+        },
+      ],
+      classes: [
+        {
+          classId,
+          title: "Reading Club",
+          status: "ACTIVE",
+          tutorUserId: userId,
+          href: `/classes?q=${classId}`,
+        },
+      ],
+      tickets: [
+        {
+          ticketId,
+          ticketNumber: 7,
+          subject: "Receipt",
+          status: "OPEN",
+          awaitingSupport: true,
+          href: `/support/tickets/${ticketId}`,
+        },
+      ],
+    },
+  };
+
+  it("validates GET /v1/admin/overview with 30 dailyPayments points and rejects malformed series", async () => {
+    const okApp = contractApp("finance-mlm.v1.yaml", (server) => {
+      server.get("/v1/admin/overview", (_req, res) => {
+        res.status(200).json(validOverview);
+      });
+    });
+    await request(okApp).get("/v1/admin/overview").expect(200);
+    await request(okApp).get("/v1/admin/overview").query({ unknown: "1" }).expect(400);
+
+    const shortSeriesApp = contractApp("finance-mlm.v1.yaml", (server) => {
+      server.get("/v1/admin/overview", (_req, res) => {
+        res.status(200).json({ ...validOverview, dailyPayments: validDailyPayments.slice(0, 29) });
+      });
+    });
+    const shortRes = await request(shortSeriesApp).get("/v1/admin/overview");
+    expect(shortRes.status).toBe(500);
+    expect(shortRes.body.error.code).toBe("OPENAPI_RESPONSE_VALIDATION_FAILED");
+
+    const floatSatangApp = contractApp("finance-mlm.v1.yaml", (server) => {
+      server.get("/v1/admin/overview", (_req, res) => {
+        const bad = [...validDailyPayments];
+        bad[0] = { date: "2026-09-01", count: 1, amountSatang: 100.5 };
+        res.status(200).json({ ...validOverview, dailyPayments: bad });
+      });
+    });
+    const floatRes = await request(floatSatangApp).get("/v1/admin/overview");
+    expect(floatRes.status).toBe(500);
+    expect(floatRes.body.error.code).toBe("OPENAPI_RESPONSE_VALIDATION_FAILED");
+  });
+
+  it("validates GET /v1/admin/search requests and strict non-PII responses", async () => {
+    const okApp = contractApp("finance-mlm.v1.yaml", (server) => {
+      server.get("/v1/admin/search", (req, res) => {
+        const checker = req.query.limit === "2";
+        res.status(200).json(
+          checker
+            ? {
+                ...validAdminSearch,
+                limit: 2,
+                role: "FINANCE_CHECKER",
+                allowedEntities: ["payments", "settlements"],
+                results: {
+                  ...validAdminSearch.results,
+                  users: [],
+                  classes: [],
+                  tickets: [],
+                },
+              }
+            : validAdminSearch,
+        );
+      });
+    });
+
+    await request(okApp).get("/v1/admin/search").query({ q: "chrg" }).expect(200);
+    await request(okApp).get("/v1/admin/search").query({ q: "chrg", limit: 2 }).expect(200);
+    await request(okApp).get("/v1/admin/search").query({ q: "ab", limit: 10 }).expect(200);
+
+    for (const badQuery of [
+      {},
+      { q: "a" },
+      { q: "x".repeat(101) },
+      { q: "ab", limit: 0 },
+      { q: "ab", limit: 11 },
+      { q: "ab", extra: "nope" },
+    ]) {
+      const res = await request(okApp).get("/v1/admin/search").query(badQuery);
+      expect(res.status, JSON.stringify(badQuery)).toBe(400);
+      expect(res.body.error.code).toBe("OPENAPI_REQUEST_VALIDATION_FAILED");
+    }
+
+    // additionalProperties: false blocks accidental PII fields in user items
+    const piiLeakApp = contractApp("finance-mlm.v1.yaml", (server) => {
+      server.get("/v1/admin/search", (_req, res) => {
+        res.status(200).json({
+          ...validAdminSearch,
+          results: {
+            ...validAdminSearch.results,
+            users: [{ ...validAdminSearch.results.users[0], phoneNumber: "0812345678" }],
+          },
+        });
+      });
+    });
+    const piiRes = await request(piiLeakApp).get("/v1/admin/search").query({ q: "tutor" });
+    expect(piiRes.status).toBe(500);
+    expect(piiRes.body.error.code).toBe("OPENAPI_RESPONSE_VALIDATION_FAILED");
+  });
+});

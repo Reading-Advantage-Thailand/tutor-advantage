@@ -19,6 +19,84 @@ paths:
       responses:
         "200":
           description: Version metadata
+  /v1/admin/overview:
+    get:
+      summary: Admin Console Overview and 30-Day Daily Payments Series
+      description: >
+        Returns admin work queues, KPIs, recent audit activity, health status, and a
+        30-day Asia/Bangkok (ICT, UTC+7) zero-filled daily successful payments series
+        in integer satang. ADMIN and FINANCE_CHECKER only. Always returns Cache-Control: no-store.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Overview summary and 30-day daily payments series
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverviewResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/search:
+    get:
+      summary: Admin Console Global Search (Role-Gated)
+      description: >
+        Cross-entity search for the Admin Console command palette. ADMIN receives matches
+        across payments, settlements, users (TUTOR/STUDENT), non-demo classes, and support
+        tickets. FINANCE_CHECKER receives matches for payments and settlements only (users,
+        classes, and tickets are never queried and are returned as empty arrays). Always
+        returns Cache-Control: no-store and excludes sensitive PII.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search text (2 to 100 characters; UUIDs match exact IDs, #digits match ticket numbers).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of results per entity category (1 to 10, default 5).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+            default: 5
+      responses:
+        "200":
+          description: Role-filtered global search matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSearchResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/payments/intent:
     post:
       summary: Create Payment Intent
@@ -1326,6 +1404,194 @@ components:
       type: integer
       minimum: 0
       maximum: 9007199254740991
+    DailyPaymentPoint:
+      type: object
+      additionalProperties: false
+      required: [date, count, amountSatang]
+      properties:
+        date:
+          type: string
+          format: date
+          pattern: '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$'
+        count:
+          type: integer
+          minimum: 0
+        amountSatang:
+          $ref: "#/components/schemas/NonNegativeSatang"
+    AdminOverviewResponse:
+      type: object
+      additionalProperties: true
+      required:
+        [stats, workQueues, kpis, recentActivity, dailyPayments, health, generatedAt]
+      properties:
+        stats:
+          type: object
+          additionalProperties: true
+        workQueues:
+          type: object
+          additionalProperties: true
+        queueOldest:
+          type: object
+          additionalProperties: true
+        kpis:
+          type: object
+          additionalProperties: true
+        recentActivity:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        dailyPayments:
+          type: array
+          minItems: 30
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/DailyPaymentPoint"
+        health:
+          type: object
+          additionalProperties: true
+        generatedAt:
+          type: string
+          format: date-time
+    AdminSearchEntity:
+      type: string
+      enum: [payments, settlements, users, classes, tickets]
+    AdminSearchPaymentItem:
+      type: object
+      additionalProperties: false
+      required:
+        [paymentIntentId, providerRef, status, method, amountSatang, paidAt, createdAt, href]
+      properties:
+        paymentIntentId:
+          type: string
+        providerRef:
+          type: [string, "null"]
+        status:
+          type: string
+        method:
+          type: string
+        amountSatang:
+          $ref: "#/components/schemas/NonNegativeSatang"
+        paidAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        href:
+          type: string
+    AdminSearchSettlementItem:
+      type: object
+      additionalProperties: false
+      required: [settlementRunId, periodMonth, status, createdAt, href]
+      properties:
+        settlementRunId:
+          type: string
+        periodMonth:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        href:
+          type: string
+    AdminSearchUserItem:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName, email, role, isActive, href]
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: [string, "null"]
+        email:
+          type: [string, "null"]
+        role:
+          type: string
+          enum: [TUTOR, STUDENT]
+        isActive:
+          type: boolean
+        href:
+          type: string
+    AdminSearchClassItem:
+      type: object
+      additionalProperties: false
+      required: [classId, title, status, tutorUserId, href]
+      properties:
+        classId:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        tutorUserId:
+          type: string
+        href:
+          type: string
+    AdminSearchTicketItem:
+      type: object
+      additionalProperties: false
+      required: [ticketId, ticketNumber, subject, status, awaitingSupport, href]
+      properties:
+        ticketId:
+          type: string
+        ticketNumber:
+          type: integer
+          minimum: 1
+        subject:
+          type: string
+        status:
+          type: string
+        awaitingSupport:
+          type: boolean
+        href:
+          type: string
+    AdminSearchResponse:
+      type: object
+      additionalProperties: false
+      required: [query, limit, role, allowedEntities, results]
+      properties:
+        query:
+          type: string
+          minLength: 2
+          maxLength: 100
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 10
+        role:
+          type: string
+          enum: [ADMIN, FINANCE_CHECKER]
+        allowedEntities:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSearchEntity"
+        results:
+          type: object
+          additionalProperties: false
+          required: [payments, settlements, users, classes, tickets]
+          properties:
+            payments:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminSearchPaymentItem"
+            settlements:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminSearchSettlementItem"
+            users:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminSearchUserItem"
+            classes:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminSearchClassItem"
+            tickets:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminSearchTicketItem"
     DiscountQuote:
       type: object
       description: >-

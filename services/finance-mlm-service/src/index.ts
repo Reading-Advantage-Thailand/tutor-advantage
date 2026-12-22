@@ -92,6 +92,7 @@ import {
   verifyPaymentWithProvider,
 } from "./controllers/reconciliationController";
 import { getAdminOverview } from "./controllers/adminController";
+import { searchAdminEntities } from "./controllers/adminSearchController";
 import {
   createCoupon,
   getCoupons,
@@ -229,6 +230,7 @@ app.get("/version", (_req: Request, res: Response) => {
 });
 
 app.get("/v1/admin/overview", authMiddleware, financeStaffOnly, getAdminOverview);
+app.get("/v1/admin/search", authMiddleware, financeStaffOnly, searchAdminEntities);
 app.get("/v1/reconciliation/payments", authMiddleware, financeStaffOnly, getPaymentReconciliation);
 app.post("/v1/reconciliation/payments/:id/activate", authMiddleware, financeStaffOnly, activatePaymentEnrollment);
 app.post("/v1/reconciliation/payments/:id/verify", authMiddleware, financeStaffOnly, verifyPaymentWithProvider);
