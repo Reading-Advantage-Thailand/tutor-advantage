@@ -336,10 +336,11 @@ flowchart TD
   SHELL["Admin Shell (TopBar 56px + SideNav 248px/72px)"]
   SHELL --> CMDK["Cmd+K / Ctrl+K Quick Jump Palette"]
   CMDK --> NAVJUMP["Instant Route Jump (role-filtered)"]
-  CMDK --> ENT["Entity Search Hook (enabled when backend endpoint lands)"]
+  CMDK --> ENT["Live Role-Gated Entity Search (GET /v1/admin/search: ADMIN 5 entities; FINANCE_CHECKER payments & settlements)"]
 
   SHELL --> OV["Overview Command Center (/)"]
   OV --> KPI["Joined KPI Strip (4 cells: Pending Payouts, 30d Payments, High/Critical Risk, 30d Runs)"]
+  OV --> CHART["30-Day Daily Payments Chart (dailyPayments, ICT, integer satang)"]
   OV --> QUEUE["Priority Triage Queue (งานที่รอดำเนินการ)"]
   QUEUE --> Q1["1. Fraud High/Critical -> /fraud?status=ACTIVE"]
   QUEUE --> Q2["2. Settlement Approvals -> /settlements?status=SUBMITTED"]
@@ -357,16 +358,18 @@ flowchart TD
 ```
 
 ### 6.1 Key Command Center Upgrades
-1. **`Cmd+K` / `Ctrl+K` Quick Jump (`CommandPalette`)**:
+1. **`Cmd+K` / `Ctrl+K` Quick Jump & Live Entity Search (`AdminCommandPalette`)**:
    - Keyboard trigger button in TopBar (`ค้นหาด่วน · ⌘K`).
    - Instant client-side jump across all role-permitted routes, actions (`สร้างคูปอง`, `สร้างโค้ดส่วนลด`), and recently viewed IDs.
-   - *Backend honesty*: Cross-entity DB search (`users`, `classes`, `tickets`, `payment intents`) activates behind the same palette once its dedicated search endpoint ships; until then, palette clearly labels route/action jump only (no dead fake search results).
-2. **Priority Triage Queue (`งานที่รอดำเนินการ`)**:
+   - **Live Role-Gated Entity Search (`GET /v1/admin/search`, shipped `1ed9e99e` / `796385de`)**: Accepts `q` (2–100 chars; UUIDs match exact IDs, `#digits` match ticket numbers) and `limit` (1–10, default 5), returns `Cache-Control: no-store` with strict non-PII response schemas. `ADMIN` searches across 5 entity categories (`payments`, `settlements`, `users`, `classes`, `tickets`); `FINANCE_CHECKER` searches `payments` and `settlements` only (restricted categories are never queried and return empty arrays).
+2. **30-Day Daily Payments Chart (`DailyPaymentsChart`, shipped `1ed9e99e` / `796385de`)**:
+   - Rendered below the Joined KPI Strip on Overview (`/`), fed by the additive `dailyPayments` array on `GET /v1/admin/overview` (30 ascending zero-filled `Asia/Bangkok` ICT calendar days with `date`, `count`, and integer `amountSatang`).
+3. **Priority Triage Queue (`งานที่รอดำเนินการ`)**:
    - Ordered strictly by operational urgency (high/critical risk → money/payout approvals → exceptions → KYC → support tickets), showing oldest wait date (`รอตั้งแต่ ...`), exact count badge (dot + number + word, or success `ไม่มีงานค้าง`), and 1-click pre-filtered destination.
-3. **Voice Ops + Storytime Operational Visibility**:
+4. **Voice Ops + Storytime Operational Visibility**:
    - `/voice-operations`: retains USD 4-decimal cost metrics, failed-start/disconnect/summary-failure rate chips with micro-bars, and safety-stop flagging (`HARASSMENT_OR_HATE`, `PERSONAL_DATA`, etc.).
    - **Storytime Visibility** (inside `/classes` detail drawer + overview health notice if flagged): displays book program badge (`Storytime L2 U1`), taught periods (`X/40` from `StorytimeTeachingDay`), total student home completions (`StorytimeCompletion`), and link to inspect attendance separately (`ClassMeeting`). *No breaking schema changes.*
-4. **Standardized `DataTable` + Side Sheet Drawer**:
+5. **Standardized `DataTable` + Side Sheet Drawer**:
    - Toolbar: Segmented **count tabs** → Search → max 2 inline selects → `คอลัมน์` toggle (overflow filters in sheet).
    - Rows: `52px` standard / `40px` compact (`audit`, `reconciliation`).
    - Footer: `{from}–{to} จาก {total} รายการ` + rows-per-page + numbered pagination.

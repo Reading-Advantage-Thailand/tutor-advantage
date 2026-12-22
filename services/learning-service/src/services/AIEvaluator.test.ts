@@ -5,19 +5,27 @@ const generateText = vi.fn();
 
 vi.mock("ai", () => ({ generateObject, generateText }));
 vi.mock("@ai-sdk/google", () => ({ google: vi.fn((model: string) => model) }));
+vi.mock("@tutor-advantage/shared-config", () => ({
+  logger: {
+    error: vi.fn(),
+    warn: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+  },
+}));
+
+let mod: typeof import("./AIEvaluator");
+
+beforeAll(async () => {
+  mod = await import("./AIEvaluator");
+}, 60_000);
 
 describe("evaluateShortAnswer", () => {
-  let evaluateShortAnswer: typeof import("./AIEvaluator").evaluateShortAnswer;
-
-  beforeAll(async () => {
-    ({ evaluateShortAnswer } = await import("./AIEvaluator"));
-  }, 15_000);
-
   it("returns the AI evaluation object when generation succeeds", async () => {
     generateObject.mockResolvedValueOnce({
       object: { score: 4, feedback: "Good answer" },
     });
-    await expect(evaluateShortAnswer("Question?", "Expected", "Student")).resolves.toEqual({
+    await expect(mod.evaluateShortAnswer("Question?", "Expected", "Student")).resolves.toEqual({
       score: 4,
       feedback: "Good answer",
       verified: true,
@@ -27,7 +35,7 @@ describe("evaluateShortAnswer", () => {
   it("fails closed when generation fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     generateObject.mockRejectedValueOnce(new Error("model unavailable"));
-    const result = await evaluateShortAnswer("Question?", "Expected", "Student");
+    const result = await mod.evaluateShortAnswer("Question?", "Expected", "Student");
 
     expect(result.score).toBe(0);
     expect(result.verified).toBe(false);
@@ -36,12 +44,6 @@ describe("evaluateShortAnswer", () => {
 });
 
 describe("evaluateWriting", () => {
-  let mod: typeof import("./AIEvaluator");
-
-  beforeAll(async () => {
-    mod = await import("./AIEvaluator");
-  }, 15_000);
-
   const article = "The Library Map\n\nA drawing is on the map. It is a drawing of a chair.";
 
   it("sends the article in a DATA block together with the rubric", async () => {
@@ -150,53 +152,41 @@ describe("evaluateWriting", () => {
 });
 
 describe("buildArticleContext", () => {
-  let buildArticleContext: typeof import("./AIEvaluator").buildArticleContext;
-
-  beforeAll(async () => {
-    ({ buildArticleContext } = await import("./AIEvaluator"));
-  }, 15_000);
-
   it("joins title and passage and skips what is missing", () => {
-    expect(buildArticleContext({ title: "The Library Map", passage: "Leo is a student." })).toBe(
+    expect(mod.buildArticleContext({ title: "The Library Map", passage: "Leo is a student." })).toBe(
       "The Library Map\n\nLeo is a student.",
     );
-    expect(buildArticleContext({ passage: "Leo is a student." })).toBe("Leo is a student.");
-    expect(buildArticleContext({ title: "  ", passage: 42 })).toBe("");
-    expect(buildArticleContext(undefined)).toBe("");
-    expect(buildArticleContext(null)).toBe("");
+    expect(mod.buildArticleContext({ passage: "Leo is a student." })).toBe("Leo is a student.");
+    expect(mod.buildArticleContext({ title: "  ", passage: 42 })).toBe("");
+    expect(mod.buildArticleContext(undefined)).toBe("");
+    expect(mod.buildArticleContext(null)).toBe("");
   });
 });
 
 describe("buildWritingArticleContext", () => {
   it("needs a passage, so a title alone runs the no-article rubric", async () => {
-    const { buildWritingArticleContext, evaluateWriting } = await import("./AIEvaluator");
-    expect(buildWritingArticleContext({ title: "The Library Map", passage: "Leo is a student." })).toBe(
+    expect(mod.buildWritingArticleContext({ title: "The Library Map", passage: "Leo is a student." })).toBe(
       "The Library Map\n\nLeo is a student.",
     );
-    expect(buildWritingArticleContext({ passage: "Leo is a student." })).toBe("Leo is a student.");
+    expect(mod.buildWritingArticleContext({ passage: "Leo is a student." })).toBe("Leo is a student.");
     for (const passage of [null, undefined, "", "   ", 42]) {
-      expect(buildWritingArticleContext({ title: "The Library Map", passage })).toBeUndefined();
+      expect(mod.buildWritingArticleContext({ title: "The Library Map", passage })).toBeUndefined();
     }
-    expect(buildWritingArticleContext(undefined)).toBeUndefined();
+    expect(mod.buildWritingArticleContext(undefined)).toBeUndefined();
 
     generateObject.mockClear();
     generateObject.mockResolvedValueOnce({ object: { score: 3, feedback: "x" } });
-    await evaluateWriting(
+    await mod.evaluateWriting(
       "Who gets the box?",
       "Mia.",
-      buildWritingArticleContext({ title: "The Library Map", passage: null }),
+      mod.buildWritingArticleContext({ title: "The Library Map", passage: null }),
     );
     expect(generateObject.mock.calls[0][0].prompt).not.toContain("ARTICLE_DATA");
   });
 });
 
 describe("answerLanguageQuestion", () => {
-  let mod: typeof import("./AIEvaluator");
   const FALLBACK = "บันทึกคำถามแล้ว! (ระบบ AI ขัดข้องชั่วคราว คุณครูจะช่วยตอบคำถามนี้ในคาบเรียน)";
-
-  beforeAll(async () => {
-    mod = await import("./AIEvaluator");
-  }, 15_000);
 
   const ask = (text: string) => {
     generateObject.mockClear();

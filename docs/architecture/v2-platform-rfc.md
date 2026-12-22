@@ -24,14 +24,14 @@ Root workspace globs in [package.json](../../package.json) already declare `"wor
 
 | Workspace | Next / Tool | `dev` script | `build` script | Special Constraints |
 | --- | --- | --- | --- | --- |
-| `apps/student-liff` | Next `15.5.29`, React `19.1.0`, Tailwind v4 | `next dev -p 3004 --turbopack` *(see risk note)* | `next build` (**Webpack**) | **MUST stay on Webpack for builds**; `output: "standalone"`; uses `react-konva` + `@line/liff` |
+| `apps/student-liff` | Next `15.5.29`, React `19.1.0`, Tailwind v4 | `next dev -p 3004` (Webpack) | `next build` (**Webpack**) | **MUST stay on Webpack for builds**; `output: "standalone"`; uses `react-konva` + `@line/liff` |
 | `apps/tutor-pwa` | Next `15.5.29`, React `19.1.0`, Tailwind v4 | `next dev -p 3000` (Webpack) | `next build` (**Webpack**) | CJS `next.config.js` wrapped in `@serwist/next`; `output: "standalone"`; depends on `@tutor-advantage/database` |
 | `apps/admin-console` | Next `15.5.29`, React `19.1.0`, Tailwind v4 | `next dev -p 3005 --turbopack` | `next build --turbopack` | Strict CSP header (`default-src 'self'`); `output: "standalone"`; depends on `@tutor-advantage/database` |
 | `apps/storytime` | Next `15.5.29`, React `19.1.0`, Tailwind v4 | `next dev -p 3010` (Webpack) | `next build` (**Webpack**) | `next-intl` plugin; `output: "standalone"`; `outputFileTracingRoot: path.resolve(__dirname, "../..")`; **`@import "tailwindcss" source(none);`** |
 | `packages/shared-config` | TS `^5.7.2` (CJS `tsc`) | — | `tsc` | Base config: `packages/shared-config/tsconfig.json` |
 | `packages/database` | Prisma `5.22.0`, TS `^5.7.2` | — | `tsc` | `prepare` runs `prisma generate` |
 
-> **Risk Note (`student-liff` dev script):** `apps/student-liff/package.json` currently runs `"dev": "next dev -p 3004 --turbopack"`, while `PRODUCT.md` notes Turbopack previously broke `Noto Sans Thai Looped`. Keep `"build": "next build"` strictly on Webpack, and in Wave 1 confirm whether `dev` should drop `--turbopack` for dev/prod parity once `@tutor-advantage/ui` is wired.
+> **Resolved (`student-liff` dev script):** `apps/student-liff/package.json` now runs `"dev": "next dev -p 3004"` (Webpack) alongside `"build": "next build"` (Webpack) for dev/prod parity and `Noto Sans Thai Looped` safety, matching `tutor-pwa` and `storytime`.
 
 ### Root `package.json` & `vitest.config.ts` Build Orchestration
 
@@ -757,9 +757,9 @@ Consolidates the two `learning-service` calls currently fired by [apps/tutor-pwa
 
 ---
 
-## 3. Prisma Index Audit (Additive-Only Recommendations)
+## 3. Prisma Index Audit (Additive-Only Indexes — Shipped)
 
-Audited [packages/database/prisma/schema.prisma](../../packages/database/prisma/schema.prisma) (Prisma **`5.22.0`** — latest migration: `20261201180000_storytime_session_binding`).
+Audited [packages/database/prisma/schema.prisma](../../packages/database/prisma/schema.prisma) (Prisma **`5.22.0`** — latest migration: `20261222085144_add_v2_read_indexes`, commit `a08a1827`).
 
 ### Already Optimal (No Change Needed)
 - `Enrollment`: `@@index([studentUserId, status])`, `@@index([classId, status, paymentExpiresAt])`
@@ -772,22 +772,20 @@ Audited [packages/database/prisma/schema.prisma](../../packages/database/prisma/
 - `Article`: `@@unique([articleId, bookId])`, `@@index([bookId])`
 - `AuditEvent`: `[entityType, entityId, createdAt DESC]`, `[createdAt DESC]`, `[action, createdAt DESC]`
 
-### Recommended Additive Indexes (Zero Breaking Changes)
+### Shipped Additive Indexes (Zero Breaking Changes — Commit `a08a1827`)
 
-| Priority | Schema / Table | Model & Line | Proposed Index | Query Served |
-| --- | --- | --- | --- | --- |
-| **P1** | `learning.ai_voice_sessions` | `AiVoiceSession` (line 378) | `@@index([studentUserId, status, createdAt], map: "ai_voice_sessions_student_status_created_idx")` | `/v1/student/learning-home` cross-cycle voice session counts, stars, streak, and `VOICE_BUDDY` badge (existing indexes start with `enrollmentPackageId`, `classBookCycleId`, or `status`). |
-| **P1** | `learning.storytime_completions` | `StorytimeCompletion` (line 1121) | `@@index([userId, completedAt], map: "storytime_completions_user_completed_idx")` | `/v1/student/learning-home` student-wide Storytime completions & weekly streak (existing PK starts with `cycleId`). |
-| **P1** | `learning.storytime_teaching_days` | `StorytimeTeachingDay` (line 1135) | `@@index([tutorId, taughtAt], map: "storytime_teaching_days_tutor_taught_idx")` | `/v1/tutor/cockpit` tutor-wide `groupBy(cycleId)` teaching day counts (existing PK starts with `cycleId`). |
-| **P2** | `learning.interactive_sessions` | `InteractiveSession` (line 454) | `@@index([classId, status], map: "interactive_sessions_class_status_idx")` | Filtering `FINISHED` or active sessions per class without scanning `createdAt`. |
-| **P2** | `learning.classes` | `Class` (line 219) | `@@index([tutorUserId, setupRequiredAt], map: "classes_tutor_setup_required_idx")` | Fast lookup of admin-created classes awaiting tutor setup. |
-| **P3** | `finance_mlm.payment_intents` | `PaymentIntent` (line 844) | `@@index([studentUserId, status], map: "payment_intents_student_status_idx")` | Student payment history & reconciliation reads in `finance-mlm-service`. |
-| **P3** | `learning.messages` | `Message` (line 588) | `@@index([conversationId, createdAt, senderId], map: "messages_conv_created_sender_idx")` | Optional covering index for `getUnreadMessageCount` (measure with `EXPLAIN ANALYZE` first). |
+| Priority | Status | Schema / Table | Model | Shipped Index | Query Served |
+| --- | --- | --- | --- | --- | --- |
+| **P1** | **Shipped (`a08a1827`)** | `learning.ai_voice_sessions` | `AiVoiceSession` | `@@index([studentUserId, status, createdAt], map: "ai_voice_sessions_student_status_created_idx")` | `/v1/student/learning-home` cross-cycle voice session counts, stars, streak, and `VOICE_BUDDY` badge (existing indexes start with `enrollmentPackageId`, `classBookCycleId`, or `status`). |
+| **P1** | **Shipped (`a08a1827`)** | `learning.storytime_completions` | `StorytimeCompletion` | `@@index([userId, completedAt], map: "storytime_completions_user_completed_idx")` | `/v1/student/learning-home` student-wide Storytime completions & weekly streak (existing PK starts with `cycleId`). |
+| **P1** | **Shipped (`a08a1827`)** | `learning.storytime_teaching_days` | `StorytimeTeachingDay` | `@@index([tutorId, cycleId, taughtAt, week], map: "storytime_teaching_days_tutor_cycle_taught_week_idx")` | `/v1/tutor/cockpit` tutor-wide `groupBy(cycleId)` + `_max: { week, taughtAt }` teaching day counts (expanded from Wave 0 `[tutorId, taughtAt]`; existing PK starts with `cycleId`). |
+| **P2** | **Shipped (`a08a1827`)** | `learning.interactive_sessions` | `InteractiveSession` | `@@index([classId, status, bookId], map: "interactive_sessions_class_status_book_idx")` | Filtering `FINISHED` or active sessions per class and book without scanning `createdAt` (expanded from Wave 0 `[classId, status]`). |
+| **P2** | **Shipped (`a08a1827`)** | `learning.classes` | `Class` | `@@index([tutorUserId, setupRequiredAt], map: "classes_tutor_setup_required_idx")` | Fast lookup of admin-created classes awaiting tutor setup. |
+| **P3** | **Shipped (`a08a1827`)** | `finance_mlm.payment_intents` | `PaymentIntent` | `@@index([studentUserId, status], map: "payment_intents_student_status_idx")` | Student payment history & reconciliation reads in `finance-mlm-service`. |
+| **P3** | **Shipped (`a08a1827`)** | `learning.messages` | `Message` | `@@index([conversationId, createdAt, senderId], map: "messages_conv_created_sender_idx")` | Covering index for `getUnreadMessageCount` in `dashboardController.ts`. |
 
-**Migration procedure (Prisma 5.22.0 — NOT Prisma 7):**
-1. Add only the `@@index(...)` lines in `packages/database/prisma/schema.prisma`.
-2. Run inside `packages/database`: `npx prisma migrate dev --name add_v2_read_indexes --create-only`.
-3. For zero-lock production rollout on busy tables, consider executing `CREATE INDEX CONCURRENTLY IF NOT EXISTS ...` outside a transaction block, then baseline/deploy cleanly (never run `prisma migrate reset` or `db push --force-reset`).
+**Shipped migration (Prisma 5.22.0 — NOT Prisma 7):**
+- Landed in `packages/database/prisma/migrations/20261222085144_add_v2_read_indexes/migration.sql` (`a08a1827`) using transactional idempotent `CREATE INDEX IF NOT EXISTS` statements matching `packages/database/prisma/schema.prisma` verbatim (compatible with `prisma migrate deploy`, safe if pre-built `CONCURRENTLY` in production, and zero schema drift). Never run `prisma migrate reset` or `db push --force-reset`.
 
 ---
 

@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Last updated: 2026-12-21 (Tutor Advantage 2.0 Master Overhaul)
+Last updated: 2026-12-22 (Tutor Advantage 2.0 Master Overhaul)
 Branch context: `overhaul/tutor-advantage-2.0`
 
 ## Platform
@@ -107,11 +107,12 @@ Overhaul 2.0 introduces tactile Duolingo-inspired motivation for kids **with zer
 - Live Prisma schema across `identity`, `learning`, `finance_mlm` (`packages/database/prisma/schema.prisma`).
 - Verified Storytime L2 Unit 1 pilot integration (`docs/storytime-migration.md`) covering 7 published weeks + Week 8 review, HMAC signing, single-use launch handoff, and session revocation on local PostgreSQL + 390×844 Edge verification (1 Dec 2026).
 - Existing redesign foundation (`docs/design/redesign-2026-11/README.md`, `patterns.md`) with delegated owner decisions from 2026-11-10.
+- 7 additive v2 DB read indexes landed on `main` (`packages/database/prisma/migrations/20261222085144_add_v2_read_indexes/migration.sql`, commit `a08a1827`) covering `/v1/student/learning-home`, `/v1/tutor/cockpit`, and finance payment reads with zero breaking schema changes.
+- Role-gated Admin Global Search (`GET /v1/admin/search`, wired into `Cmd+K` `AdminCommandPalette`) and 30-day `Asia/Bangkok` (ICT) `dailyPayments` time-series chart (`GET /v1/admin/overview` + `DailyPaymentsChart`, integer satang) landed on `main` (commits `1ed9e99e`, `796385de`).
 - **Explicit Absences (do not fabricate)**:
   - No automated Cloud Scheduler job deployed for monthly settlement (`infra/cloud-scheduler/settlement-cron.yaml` is an unapplied template — runs are triggered manually).
   - Storytime L2 Unit 2 (`w09`–`w16`) is still `draft`; physical Unit 1 print delivery date/stock is pending after New Year 2027.
   - 17 non-playable catalog games are not implemented yet.
-  - Backend endpoints for global cross-entity Admin search and daily-payments time-series chart do not exist yet (`Cmd+K` ships client-route jump first; search plugs in when endpoint lands).
 
 ## Product Principles
 
