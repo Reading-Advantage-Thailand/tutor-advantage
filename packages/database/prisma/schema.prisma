@@ -227,6 +227,7 @@ model Class {
   classMeetings  ClassMeeting[]
 
   @@index([tutorUserId, status])
+  @@index([tutorUserId, setupRequiredAt], map: "classes_tutor_setup_required_idx")
   @@map("classes")
   @@schema("learning")
 }
@@ -386,6 +387,7 @@ model AiVoiceSession {
   @@index([enrollmentPackageId, createdAt])
   @@index([classBookCycleId, studentUserId, createdAt])
   @@index([status, expiresAt])
+  @@index([studentUserId, status, createdAt], map: "ai_voice_sessions_student_status_created_idx")
   @@map("ai_voice_sessions")
   @@schema("learning")
 }
@@ -462,6 +464,7 @@ model InteractiveSession {
   @@index([classBookCycleId], map: "interactive_sessions_class_book_cycle_id_idx")
   @@index([bookId], map: "interactive_sessions_book_id_idx")
   @@index([classId, createdAt])
+  @@index([classId, status, bookId], map: "interactive_sessions_class_status_book_idx")
   @@map("interactive_sessions")
   @@schema("learning")
 }
@@ -596,6 +599,7 @@ model Message {
   sender       User         @relation(fields: [senderId], references: [userId])
 
   @@index([conversationId, createdAt], map: "messages_conversation_created_idx")
+  @@index([conversationId, createdAt, senderId], map: "messages_conv_created_sender_idx")
   @@map("messages")
   @@schema("learning")
 }
@@ -903,6 +907,7 @@ model PaymentIntent {
   @@index([earningTutorUserId], map: "payment_intents_earning_tutor_user_id_idx")
   @@index([cardFingerprint], map: "payment_intents_card_fingerprint_idx")
   @@index([commissionSettlementRunId], map: "payment_intents_commission_settlement_run_id_idx")
+  @@index([studentUserId, status], map: "payment_intents_student_status_idx")
   @@map("payment_intents")
   @@schema("finance_mlm")
 }
@@ -1180,6 +1185,7 @@ model StorytimeCompletion {
   cycle       ClassBookCycle @relation(fields: [cycleId], references: [classBookCycleId], onDelete: Cascade)
 
   @@id([cycleId, userId, week, part])
+  @@index([userId, completedAt], map: "storytime_completions_user_completed_idx")
   @@map("storytime_completions")
   @@schema("learning")
 }
@@ -1194,6 +1200,7 @@ model StorytimeTeachingDay {
   cycle    ClassBookCycle @relation(fields: [cycleId], references: [classBookCycleId], onDelete: Cascade)
 
   @@id([cycleId, week, day])
+  @@index([tutorId, cycleId, taughtAt, week], map: "storytime_teaching_days_tutor_cycle_taught_week_idx")
   @@map("storytime_teaching_days")
   @@schema("learning")
 }
