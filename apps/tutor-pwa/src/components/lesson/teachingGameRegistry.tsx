@@ -95,6 +95,7 @@ const TEACHING_GAME_LOADERS = {
   "rune-match": () => import("@tutor-advantage/lesson-arcade/rune-match").then((m) => createTeachingArcadeGame("rune-match", m.default)),
   "castle-defense": () => import("@tutor-advantage/lesson-arcade/castle-defense").then((m) => createTeachingArcadeGame("castle-defense", m.default)),
   "potion-rush": () => import("@tutor-advantage/lesson-arcade/potion-rush").then((m) => createTeachingArcadeGame("potion-rush", m.default)),
+  "rune-forge-chamber": () => import("@tutor-advantage/lesson-arcade/rune-forge-chamber").then((m) => createTeachingArcadeGame("rune-forge-chamber", m.default)),
   // Phase 2 flashcards (no game engine, but keeps the phase code out of the first load).
   flashcard: () => import("./FlashcardTeachingGame").then((m) => m.FlashcardTeachingGame),
 } as const;
@@ -175,6 +176,7 @@ const lessonStages: Record<string, ComponentType<TeachingArcadeProps>> = {
   "rune-match": teachingGame<TeachingArcadeProps>("rune-match"),
   "castle-defense": teachingGame<TeachingArcadeProps>("castle-defense"),
   "potion-rush": teachingGame<TeachingArcadeProps>("potion-rush"),
+  "rune-forge-chamber": teachingGame<TeachingArcadeProps>("rune-forge-chamber"),
 };
 export const LazyFlashcardTeachingGame = teachingGame<ComponentProps<typeof FlashcardComponent>>("flashcard");
 
@@ -191,7 +193,7 @@ export interface TeachingGameStageProps {
   onPotionRushTeacherDemoComplete?: () => void;
 }
 
-const SENTENCE_GAME_IDS = new Set(["castle-defense", "potion-rush"]);
+const SENTENCE_GAME_IDS = new Set(["castle-defense", "potion-rush", "rune-forge-chamber"]);
 
 /**
  * A list with the same content keeps its identity. Games restart when their list

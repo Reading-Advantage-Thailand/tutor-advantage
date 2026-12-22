@@ -92,6 +92,7 @@ const sharedGames = {
   "rune-match": RuneMatchGame,
   "castle-defense": CastleDefenseGame,
   "potion-rush": PotionRushGame,
+  "rune-forge-chamber": RuneForgeChamberGame,
 }
 
 function WizardRoundResult({ result, handedBack }: { result: LessonGameResult; handedBack: boolean }) {
@@ -387,9 +388,6 @@ export function AdvantageArcadeRuntime({
         )}
         {resolvedGameId === "shadow-gate-dungeon" && (
           <ShadowGateDungeonGame vocabulary={sentences} onComplete={handleComplete} />
-        )}
-        {resolvedGameId === "rune-forge-chamber" && (
-          <RuneForgeChamberGame vocabulary={sentences} onComplete={handleComplete} />
         )}
         {resolvedGameId === "village-guardian" && (
           <VillageGuardianGame vocabulary={sentences} onComplete={handleComplete} />

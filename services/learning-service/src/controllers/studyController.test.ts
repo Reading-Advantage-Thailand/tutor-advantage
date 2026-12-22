@@ -163,6 +163,13 @@ describe("studyController", () => {
     const dragon = body.arcade.games.find((g: any) => g.gameId === "dragon-flight");
     expect(dragon?.bestScore).toBe(9);
     expect(dragon?.playCount).toBe(3);
+    expect(body.arcade.games).toHaveLength(7);
+    expect(body.arcade.games).toContainEqual(expect.objectContaining({
+      gameId: "rune-forge-chamber",
+      category: "sentence",
+      bestScore: 0,
+      playCount: 0,
+    }));
   });
 
   it("saves Smart Review updates for an authorized student", async () => {
@@ -255,6 +262,62 @@ describe("studyController", () => {
       update: expect.objectContaining({ bestScore: score, bestCorrect: correct, bestTotal: 6, lastScore: score }),
     }));
     expect(mocks.studyTermMasteryUpsert).toHaveBeenCalledTimes(missed.length);
+  });
+
+  it("accepts rune-forge-chamber for Solo Arcade sentence tracking", async () => {
+    mocks.articleFindMany.mockResolvedValue([{ articleId: "art-1", bookId: "book-1" }]);
+    mocks.enrollmentFindMany.mockResolvedValue([
+      {
+        classId: "class-1",
+        class: { bookId: "book-1", bookCycles: [] },
+        packageAccess: [],
+      },
+    ]);
+    mocks.soloGameProgressFindUnique.mockResolvedValue(null);
+    mocks.soloGameProgressUpsert.mockResolvedValue({
+      gameId: "rune-forge-chamber",
+      category: "sentence",
+      bestScore: 8,
+      bestCorrect: 8,
+      bestTotal: 10,
+      bestDurationMs: 41000,
+      lastScore: 8,
+      playCount: 1,
+      lastPlayedAt: new Date("2026-12-22T07:00:00Z"),
+    });
+
+    const req: any = {
+      user: { userId: "student-1", role: "STUDENT" },
+      params: { articleId: "art-1" },
+      body: {
+        gameId: "rune-forge-chamber",
+        score: 8,
+        correct: 8,
+        total: 10,
+        durationMs: 41000,
+        missed: [],
+      },
+    };
+    const res = createRes();
+
+    await saveStudentSoloArcadeResult(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.isNewPersonalBest).toBe(true);
+    expect(payload.progress).toMatchObject({
+      gameId: "rune-forge-chamber",
+      category: "sentence",
+      bestScore: 8,
+      playCount: 1,
+    });
+    expect(mocks.soloGameProgressUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        gameId: "rune-forge-chamber",
+        category: "sentence",
+        bestScore: 8,
+      }),
+    }));
   });
 
   it("returns per-student practice summary and ranked tricky terms for the owning tutor", async () => {

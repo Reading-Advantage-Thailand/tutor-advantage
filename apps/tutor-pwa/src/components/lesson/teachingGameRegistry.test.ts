@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { isTeachingGameId, isTeachingGameLoaded, preloadTeachingGame, TEACHING_GAME_IDS } from "./teachingGameRegistry";
 
 describe("teachingGameRegistry", () => {
-  it("knows the six live-lesson teaching games", () => {
-    expect(TEACHING_GAME_IDS).toEqual(["dragon-flight", "wizard-vs-zombie", "enchanted-library", "rune-match", "castle-defense", "potion-rush"]);
+  it("knows the seven live-lesson teaching games", () => {
+    expect(TEACHING_GAME_IDS).toEqual(["dragon-flight", "wizard-vs-zombie", "enchanted-library", "rune-match", "castle-defense", "potion-rush", "rune-forge-chamber"]);
     expect(isTeachingGameId("rune-match")).toBe(true);
+    expect(isTeachingGameId("rune-forge-chamber")).toBe(true);
     expect(isTeachingGameId("haunted-library")).toBe(false);
     expect(isTeachingGameId(undefined)).toBe(false);
   });

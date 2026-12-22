@@ -447,7 +447,7 @@ const ENABLED_GAME_BY_CATEGORY: Record<GameCategory, Set<string>> = {
     "enchanted-library",
     "rune-match",
   ]),
-  sentence: new Set(["castle-defense", "potion-rush"]),
+  sentence: new Set(["castle-defense", "potion-rush", "rune-forge-chamber"]),
 };
 
 const DEFAULT_GAME_BY_CATEGORY: Partial<Record<GameCategory, string>> = {

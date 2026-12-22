@@ -18,6 +18,7 @@ const PLAYABLE_ARCADE_GAMES: ReadonlyArray<{
   { gameId: "enchanted-library", category: "vocabulary" },
   { gameId: "castle-defense", category: "sentence" },
   { gameId: "potion-rush", category: "sentence" },
+  { gameId: "rune-forge-chamber", category: "sentence" },
 ];
 
 const PLAYABLE_GAME_MAP = new Map(
@@ -475,7 +476,7 @@ export async function getStudentStudyHub(req: AuthenticatedRequest, res: Respons
     const needsReviewCount = items.filter((i) => i.status === "NEEDS_REVIEW").length;
     const learningCount = items.filter((i) => i.status === "LEARNING").length;
 
-    // 5. Build Solo Arcade game progress list for all 6 playable games
+    // 5. Build Solo Arcade game progress list for all 7 playable games
     const arcadeByGameId = new Map<string, any>(
       (savedArcade as any[]).map((row) => [String(row.gameId), row]),
     );

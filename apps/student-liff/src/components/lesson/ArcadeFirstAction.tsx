@@ -39,6 +39,11 @@ const RunePractice = dynamic(
   { ssr: false, loading: () => <p role="status">กำลังเปิดลานประลองรูน</p> },
 );
 
+const RuneForgePractice = dynamic(
+  () => import("@tutor-advantage/lesson-arcade/rune-forge-chamber").then((module) => module.RuneForgePractice),
+  { ssr: false, loading: () => <p role="status">กำลังเปิดเตาหลอมรูน</p> },
+);
+
 export function ArcadeFirstAction({ gameId, onComplete, autoDemo }: {
   gameId?: string | null;
   onComplete?: () => void;
@@ -52,6 +57,7 @@ export function ArcadeFirstAction({ gameId, onComplete, autoDemo }: {
     "castle-defense": CastlePractice,
     "enchanted-library": LibraryPractice,
     "rune-match": RunePractice,
+    "rune-forge-chamber": RuneForgePractice,
   };
   const Practice = practice[gameId];
   return (

@@ -953,6 +953,36 @@ describe("lessonSessionService", () => {
     expect(service.lockGameVote(session.sessionId)?.selectedGameId).toBe("dragon-flight");
   });
 
+  it("accepts rune-forge-chamber votes and results only in sentence game phases", () => {
+    const session = service.createSession("tutor-1", "socket-1", "article-1", {}, "class-1");
+    service.joinSessionByClassId("class-1", "student-1", "Ada", "socket-a");
+
+    service.setPhase(session.sessionId, VOCABULARY_GAME_PHASE);
+    expect(service.submitGameVote(session.sessionId, "student-1", "rune-forge-chamber")).toBeNull();
+
+    service.setPhase(session.sessionId, SENTENCE_GAME_PHASE);
+    const voted = service.submitGameVote(session.sessionId, "student-1", "rune-forge-chamber");
+    expect(voted?.votes).toEqual({ "student-1": "rune-forge-chamber" });
+    expect(service.lockGameVote(session.sessionId)?.selectedGameId).toBe("rune-forge-chamber");
+    service.markGamePlaying(session.sessionId);
+
+    const submitted = service.submitGameResult(session.sessionId, "student-1", {
+      gameId: "rune-forge-chamber",
+      score: 9,
+      correct: 9,
+      total: 10,
+      durationMs: 42_000,
+    });
+    expect(submitted?.accepted).toBe(true);
+    expect(submitted?.allSubmitted).toBe(true);
+    expect(submitted?.gameState.results["student-1"]).toMatchObject({
+      gameId: "rune-forge-chamber",
+      score: 9,
+      correct: 9,
+      total: 10,
+    });
+  });
+
   it("supports an optional teacher demo and tutorial before the countdown", () => {
     const session = service.createSession("tutor-1", "socket-1", "article-1", {}, "class-1");
 

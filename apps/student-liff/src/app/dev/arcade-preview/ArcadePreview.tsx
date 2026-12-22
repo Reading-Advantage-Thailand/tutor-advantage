@@ -50,7 +50,7 @@ const WIZARD_STRESS_ARTICLE = {
 function Preview() {
   const params = useSearchParams();
   const gameId = params.get("game") || "dragon-flight";
-  const defaultCategory = gameId === "castle-defense" || gameId === "potion-rush" ? "sentence" : "vocabulary";
+  const defaultCategory = gameId === "castle-defense" || gameId === "potion-rush" || gameId === "rune-forge-chamber" ? "sentence" : "vocabulary";
   const category = (params.get("category") || defaultCategory) as LiveLessonGameCategory;
   const fixture = params.get("content");
   const articleData = fixture === "long" ? STRESS_ARTICLE : fixture === "english" ? ENGLISH_ARTICLE

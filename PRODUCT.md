@@ -43,7 +43,7 @@ A neighboring reading app cannot truthfully combine all four pillars:
 
 1. **Workbook-bound tutoring**: Every digital path, live lesson, Storytime activity, and payment entitlement maps to a physical workbook (`ClassBookCycle`) delivered by the tutor, with printed QR URLs preserved verbatim.
 2. **LINE-native family commerce**: Discovery, PDPA guardian consent, PromptPay/card checkout, reminders, and study happen inside LINE LIFF with zero app-store install friction.
-3. **Synchronous 18-phase live teaching + solo AI follow-up**: One classroom runs on a tutor's projector while students answer on phones (including 6 playable interactive mini-games), then continue solo with Reedy AI voice practice and Storytime home practice.
+3. **Synchronous 18-phase live teaching + solo AI follow-up**: One classroom runs on a tutor's projector while students answer on phones (including 7 playable interactive mini-games), then continue solo with Reedy AI voice practice and Storytime home practice.
 4. **Auditable Thai-local tutor economy**: Integer-satang ledger math, continuous differential MLM commission, 3%/15% withholding tax snapshots, and Makers-Checkers payouts.
 
 ## Operating Context
@@ -71,10 +71,10 @@ A neighboring reading app cannot truthfully combine all four pillars:
 1. **Printed Workbook QR URLs & Legacy Routes Preserved Unchanged**:
    - `/progress`, `/schedule`, `/chat`, `/payment/history`, `/guardian`, `/support`, `/lesson/*`, `/study/*`, `/student/read/*`, `/enroll` (plus `/courses/*`, `/consent`, `/privacy`, `/terms`, `/notifications`, `/interactive/*`, `/voice-practice`).
    - Unknown/retired legacy links resolve through `LegacyLinkMapping` or log into `UnresolvedLegacyLink` with a graceful recovery/support page.
-2. **6 Playable Interactive Mini-Games Untouched**:
+2. **7 Playable Interactive Mini-Games**:
    - Vocabulary: `dragon-flight`, `wizard-vs-zombie`, `enchanted-library`, `rune-match`
-   - Sentence: `castle-defense`, `potion-rush`
-   - Keep existing artwork, mechanics, and `data-motion="full"`; games must **never** read `--answer-*` or presenter option styles. (17 additional entries in `LIVE_LESSON_GAMES` remain disabled/coming-soon.)
+   - Sentence: `castle-defense`, `potion-rush`, `rune-forge-chamber`
+   - Keep existing artwork, mechanics, and `data-motion="full"`; games must **never** read `--answer-*` or presenter option styles. (16 additional entries in `LIVE_LESSON_GAMES` remain disabled/coming-soon.)
 3. **LINE Login Brand Rule**: Official `#06C755` background, white text, official LINE SVG mark, no clay ledge (documented brand exception; 2.26:1 contrast accepted by delegation).
 4. **Low-End Android / LINE WebView Performance**: No `backdrop-filter` on scrolling surfaces; motion strictly `transform`/`opacity` respecting `prefers-reduced-motion`; self-hosted fonts preloaded ≤ 110 KB; `student-liff` builds with Webpack.
 5. **Zero Breaking DB Schema Migrations**: All Overhaul 2.0 gamification, cockpit, and command-center views operate on the existing Prisma schema (additive indexes only if needed by CTO RFC).
@@ -112,7 +112,7 @@ Overhaul 2.0 introduces tactile Duolingo-inspired motivation for kids **with zer
 - **Explicit Absences (do not fabricate)**:
   - No automated Cloud Scheduler job deployed for monthly settlement (`infra/cloud-scheduler/settlement-cron.yaml` is an unapplied template — runs are triggered manually).
   - Storytime L2 Unit 2 (`w09`–`w16`) is still `draft`; physical Unit 1 print delivery date/stock is pending after New Year 2027.
-  - 17 non-playable catalog games are not implemented yet.
+  - 16 non-playable catalog games are not implemented yet.
 
 ## Product Principles
 

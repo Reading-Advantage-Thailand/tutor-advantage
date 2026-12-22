@@ -11,8 +11,8 @@ export interface ArcadeReviewSectionProps {
 const isDevMode = process.env.NODE_ENV === "development";
 
 /**
- * Showcases the 6 untouched playable mini-games from `LIVE_LESSON_GAMES`
- * grouped by `คำศัพท์` (4) and `เรียงประโยค` (2).
+ * Showcases the playable mini-games from `LIVE_LESSON_GAMES`
+ * grouped by `คำศัพท์` (4) and `เรียงประโยค` (3).
  *
  * Explains honestly that games run live inside `ห้องเรียนสด` with tutor &
  * classmates — zero fake standalone URLs and zero dead buttons.
@@ -45,7 +45,7 @@ export function ArcadeReviewSection({ arcade }: ArcadeReviewSectionProps) {
         description={
           arcade.liveClassName
             ? `คลาส "${arcade.liveClassName}" กำลังเปิดสอนอยู่ แตะเข้าห้องเรียนสดเพื่อเล่นเกมกับเพื่อนๆ ได้เลย`
-            : "เกมทั้ง 6 เกมจะเปิดเล่นพร้อมคุณครูและเพื่อนๆ ระหว่างคาบในห้องเรียนสด"
+            : `เกมทั้ง ${arcade.totalPlayableCount} เกมจะเปิดเล่นพร้อมคุณครูและเพื่อนๆ ระหว่างคาบในห้องเรียนสด`
         }
       />
 

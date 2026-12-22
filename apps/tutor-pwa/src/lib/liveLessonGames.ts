@@ -18,6 +18,7 @@ export const PLAYABLE_LIVE_LESSON_GAME_IDS = new Set([
   "rune-match",
   "castle-defense",
   "potion-rush",
+  "rune-forge-chamber",
 ])
 
 export const LIVE_LESSON_GAMES: LiveLessonGame[] = [
@@ -33,7 +34,7 @@ export const LIVE_LESSON_GAMES: LiveLessonGame[] = [
   { id: "dungeon-liberator", category: "sentence", title: "Dungeon Liberator", description: "เก็บคำตามลำดับประโยคให้ถูกต้องแล้วหนีออกจากดันเจี้ยน", cover: "/games/cover/dungeon-liberator.webp" },
   { id: "spellweavers-run", category: "sentence", title: "Spellweaver's Run", description: "จับคำตามลำดับที่ถูกต้องเพื่อสร้างประโยคให้สมบูรณ์", cover: "/games/cover/cover-spellweavers-run.webp" },
   { id: "shadow-gate-dungeon", category: "sentence", title: "Shadow Gate Dungeon", description: "เปิดประตูด้วยการเก็บคำในประโยคตามลำดับที่ถูกต้อง", cover: "/games/cover/cover-shadow-gate-dungeon.webp" },
-  { id: "rune-forge-chamber", category: "sentence", title: "Rune Forge Chamber", description: "แตะวงคำศัพท์ตามลำดับประโยคก่อนเตาหลอมจะเย็นลง", cover: "/games/cover/cover-rune-forge-chamber.webp" },
+  { id: "rune-forge-chamber", category: "sentence", title: "Rune Forge Chamber", description: ARCADE_COPY["rune-forge-chamber"].description, cover: getArcadeAsset("rune-forge-chamber", "cover") },
   { id: "village-guardian", category: "sentence", title: "Village Guardian", description: "ช่วยชาวบ้านด้วยการเรียงคำในประโยคให้ถูกต้อง", cover: "/games/cover/cover-village-guardian.webp" },
   { id: "labyrinth-goblin-king", category: "sentence", title: "Labyrinth of the Goblin King", description: "เดินเขาวงกตและเก็บคำตามลำดับประโยคให้ถูกต้อง", cover: "/games/cover/cover-labyrinth-of-the-goblin-king.webp" },
   { id: "abyssal-well", category: "sentence", title: "The Abyssal Well", description: "เล็งและยิงคำในประโยคตามลำดับที่ถูกต้อง", cover: "/games/cover/cover-the-abyssal-well.webp" },

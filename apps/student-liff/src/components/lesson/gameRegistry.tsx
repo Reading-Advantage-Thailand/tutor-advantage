@@ -104,7 +104,7 @@ const GAME_LOADERS = {
   "labyrinth-goblin-king": () => import("@/components/games/sentence/labyrinth-goblin-king/LabyrinthGoblinKingGame").then((m) => m.LabyrinthGoblinKingGame),
   "potion-rush": () => import("@tutor-advantage/lesson-arcade/potion-rush").then((m) => createStudentArcadeGame("potion-rush", m.default)),
   "realm-carver": () => import("@/components/games/sentence/realm-carver/RealmCarverGame").then((m) => m.RealmCarverGame),
-  "rune-forge-chamber": () => import("@/components/games/sentence/rune-forge-chamber/RuneForgeChamberGame").then((m) => m.RuneForgeChamberGame),
+  "rune-forge-chamber": () => import("@tutor-advantage/lesson-arcade/rune-forge-chamber").then((m) => createStudentArcadeGame("rune-forge-chamber", m.default)),
   "shadow-gate-dungeon": () => import("@/components/games/sentence/shadow-gate-dungeon/ShadowGateDungeonGame").then((m) => m.ShadowGateDungeonGame),
   "spellweavers-run": () => import("@/components/games/sentence/spellweavers-run/SpellweaversRunGame").then((m) => m.SpellweaversRunGame),
   "storm-castle-tower": () => import("@/components/games/sentence/storm-castle-tower/StormCastleTowerGame").then((m) => m.StormCastleTowerGame),

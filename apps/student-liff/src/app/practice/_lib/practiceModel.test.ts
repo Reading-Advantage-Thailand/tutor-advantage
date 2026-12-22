@@ -339,9 +339,9 @@ describe("Storytime practice derivation", () => {
 });
 
 describe("buildArcadeSectionModel", () => {
-  it("lists strictly the 6 playable untouched mini-games grouped 4 vocab / 2 sentence", () => {
+  it("lists strictly the 7 playable mini-games grouped 4 vocab / 3 sentence", () => {
     const arcade = buildArcadeSectionModel(null);
-    expect(arcade.totalPlayableCount).toBe(6);
+    expect(arcade.totalPlayableCount).toBe(7);
     expect(arcade.groups[0].title).toBe("คำศัพท์");
     expect(arcade.groups[0].games.map((g) => g.title)).toEqual([
       "Dragon Flight",
@@ -353,7 +353,9 @@ describe("buildArcadeSectionModel", () => {
     expect(arcade.groups[1].games.map((g) => g.title)).toEqual([
       "Castle Defense",
       "Potion Rush",
+      "Rune Forge Chamber",
     ]);
+    expect(arcade.groups[1].games[2].cover).toBe("/games/v3/rune-forge-chamber/cover.webp");
     expect(arcade.actionHref).toBe("/classes");
   });
 

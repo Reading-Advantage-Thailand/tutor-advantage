@@ -4,6 +4,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import CastleDefense from "@tutor-advantage/lesson-arcade/castle-defense";
 import EnchantedLibrary from "@tutor-advantage/lesson-arcade/enchanted-library";
+import RuneForgeChamber from "@tutor-advantage/lesson-arcade/rune-forge-chamber";
 import { createTeachingArcadeGame } from "./TeachingArcadeGame";
 
 // Every game stands in for a stub that records what it was handed and how often it mounted.
@@ -130,6 +131,37 @@ it("finishes the Library teacher demonstration on its first stamp while the next
   }
 });
 
+it("completes the Rune Forge Chamber teacher demo once after the first relic finishes quenching", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers();
+  localStorage.setItem("lesson-arcade.graphics", "2d");
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  try {
+    const TeachingForge = createTeachingArcadeGame("rune-forge-chamber", RuneForgeChamber);
+    const complete = vi.fn();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root!.render(<TeachingForge vocabulary={[{ term: "We forge" }]} mode="teacher" onTeacherDemoComplete={complete} />));
+    expect(container.querySelector('[data-testid="rune-forge-chamber-teacher"]')).not.toBeNull();
+    for (const word of ["We", "forge"]) {
+      const button = Array.from(container.querySelectorAll<HTMLButtonElement>("button[data-forge-rune]"))
+        .find((option) => option.querySelector("span:last-child")?.textContent === word);
+      expect(button).toBeDefined();
+      act(() => button!.click());
+    }
+    expect(container.querySelector("[data-phase='quench']")).not.toBeNull();
+    expect(complete).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(900); });
+    expect(complete).toHaveBeenCalledTimes(1);
+    act(() => { vi.advanceTimersByTime(55_000); });
+    expect(complete).toHaveBeenCalledTimes(1);
+  } finally {
+    localStorage.removeItem("lesson-arcade.graphics");
+    vi.useRealTimers();
+  }
+});
+
 describe("TeachingGameStage", () => {
   // A student joining or a tutor reconnecting hands over the same article in a new object.
   it("keeps handing the game the same list when equal words arrive again", () => {
@@ -149,5 +181,24 @@ describe("TeachingGameStage", () => {
     render(changed);
     expect(seen.lists.at(-1)).not.toBe(seen.lists[0]);
     expect(seen.lists.at(-1)).toEqual(changed);
+  });
+
+  it("hands sentences (not vocabulary) to rune-forge-chamber", () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const sentences = [{ term: "We forge the crystal sword", translation: "พวกเราตีดาบคริสตัล" }];
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root!.render(
+        <TeachingGameStage
+          gameId="rune-forge-chamber"
+          mode="teacher"
+          vocabulary={lessonWords()}
+          sentences={sentences}
+        />,
+      );
+    });
+    expect(seen.lists.at(-1)).toEqual(sentences);
   });
 });

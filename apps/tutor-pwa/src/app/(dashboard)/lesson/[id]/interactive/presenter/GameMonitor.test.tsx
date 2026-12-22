@@ -117,7 +117,8 @@ describe("sentence vote board", () => {
     const rows = [...view.querySelectorAll("li")];
     const lockedLines = rows.filter((row) => /^\+\d+/.test(row.textContent?.trim() ?? ""));
     expect(lockedLines).toHaveLength(1);
-    expect(rows.length).toBeLessThanOrEqual(3);
+    expect(rows.length).toBeLessThanOrEqual(4);
+    expect(view.textContent).toContain("Rune Forge Chamber");
     expect([...view.querySelectorAll("img")].every((img) => img.getAttribute("src")?.endsWith(".webp"))).toBe(true);
   });
 });

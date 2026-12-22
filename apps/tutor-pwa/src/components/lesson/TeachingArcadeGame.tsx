@@ -67,7 +67,7 @@ function TeachingRound({ Game, gameId, items, mode, onDemoComplete }: {
 }
 
 export function createTeachingArcadeGame(gameId: ArcadeGameId, Game: ComponentType<ArcadeGameProps>) {
-  const isSentence = gameId === "castle-defense" || gameId === "potion-rush";
+  const isSentence = gameId === "castle-defense" || gameId === "potion-rush" || gameId === "rune-forge-chamber";
   return function TeachingArcadeGame({ vocabulary, mode, fullscreen, teacherDemoCompleted, onTeacherDemoComplete }: TeachingArcadeProps) {
     const [replay, setReplay] = useState(0);
     const items = useMemo(() => {
