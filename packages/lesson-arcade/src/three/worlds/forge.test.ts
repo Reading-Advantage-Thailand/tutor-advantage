@@ -126,9 +126,27 @@ describe("Procedural 3D Rune Forge Chamber world", () => {
       expect(byName("forge-stage-3").visible).toBe(true);
       expect(byName(`forge-masterwork-${kind}`).visible).toBe(true);
       expect(byName("forge-quench-ring").visible).toBe(true);
+      expect(byName("forge-rune-arc").visible).toBe(false);
       expect(byName(`forge-trophy-${idx}`).visible).toBe(true);
+      // Quench hero showcase invariants: relic & ember stay front-facing, hammer clears head/goggles
+      expect(Math.abs(byName("forge-weapon").rotation.y)).toBeLessThan(0.35);
+      expect(Math.abs(byName("forge-ember").rotation.y + 0.26)).toBeLessThan(0.3);
+      expect(byName("forge-hammer-arm").rotation.z).toBeLessThan(0.25);
     });
     world.dispose!();
+
+    // Stale strike notices (> 0.35s old on remount/tier switch) must NOT replay a phantom runeArc
+    const remounted = buildForgeWorld({ low: true, motion: true });
+    remounted.update(
+      makeVisual({
+        elapsed: 3000,
+        position: 2,
+        notice: { seq: 4, kind: "strike", at: 1200, slot: 1 },
+      }),
+      { time: 0, delta: 0 },
+    );
+    expect(remounted.scene.getObjectByName("forge-rune-arc")!.visible).toBe(false);
+    remounted.dispose!();
   });
 
   it("animates strike arc/hammer, wrong cool-puff, and respects motion: false static readability", () => {

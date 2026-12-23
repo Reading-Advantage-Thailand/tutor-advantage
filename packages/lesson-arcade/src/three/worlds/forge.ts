@@ -78,10 +78,20 @@ const buildForgeWorld: WorldFactory<ForgeVisualState> = ({ low, motion }) => {
   const rack = makeTrophyRack(low);
   scene.add(chamber.root, anvil.group, apprentice.group, ember.group, weapon.group, rack.group);
 
-  // Flying word-rune crystal shard launched from forging tray to anvil
-  const runeArcMat = new THREE.MeshBasicMaterial({ color: 0x8cffdf });
-  const runeArc = new THREE.Mesh(new THREE.OctahedronGeometry(0.145).scale(0.85, 1.35, 0.85), runeArcMat);
+  // Sleek glowing crystal word-rune shard + soft aura launched from forging tray to anvil on strike
+  const runeArc = new THREE.Group();
   runeArc.name = "forge-rune-arc";
+  const runeArcMat = new THREE.MeshStandardMaterial({
+    color: 0xaaffea,
+    emissive: 0x4df5c2,
+    emissiveIntensity: 0.85,
+    roughness: 0.16,
+    metalness: 0.15,
+    flatShading: true,
+  });
+  const runeShard = new THREE.Mesh(new THREE.OctahedronGeometry(0.066).scale(0.68, 1.32, 0.68), runeArcMat);
+  const runeShardGlow = makeSoftGlowDisc(0.22, 0x7effd8, 0.56, low ? 12 : 18, true);
+  runeArc.add(runeShard, runeShardGlow);
   runeArc.visible = false;
   scene.add(runeArc);
 
@@ -182,17 +192,20 @@ const buildForgeWorld: WorldFactory<ForgeVisualState> = ({ low, motion }) => {
       const heatNorm = clamp01((state.heat - FORGE_HEAT_MIN) / (FORGE_HEAT_MAX - FORGE_HEAT_MIN));
       const stage: ForgeStage = forgeStage(state.position, state.wordCount, state.phase);
 
+      const modelAgeSec = state.notice ? Math.max(0, (state.elapsed - state.notice.at) / 1000) : 10;
+
       if (state.notice && state.notice.seq !== seenSeq) {
         seenSeq = state.notice.seq;
         noticeKind = state.notice.kind;
         noticeSlot = state.notice.slot ?? 1;
-        noticeFrameTime = time;
+        // Anchor notice timing to modelAgeSec so stale notices never replay after a Low/High graphics remount
+        noticeFrameTime = modelAgeSec > 0.35 ? time - modelAgeSec : time;
       }
 
-      const modelAgeSec = state.notice ? Math.max(0, (state.elapsed - state.notice.at) / 1000) : 10;
       const frameAgeSec = motion ? Math.max(0, time - noticeFrameTime) : modelAgeSec;
       const ageSec = Math.min(frameAgeSec, modelAgeSec + 0.45);
 
+      const strikeOnlyActive = noticeKind === "strike" && ageSec < 0.48;
       const strikeActive = (noticeKind === "strike" || noticeKind === "quench") && ageSec < 0.48;
       const wrongActive = noticeKind === "wrong" && ageSec < 0.42;
       const quenchActive = state.phase === "quench";
@@ -234,59 +247,70 @@ const buildForgeWorld: WorldFactory<ForgeVisualState> = ({ low, motion }) => {
         quenchActive ? 0.62 : strikeActive ? 0.42 : 0,
       );
 
-      // 4. Flying jade/gold crystal rune arc into anvil on correct strike
+      // 4. Sleek flying jade/gold crystal rune shard into anvil ONLY on active word strike (never on quench or stale remount)
       const arcDuration = 0.24;
-      const arcVisible = motion && strikeActive && ageSec < arcDuration;
+      const arcVisible = motion && strikeOnlyActive && !quenchActive && ageSec < arcDuration;
       runeArc.visible = arcVisible;
       if (arcVisible) {
         const u = clamp01(ageSec / arcDuration);
-        const startX = -1.25 + (noticeSlot % 4) * 0.84;
+        const startX = -0.95 + (noticeSlot % 4) * 0.64;
         runeArc.position.set(
           THREE.MathUtils.lerp(startX, 0.06, u),
-          THREE.MathUtils.lerp(0.18, 1.18, u) + Math.sin(u * Math.PI) * 0.72,
-          THREE.MathUtils.lerp(1.65, 0.25, u),
+          THREE.MathUtils.lerp(0.28, 1.18, u) + Math.sin(u * Math.PI) * 0.58,
+          THREE.MathUtils.lerp(1.25, 0.25, u),
         );
-        runeArc.rotation.set(u * 4, u * 6, u * 2);
-        runeArc.scale.setScalar(0.85 + Math.sin(u * Math.PI) * 0.55);
+        runeShard.rotation.set(u * 3.5, u * 6, u * 2);
+        runeArc.scale.setScalar(0.7 + Math.sin(u * Math.PI) * 0.38);
       }
 
-      // 5. Apprentice Blacksmith expressive breathing, hammer slam & joyful quench celebration
+      // 5. Apprentice Blacksmith expressive breathing, hammer slam & joyful quench celebration (zero head/goggle clipping!)
       const breath = motion ? Math.sin(time * 2.5) * 0.016 : 0;
       apprentice.torso.position.y = breath;
       apprentice.torso.rotation.z = motion ? Math.sin(time * 1.4) * 0.022 : 0;
       if (quenchActive) {
-        apprentice.hammerPivot.rotation.z = 0.62 + (motion ? Math.sin(quenchT * Math.PI * 2) * 0.12 : 0);
-        apprentice.group.position.y = 0.14 + (motion ? Math.sin(quenchT * Math.PI) * 0.12 : 0.05);
+        // Keep hammer lifted proudly OUTSIDE the hair & brass goggle silhouette while hopping joyfully!
+        apprentice.hammerPivot.position.y = 1.03;
+        apprentice.hammerPivot.rotation.z = 0.06 + (motion ? Math.sin(quenchT * Math.PI * 2) * 0.08 : 0);
+        apprentice.group.position.y = 0.14 + (motion ? Math.sin(quenchT * Math.PI) * 0.15 : 0.06);
       } else if (strikeActive) {
+        apprentice.hammerPivot.position.y = 0.98;
         const slam =
           ageSec < 0.12
-            ? ease(ageSec, 0, 0.12) * 0.54
+            ? ease(ageSec, 0, 0.12) * 0.18
             : ageSec < 0.26
-              ? THREE.MathUtils.lerp(0.54, -0.82, ease(ageSec, 0.12, 0.26))
-              : THREE.MathUtils.lerp(-0.82, 0, ease(ageSec, 0.26, 0.48));
+              ? THREE.MathUtils.lerp(0.18, -0.78, ease(ageSec, 0.12, 0.26))
+              : THREE.MathUtils.lerp(-0.78, 0, ease(ageSec, 0.26, 0.48));
         apprentice.hammerPivot.rotation.z = motion ? slam : -0.42;
         apprentice.group.position.y = 0.14;
       } else if (wrongActive) {
+        apprentice.hammerPivot.position.y = 0.98;
         apprentice.hammerPivot.rotation.z = -0.14;
         apprentice.group.position.y = 0.14;
       } else {
-        apprentice.hammerPivot.rotation.z = motion ? Math.sin(time * 2.5) * 0.08 : 0;
+        apprentice.hammerPivot.position.y = 0.98;
+        apprentice.hammerPivot.rotation.z = motion ? Math.sin(time * 2.5) * 0.07 : 0;
         apprentice.group.position.y = 0.14;
       }
 
-      // 6. Cute Ember Bellows Spirit hover bob, lively curved wing flap & smooth flame-wisp puff
+      // 6. Cute Ember Bellows Spirit hover bob, joyful quench hop (stays facing viewer!), lively curved wing flap & flame puff
       const hoverY = 0.9 + heatNorm * 0.14 + (motion ? Math.sin(time * 3.6) * 0.065 : 0);
-      const leanX = strikeActive ? -0.2 * Math.sin(clamp01(ageSec / 0.42) * Math.PI) : 0;
-      ember.group.position.set(1.24 + leanX, hoverY + (quenchActive ? 0.16 : 0), 0.32);
-      ember.group.rotation.y = quenchActive && motion ? -0.26 + quenchT * Math.PI * 2 : -0.26;
-      ember.group.rotation.z = motion ? Math.sin(time * 2.8) * 0.055 : 0;
-      ember.group.scale.setScalar(wrongActive ? 0.88 : 0.94 + heatNorm * 0.16 + (quenchActive ? 0.12 : 0));
-      const flap = motion ? Math.sin(time * (10 + heatNorm * 6)) * 0.34 : 0.12;
+      const quenchHop = quenchActive ? (motion ? Math.sin(quenchT * Math.PI) * 0.26 : 0.14) : 0;
+      const leanX = strikeOnlyActive ? -0.2 * Math.sin(clamp01(ageSec / 0.42) * Math.PI) : 0;
+      ember.group.position.set(1.24 + leanX, hoverY + quenchHop, 0.32);
+      ember.group.rotation.y = -0.26 + (quenchActive && motion ? Math.sin(quenchT * Math.PI * 2) * 0.16 : 0);
+      ember.group.rotation.z = quenchActive && motion
+        ? Math.sin(quenchT * Math.PI * 4) * 0.14
+        : motion
+          ? Math.sin(time * 2.8) * 0.055
+          : 0;
+      ember.group.scale.setScalar(wrongActive ? 0.88 : 0.94 + heatNorm * 0.16 + (quenchActive ? 0.1 : 0));
+      const flapSpeed = quenchActive ? 22 : 10 + heatNorm * 6;
+      const flap = motion ? Math.sin(time * flapSpeed) * (quenchActive ? 0.42 : 0.34) : 0.12;
       ember.wings[0].rotation.z = flap;
       ember.wings[1].rotation.z = -flap;
       ember.aura.scale.setScalar(0.88 + heatNorm * 0.28 + flicker * 0.3);
 
-      ember.flamePuff.visible = strikeActive && ageSec < 0.34;
+      ember.flamePuff.visible = strikeOnlyActive && ageSec < 0.34;
       if (ember.flamePuff.visible) {
         const pt = clamp01(ageSec / 0.34);
         ember.flamePuff.position.set(-0.28 - pt * 0.82, 0.06 + Math.sin(pt * Math.PI) * 0.14, 0.05);
@@ -307,7 +331,7 @@ const buildForgeWorld: WorldFactory<ForgeVisualState> = ({ low, motion }) => {
         coolPuffMat.opacity = motion ? (1 - ct) * 0.62 : 0.48;
       }
 
-      // 8. Evolving Weapon Stages (0 -> 1 -> 2 resting flush on anvil; 3 rising crystal masterwork!)
+      // 8. Evolving Weapon Stages (0 -> 1 -> 2 resting flush on anvil; 3 rising front-facing crystal masterwork!)
       weapon.stage0.visible = stage === 0;
       weapon.stage1.visible = stage === 1;
       weapon.stage2.visible = stage === 2;
@@ -318,10 +342,11 @@ const buildForgeWorld: WorldFactory<ForgeVisualState> = ({ low, motion }) => {
       }
 
       if (stage === 3) {
-        const lift = quenchActive ? ease(quenchT, 0, 0.85) * 0.48 : 0.24;
+        const lift = quenchActive ? ease(quenchT, 0, 0.85) * 0.44 : 0.24;
         weapon.group.position.set(0.06, 1.38 + lift, 0.28);
-        weapon.group.rotation.set(0, motion ? quenchT * Math.PI * 1.6 : 0.3, -0.18);
-        weapon.group.scale.setScalar(1.04 + (quenchActive ? Math.sin(quenchT * Math.PI) * 0.16 : 0.06));
+        // Heroic front-facing 3/4 showcase sway so full winged crossguard & crystal blade silhouette shine clearly!
+        weapon.group.rotation.set(0, motion ? Math.sin(quenchT * Math.PI * 2) * 0.28 : 0.18, -0.18);
+        weapon.group.scale.setScalar(1.04 + (quenchActive ? Math.sin(quenchT * Math.PI) * 0.14 : 0.06));
       } else {
         const bounce = strikeActive && motion ? Math.sin(clamp01((ageSec - 0.16) / 0.24) * Math.PI) * 0.055 : 0;
         weapon.group.position.set(0.08 + shakeX, 1.125 + bounce, 0.25);

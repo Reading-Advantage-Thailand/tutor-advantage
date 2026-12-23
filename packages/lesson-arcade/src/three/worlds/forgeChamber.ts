@@ -287,6 +287,50 @@ function addWallSconce(
   root.add(halo);
 }
 
+/** Paint a warm smooth vertical vertex-color gradient onto a flame LatheGeometry. */
+function makeGradientFlameGeo(
+  points: readonly (readonly [number, number])[],
+  segments: number,
+  bendX: number,
+  bendZ: number,
+  scaleX: number,
+  scaleY: number,
+  scaleZ: number,
+  colorBottom: number,
+  colorMid: number,
+  colorTop: number,
+): THREE.BufferGeometry {
+  const raw = organicLathe(points, segments, bendX, bendZ).scale(scaleX, scaleY, scaleZ);
+  const geo = raw.index ? raw.toNonIndexed() : raw;
+  if (geo !== raw) raw.dispose();
+  if (geo.getAttribute("uv")) geo.deleteAttribute("uv");
+  const pos = geo.getAttribute("position");
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    const py = pos.getY(i);
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+  }
+  const span = Math.max(0.001, maxY - minY);
+  const c0 = new THREE.Color(colorBottom);
+  const c1 = new THREE.Color(colorMid);
+  const c2 = new THREE.Color(colorTop);
+  const cur = new THREE.Color();
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const t = THREE.MathUtils.clamp((pos.getY(i) - minY) / span, 0, 1);
+    if (t < 0.5) {
+      cur.copy(c0).lerp(c1, t * 2);
+    } else {
+      cur.copy(c1).lerp(c2, (t - 0.5) * 2);
+    }
+    cur.toArray(colors, i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
 /** Build the complete curved vaulted stone Rune Forge Chamber matching wide.webp & cover.webp. */
 export function makeForgeChamber(low: boolean) {
   const root = new THREE.Group();
@@ -625,69 +669,86 @@ export function makeForgeChamber(low: boolean) {
   hearthLogs.taperedLimb([0.44, 0.05, 0.12], [-0.36, 0.15, -0.06], 0.058, 0.052, 0x47281b, 8);
   hearth.add(hearthLogs.finish("smooth", { roughness: 0.85 }));
 
-  // Properly Z-layered hearth flames: fiery orange outer behind -> warm gold flanking -> sunlit cream-yellow hot core in front!
-  const outerFlameGeo = organicLathe(
+  // Warm storybook Z-layered hearth flames with rich smooth vertical vertex-color gradients (no stark flat white triangle!)
+  const flameVertexMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+  const outerFlameGeo = makeGradientFlameGeo(
     [
       [0.02, 0.0],
       [0.34, 0.06],
-      [0.44, 0.2],
-      [0.38, 0.4],
-      [0.24, 0.62],
-      [0.11, 0.84],
-      [0.03, 0.98],
-      [0.005, 1.06],
+      [0.44, 0.22],
+      [0.38, 0.42],
+      [0.24, 0.64],
+      [0.11, 0.85],
+      [0.03, 0.99],
+      [0.005, 1.07],
     ],
     low ? 12 : 22,
     0.09,
     0.02,
-  ).scale(1.0, 1.0, 0.56);
-  const outerFlameMat = new THREE.MeshBasicMaterial({ color: FLAME_TIP });
-  const outerFlame = new THREE.Mesh(outerFlameGeo, outerFlameMat);
+    1.0,
+    1.0,
+    0.56,
+    0xe64618,
+    FLAME_MID,
+    FLAME_GOLD,
+  );
+  const outerFlame = new THREE.Mesh(outerFlameGeo, flameVertexMat);
   outerFlame.name = "forge-flame-outer";
   outerFlame.position.set(0, 0.06, -0.1);
   hearth.add(outerFlame);
 
-  const innerFlameGeo = organicLathe(
+  const innerFlameGeo = makeGradientFlameGeo(
     [
       [0.02, 0.0],
-      [0.25, 0.05],
-      [0.3, 0.18],
-      [0.23, 0.36],
-      [0.12, 0.55],
-      [0.028, 0.7],
-      [0.004, 0.76],
+      [0.22, 0.05],
+      [0.25, 0.18],
+      [0.19, 0.36],
+      [0.1, 0.54],
+      [0.028, 0.68],
+      [0.004, 0.74],
     ],
-    low ? 10 : 18,
-    -0.055,
+    low ? 12 : 20,
+    -0.065,
     0.015,
-  ).scale(1.0, 1.0, 0.45);
-  const innerFlameMat = new THREE.MeshBasicMaterial({ color: FLAME_CORE });
-  const innerFlame = new THREE.Mesh(innerFlameGeo, innerFlameMat);
+    1.0,
+    1.0,
+    0.45,
+    0xffaa2e,
+    0xffe074,
+    0xfff3b8,
+  );
+  const innerFlame = new THREE.Mesh(innerFlameGeo, flameVertexMat);
   innerFlame.name = "forge-flame-inner";
   innerFlame.position.set(0, 0.07, 0.2);
   hearth.add(innerFlame);
 
   const sideFlames: THREE.Mesh[] = [];
-  const sideFlameMat = new THREE.MeshBasicMaterial({ color: FLAME_GOLD });
-  const midFlameMat = new THREE.MeshBasicMaterial({ color: FLAME_MID });
-  for (const [sx, sz, bend, scaleH, mat] of [
-    [-0.31, 0.02, -0.07, 1.0, midFlameMat],
-    [0.31, 0.02, 0.07, 1.0, sideFlameMat],
-    [0.0, 0.06, 0.04, 1.24, sideFlameMat],
+  for (const [sx, sz, bend, scaleH, cBot, cMid, cTop] of [
+    [-0.31, 0.02, -0.08, 1.0, 0xe8531b, FLAME_MID, FLAME_GOLD],
+    [0.31, 0.02, 0.08, 1.0, 0xf26c1e, 0xffa634, 0xffe27a],
+    [0.0, 0.06, 0.05, 1.2, 0xf0651d, FLAME_GOLD, FLAME_CORE],
   ] as const) {
-    const sfGeo = organicLathe(
+    const sfGeo = makeGradientFlameGeo(
       [
         [0.01, 0],
         [0.18, 0.05],
-        [0.22, 0.16],
-        [0.15, 0.35],
-        [0.04, 0.54],
-        [0.004, 0.62],
+        [0.22, 0.17],
+        [0.15, 0.36],
+        [0.04, 0.55],
+        [0.004, 0.63],
       ],
       low ? 10 : 16,
       bend,
-    ).scale(1.0, scaleH, 0.5);
-    const sf = new THREE.Mesh(sfGeo, mat);
+      0.01,
+      1.0,
+      scaleH,
+      0.5,
+      cBot,
+      cMid,
+      cTop,
+    );
+    const sf = new THREE.Mesh(sfGeo, flameVertexMat);
     sf.position.set(sx, 0.07, sz);
     hearth.add(sf);
     sideFlames.push(sf);
