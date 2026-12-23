@@ -66,6 +66,7 @@ export async function POST(
   googleAuthUrl.searchParams.set("redirect_uri", `${baseUrl}/api/auth/callback/google`);
   googleAuthUrl.searchParams.set("response_type", "code");
   googleAuthUrl.searchParams.set("scope", "openid email profile");
+  googleAuthUrl.searchParams.set("prompt", "select_account");
   googleAuthUrl.searchParams.set("state", csrfState);
   googleAuthUrl.searchParams.set("code_challenge", codeChallenge);
   googleAuthUrl.searchParams.set("code_challenge_method", "S256");

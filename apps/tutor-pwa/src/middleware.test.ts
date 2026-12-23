@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { SignJWT } from "jose/jwt/sign";
 import { middleware } from "./middleware";
+import { POST as startOAuth } from "./app/api/auth/[provider]/route";
 import { getJwtSecret } from "./lib/security";
 
 const JWT_SECRET = new TextEncoder().encode(getJwtSecret());
@@ -153,5 +154,37 @@ describe("tutor middleware", () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("worker-src 'self' blob:");
     expect(csp).not.toContain("'unsafe-eval'");
+  });
+
+  it("allows the Google OAuth redirect origin in form-action for the login POST form", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "test-client-id");
+    try {
+      const response = await middleware(createRequest("/"));
+      const csp = response.headers.get("content-security-policy") || "";
+      const formActionDirective = csp
+        .split(";")
+        .map((directive) => directive.trim())
+        .find((directive) => directive.startsWith("form-action "));
+      const allowedFormActions = (formActionDirective ?? "").split(/\s+/).slice(1);
+
+      const oauthResponse = await startOAuth(
+        new Request("http://localhost:3000/api/auth/google", {
+          method: "POST",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            origin: "http://localhost:3000",
+          },
+          body: "acceptTerms=yes",
+        }),
+        { params: Promise.resolve({ provider: "google" }) }
+      );
+      const oauthOrigin = new URL(oauthResponse.headers.get("location")!).origin;
+
+      expect(oauthResponse.status).toBe(303);
+      expect(allowedFormActions).toContain("'self'");
+      expect(allowedFormActions).toContain(oauthOrigin);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

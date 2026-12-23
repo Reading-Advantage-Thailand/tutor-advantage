@@ -75,7 +75,8 @@ function withSecurityHeaders(response: NextResponse) {
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
-    `form-action 'self' ${storytimeFormOrigin()}`,
+    // Chromium/Safari enforce form-action across the 303 redirect from POST /api/auth/google.
+    `form-action 'self' https://accounts.google.com ${storytimeFormOrigin()}`,
   ].join("; ");
   response.headers.set("Content-Security-Policy", csp);
 

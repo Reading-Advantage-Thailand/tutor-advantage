@@ -63,3 +63,10 @@ it("starts a Google authorization GET with PKCE and a state issued after agreeme
   expect(google.searchParams.get("code_challenge")).toBe(createHash("sha256").update(verifier!.value).digest("base64url"));
   expect(response.cookies.get("tutor_invite_sponsor")).toBeUndefined();
 });
+
+it("asks Google to show the account chooser so tutors can switch accounts", async () => {
+  const response = await POST(agreementRequest("acceptTerms=yes"), provider);
+  const google = new URL(response.headers.get("location")!);
+
+  expect(google.searchParams.get("prompt")).toBe("select_account");
+});
