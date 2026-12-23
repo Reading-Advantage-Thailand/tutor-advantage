@@ -1,7 +1,7 @@
 import type { NoticeTone } from "@/components/app/Feedback";
 import { t } from "@/lib/i18n";
 
-export type LoginErrorNotice = { tone: NoticeTone; message: string };
+export type LoginErrorNotice = { tone: NoticeTone; title?: string; message: string };
 
 /**
  * `/?error=` code for a rejected identity-service callback. Identity refuses
@@ -12,7 +12,11 @@ export type LoginErrorNotice = { tone: NoticeTone; message: string };
 export function identityCallbackErrorCode(body: unknown): string {
   const details = (body as { error?: { details?: unknown } } | null)?.error?.details;
   if (details === "ACCOUNT_SUSPENDED") return "account_suspended";
-  return details === "EMAIL_NOT_VERIFIED" ? "email_not_verified" : "identity_service_error";
+  if (details === "EMAIL_NOT_VERIFIED") return "email_not_verified";
+  if (details === "ROLE_TRANSITION_NOT_ALLOWED" || details === "STAFF_ACCOUNT_LINK_FORBIDDEN") {
+    return "role_not_allowed";
+  }
+  return "identity_service_error";
 }
 
 /**
@@ -30,6 +34,12 @@ export function getLoginError(code: string | string[] | null | undefined): Login
       return { tone: "danger", message: t("app.loginConsentSaveFailed") };
     case "not_tutor":
       return { tone: "warning", message: t("app.loginErrorNotTutor") };
+    case "role_not_allowed":
+      return {
+        tone: "warning",
+        title: t("app.loginErrorRoleNotAllowedTitle"),
+        message: t("app.loginErrorRoleNotAllowed"),
+      };
     case "account_suspended":
       return { tone: "danger", message: t("app.loginErrorSuspended") };
     case "email_not_verified":

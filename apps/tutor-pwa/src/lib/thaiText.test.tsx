@@ -142,6 +142,7 @@ describe("keepThaiWords: tutor copy", () => {
     expect(html(thaiCopy(t("app.loginErrorEmailNotVerified")))).toContain(
       `${keep("บัญชี Google")} นี้${keep("ยังไม่ได้ยืนยัน")}`,
     );
+    expect(html(thaiCopy(t("app.loginErrorRoleNotAllowed")))).toContain(keep("หรือติดต่อแอดมิน"));
   });
 
   it("keeps each listed word of the copy it was added for", () => {

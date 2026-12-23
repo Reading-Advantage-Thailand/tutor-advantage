@@ -66,6 +66,9 @@ export const app = {
   notFoundAction: "กลับหน้าแรก",
   // Sign-in errors (/?error=<code>) set by the OAuth callback and the middleware.
   loginErrorNotTutor: "บัญชีนี้ยังไม่ได้ลงทะเบียนเป็นครู กรุณาเข้าสู่ระบบด้วยอีเมลที่แจ้งกับทีมงาน หรือติดต่อแอดมิน",
+  loginErrorRoleNotAllowedTitle: "ไม่สามารถใช้อีเมลนี้เข้าสู่ระบบพอร์ทัลครูได้",
+  loginErrorRoleNotAllowed:
+    "บัญชี Google นี้ลงทะเบียนไว้ในบทบาทแอดมิน ฝ่ายการเงิน หรือบทบาทอื่นที่ไม่ใช่ครูผู้สอน ระบบจึงแยกสิทธิ์ออกจากพอร์ทัลครูเพื่อความปลอดภัย กรุณาเข้าสู่ระบบด้วยบัญชี Google อื่นสำหรับครูผู้สอน หรือติดต่อแอดมิน",
   loginErrorSuspended: "บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อแอดมิน",
   loginErrorExpired: "การเข้าสู่ระบบหมดเวลา กรุณากดเข้าสู่ระบบด้วย Google อีกครั้ง",
   loginErrorCancelled: "เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",

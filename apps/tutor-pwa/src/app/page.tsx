@@ -109,7 +109,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
               <div className="mt-6 grid gap-4">
                 {loginError ? (
-                  <Notice tone={loginError.tone} role="alert">
+                  <Notice
+                    tone={loginError.tone}
+                    title={loginError.title}
+                    role="alert"
+                    className={loginError.title ? "items-start [&>svg]:mt-0.5" : undefined}
+                  >
                     {loginError.message}
                   </Notice>
                 ) : null}

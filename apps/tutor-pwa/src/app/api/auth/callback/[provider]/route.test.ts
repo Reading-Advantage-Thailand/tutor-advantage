@@ -111,3 +111,20 @@ it("does not record Tutor agreement for a non-Tutor OAuth result", async () => {
   expect(redirectError(response)).toBe("not_tutor");
   expect(response.cookies.get("tutor_session")).toBeUndefined();
 });
+
+it("redirects with role_not_allowed when identity-service rejects a staff or disallowed role", async () => {
+  const fetchMock = vi.fn().mockResolvedValueOnce(
+    Response.json(
+      { error: { code: "UNAUTHORIZED", message: "Invalid authorization code or provider error", details: "ROLE_TRANSITION_NOT_ALLOWED" } },
+      { status: 401 },
+    ),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  const response = await completeCallback();
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(redirectError(response)).toBe("role_not_allowed");
+  expect(response.cookies.get("tutor_session")).toBeUndefined();
+});

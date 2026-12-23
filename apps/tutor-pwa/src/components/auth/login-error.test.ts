@@ -28,11 +28,26 @@ describe("getLoginError", () => {
     });
   });
 
+  it("explains a staff or non-tutor role that cannot sign in to the tutor portal", () => {
+    expect(getLoginError("role_not_allowed")).toEqual({
+      tone: "warning",
+      title: "ไม่สามารถใช้อีเมลนี้เข้าสู่ระบบพอร์ทัลครูได้",
+      message:
+        "บัญชี Google นี้ลงทะเบียนไว้ในบทบาทแอดมิน ฝ่ายการเงิน หรือบทบาทอื่นที่ไม่ใช่ครูผู้สอน ระบบจึงแยกสิทธิ์ออกจากพอร์ทัลครูเพื่อความปลอดภัย กรุณาเข้าสู่ระบบด้วยบัญชี Google อื่นสำหรับครูผู้สอน หรือติดต่อแอดมิน",
+    });
+  });
+
   it("picks the callback error code from the identity-service rejection", () => {
     expect(identityCallbackErrorCode({ error: { details: "ACCOUNT_SUSPENDED" } })).toBe("account_suspended");
     expect(
       identityCallbackErrorCode({ error: { code: "UNAUTHORIZED", details: "EMAIL_NOT_VERIFIED" } }),
     ).toBe("email_not_verified");
+    expect(
+      identityCallbackErrorCode({ error: { code: "UNAUTHORIZED", details: "ROLE_TRANSITION_NOT_ALLOWED" } }),
+    ).toBe("role_not_allowed");
+    expect(
+      identityCallbackErrorCode({ error: { code: "UNAUTHORIZED", details: "STAFF_ACCOUNT_LINK_FORBIDDEN" } }),
+    ).toBe("role_not_allowed");
     expect(identityCallbackErrorCode({ error: { code: "UNAUTHORIZED", details: "invalid_grant" } })).toBe(
       "identity_service_error",
     );
