@@ -329,23 +329,32 @@
 }
 
 .flatWorkpiece {
-  position: relative;
+  position: absolute;
   z-index: 2;
-  margin-bottom: -14%;
+  left: 58%;
+  bottom: 80%;
+  width: 66%;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  width: 82%;
-  height: clamp(34px, 16cqh, 74px);
+  transform: translateX(-50%);
   transition: transform 240ms ease-out;
 }
 
+.flatWorkpiece[data-stage="3"] {
+  left: 52%;
+  bottom: 84%;
+  width: 82%;
+  height: 76%;
+}
+
 .flatWorkpiece[data-quench] {
-  transform: translateY(-28%) scale(1.22);
+  transform: translate(-50%, -26%) scale(1.22);
 }
 
 .flatIngot {
-  width: 82%;
+  display: block;
+  width: 100%;
   height: auto;
   filter: drop-shadow(0 2px 6px rgba(20, 14, 14, 0.55));
 }

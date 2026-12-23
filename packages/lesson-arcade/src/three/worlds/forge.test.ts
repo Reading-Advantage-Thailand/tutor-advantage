@@ -1,4 +1,4 @@
-import { InstancedMesh, Light, Mesh, Vector3 } from "three";
+import { InstancedMesh, Light, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { FORGE_HEAT_INITIAL, FORGE_HEAT_MAX, type RelicKind } from "../../rune-forge-chamber/model";
 import buildForgeWorld, { type ForgeVisualState } from "./forge";
@@ -35,11 +35,14 @@ function sceneTriangles(scene: ReturnType<typeof buildForgeWorld>["scene"]): num
 describe("Procedural 3D Rune Forge Chamber world", () => {
   it.each([
     [320, 196],
+    [390, 464],
     [390, 525],
     [960, 360],
     [1280, 420],
+    [1440, 900],
   ])("frames anvil, apprentice, ember spirit, and trophy rack cleanly inside clip bounds at %ix%i", (w, h) => {
     const world = buildForgeWorld({ low: true, motion: false });
+    expect(world.camera).toBeInstanceOf(PerspectiveCamera);
     world.resize!(w, h);
     world.update(makeVisual(), { time: 0, delta: 0 });
     world.scene.updateMatrixWorld(true);
@@ -56,6 +59,35 @@ describe("Procedural 3D Rune Forge Chamber world", () => {
     const right = anchors.ember.getWorldPosition(new Vector3()).project(world.camera);
     expect(left.x).toBeLessThan(center.x);
     expect(center.x).toBeLessThan(right.x);
+    world.dispose!();
+  });
+
+  it("uses smooth shading on organic characters, stonework, and woodwork (reserving facets for crystals)", () => {
+    const world = buildForgeWorld({ low: false, motion: false });
+    const arch = world.scene.getObjectByName("forge-architecture") as Mesh;
+    const wood = world.scene.getObjectByName("forge-woodwork") as Mesh;
+    const apprentice = world.scene.getObjectByName("forge-apprentice")!;
+    const ember = world.scene.getObjectByName("forge-ember")!;
+
+    expect((arch.material as MeshStandardMaterial).flatShading).toBe(false);
+    expect((wood.material as MeshStandardMaterial).flatShading).toBe(false);
+
+    let smoothApprenticeMeshes = 0;
+    apprentice.traverse((o) => {
+      if (o instanceof Mesh && o.material instanceof MeshStandardMaterial && !o.material.flatShading) {
+        smoothApprenticeMeshes++;
+      }
+    });
+    expect(smoothApprenticeMeshes).toBeGreaterThanOrEqual(2);
+
+    let smoothEmberMeshes = 0;
+    ember.traverse((o) => {
+      if (o instanceof Mesh && o.material instanceof MeshStandardMaterial && !o.material.flatShading) {
+        smoothEmberMeshes++;
+      }
+    });
+    expect(smoothEmberMeshes).toBeGreaterThanOrEqual(2);
+
     world.dispose!();
   });
 

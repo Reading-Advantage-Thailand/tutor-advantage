@@ -28,9 +28,9 @@ function StageWorkpiece({ stage }: { stage: ForgeStage }) {
   }
 
   if (stage === 0) {
-    // Stage 0: Raw dark-iron ingot
+    // Stage 0: Raw dark-iron ingot (tight viewBox so bottom sits flush on anvil face)
     return (
-      <svg className={styles.flatIngot} viewBox="0 0 120 44" aria-hidden="true">
+      <svg className={styles.flatIngot} viewBox="8 9 104 30" aria-hidden="true">
         <polygon points="16,36 28,12 92,12 104,36" fill="#4f5968" stroke="#22262e" strokeWidth="3" />
         <polygon points="28,12 92,12 84,22 36,22" fill="#7c8799" />
       </svg>
@@ -38,9 +38,9 @@ function StageWorkpiece({ stage }: { stage: ForgeStage }) {
   }
 
   if (stage === 1) {
-    // Stage 1: Glowing molten orange-gold blank
+    // Stage 1: Glowing molten orange-gold blank (tight viewBox so bottom sits flush on anvil face)
     return (
-      <svg className={styles.flatIngot} viewBox="0 0 140 48" aria-hidden="true">
+      <svg className={styles.flatIngot} viewBox="4 11 132 26" aria-hidden="true">
         <defs>
           <linearGradient id="forge-molten-blank" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#ef5c24" />
@@ -61,7 +61,7 @@ function StageWorkpiece({ stage }: { stage: ForgeStage }) {
 
   // Stage 2: Tempered rune-etched blade with golden guard
   return (
-    <svg className={styles.flatIngot} viewBox="0 0 168 54" aria-hidden="true">
+    <svg className={styles.flatIngot} viewBox="6 7 156 40" aria-hidden="true">
       <rect x="10" y="22" width="26" height="10" rx="3" fill="#593a27" stroke="#231918" strokeWidth="2.5" />
       <rect x="34" y="10" width="11" height="34" rx="4" fill="#e5b94c" stroke="#473016" strokeWidth="2.5" />
       <polygon
