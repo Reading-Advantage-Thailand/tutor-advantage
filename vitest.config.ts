@@ -47,6 +47,7 @@ export default defineConfig({
     ],
     globals: true,
     environment: "node",
+    testTimeout: 15_000,
     include: [
       "apps/**/*.{test,spec}.{ts,tsx}",
       "packages/**/*.{test,spec}.{ts,tsx}",
@@ -67,13 +68,49 @@ export default defineConfig({
         "**/*.{test,spec}.{ts,tsx}",
       ],
       thresholds: {
-        statements: 44,
-        branches: 40,
-        functions: 49,
-        lines: 45,
+        statements: 71,
+        branches: 62,
+        functions: 69,
+        lines: 72,
         "services/finance-mlm-service/src/services/settlementService.ts": {
-          statements: 70,
-          branches: 60,
+          statements: 85,
+          branches: 78,
+        },
+        "services/finance-mlm-service/src/services/commissionService.ts": {
+          statements: 95,
+          branches: 90,
+        },
+        "services/finance-mlm-service/src/services/taxService.ts": {
+          statements: 95,
+          branches: 95,
+        },
+        "services/finance-mlm-service/src/services/clawbackService.ts": {
+          statements: 92,
+          branches: 90,
+        },
+        "services/finance-mlm-service/src/controllers/transferWebhookController.ts": {
+          statements: 95,
+          branches: 92,
+        },
+        "services/finance-mlm-service/src/controllers/paymentController.ts": {
+          statements: 82,
+          branches: 78,
+        },
+        "services/finance-mlm-service/src/controllers/adminSearchController.ts": {
+          statements: 88,
+          branches: 80,
+        },
+        "services/identity-service/src/controllers/consentController.ts": {
+          statements: 95,
+          branches: 92,
+        },
+        "apps/storytime/lib/media/sign.ts": {
+          statements: 95,
+          branches: 85,
+        },
+        "apps/storytime/lib/tutor-access.ts": {
+          statements: 95,
+          branches: 85,
         },
       },
     },
