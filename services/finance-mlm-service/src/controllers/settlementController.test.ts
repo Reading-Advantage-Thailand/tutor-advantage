@@ -24,6 +24,7 @@ vi.mock("../services/omiseService", () => ({ isOmiseConfigured: () => true }));
 
 const prismaMock = vi.hoisted(() => ({
   settlementRun: {
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     findMany: vi.fn(),
     updateMany: vi.fn(),
@@ -40,6 +41,8 @@ vi.mock("@tutor-advantage/database", () => ({ prisma: prismaMock }));
 
 import {
   approveSettlement,
+  autoRunSettlement,
+  getPreviousIctMonth,
   getSettlements,
   previewSettlement,
   refreshSettlement,
@@ -94,6 +97,7 @@ describe("settlementController", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
@@ -271,5 +275,255 @@ describe("settlementController", () => {
     });
     expect(res.body.pagination).toEqual({ total: 3, page: 2, pageSize: 1, totalPages: 3 });
     expect(serviceMock.SettlementService.getRunFreshness).not.toHaveBeenCalled();
+  });
+});
+
+describe("getPreviousIctMonth & autoRunSettlement", () => {
+  const INTERNAL_KEY = "test-scheduler-internal-key-secret";
+
+  function internalRequest(key?: string | string[]) {
+    return {
+      headers: key === undefined ? {} : { "x-internal-key": key },
+      body: {},
+    } as any;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("INTERNAL_API_KEY", INTERNAL_KEY);
+    prismaMock.settlementRun.findFirst.mockResolvedValue(null);
+    prismaMock.auditEvent.create.mockResolvedValue({});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["Jan 1 00:05 ICT rolls back to previous year Dec", "2026-12-31T17:05:00.000Z", "2026-12"],
+    ["Jan 1 00:00:00.000 ICT exact midnight boundary", "2026-12-31T17:00:00.000Z", "2026-12"],
+    ["Dec 31 23:59:59.999 ICT stays in Dec -> returns Nov", "2026-12-31T16:59:59.999Z", "2026-11"],
+    ["Jun 1 00:05 ICT returns May", "2026-05-31T17:05:00.000Z", "2026-05"],
+    ["May 31 23:55 ICT returns April", "2026-05-31T16:55:00.000Z", "2026-04"],
+    ["Leap year Mar 1 00:05 ICT returns Feb", "2028-02-29T17:05:00.000Z", "2028-02"],
+    ["Leap year Feb 29 23:55 ICT returns Jan", "2028-02-29T16:55:00.000Z", "2028-01"],
+  ])("computes previous ICT month accurately regardless of host TZ: %s", (_label, isoUtc, expected) => {
+    expect(getPreviousIctMonth(new Date(isoUtc))).toBe(expected);
+  });
+
+  it("fails closed with 401 when INTERNAL_API_KEY is unset or header mismatches", async () => {
+    vi.stubEnv("INTERNAL_API_KEY", "");
+    const resUnset = createResponse() as any;
+    await autoRunSettlement(internalRequest(INTERNAL_KEY), resUnset);
+    expect(resUnset.statusCode).toBe(401);
+    expect(resUnset.body.error.code).toBe("UNAUTHORIZED");
+
+    vi.stubEnv("INTERNAL_API_KEY", INTERNAL_KEY);
+    for (const badKey of [undefined, "", "wrong-key", `${INTERNAL_KEY}1`, [INTERNAL_KEY, INTERNAL_KEY]]) {
+      const res = createResponse() as any;
+      await autoRunSettlement(internalRequest(badKey), res);
+      expect(res.statusCode).toBe(401);
+      expect(res.body.error.code).toBe("UNAUTHORIZED");
+    }
+    expect(prismaMock.settlementRun.findFirst).not.toHaveBeenCalled();
+    expect(serviceMock.SettlementService.previewSettlement).not.toHaveBeenCalled();
+  });
+
+  it("creates a DRAFT-only run as SYSTEM_SCHEDULER on Jan 1 00:05 ICT and logs PREVIEW audit", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T17:05:00.000Z")); // 2027-01-01 00:05:00 ICT
+    serviceMock.SettlementService.previewSettlement.mockResolvedValue({
+      snapshotId: "run-2026-12",
+      periodMonth: "2026-12",
+      status: "DRAFT",
+      payoutLineCount: 4,
+      totalPayoutSatang: 130_000,
+      totalNetPayoutSatang: 126_100,
+    });
+
+    const res = createResponse() as any;
+    await autoRunSettlement(internalRequest(INTERNAL_KEY), res);
+
+    expect(res.statusCode).toBe(201);
+    expect(res.body).toEqual({
+      message: "Settlement preview created successfully",
+      periodMonth: "2026-12",
+      settlementRunId: "run-2026-12",
+      status: "DRAFT",
+      skipped: false,
+    });
+    expect(serviceMock.SettlementService.previewSettlement).toHaveBeenCalledWith(
+      "2026-12",
+      "SYSTEM_SCHEDULER",
+    );
+    // Strict Maker-Checker invariant: auto-run NEVER submits or approves
+    expect(serviceMock.SettlementService.approveSettlement).not.toHaveBeenCalled();
+    expect(prismaMock.settlementRun.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.auditEvent.create).toHaveBeenCalledWith({
+      data: {
+        actorId: "SYSTEM_SCHEDULER",
+        action: "PREVIEW",
+        entityType: "SettlementRun",
+        entityId: "run-2026-12",
+        payload: {
+          periodMonth: "2026-12",
+          payoutLineCount: 4,
+          totalNetPayoutSatang: "126100",
+          source: "auto-run",
+        },
+      },
+    });
+  });
+
+  it.each(["DRAFT", "SUBMITTED", "APPROVED", "APPROVING", "REFRESHING"])(
+    "skips idempotently with 200 when an existing %s run is present",
+    async (status) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-05-31T17:05:00.000Z")); // 2026-06-01 00:05 ICT -> 2026-05
+      prismaMock.settlementRun.findFirst.mockResolvedValue({
+        settlementRunId: `run-${status.toLowerCase()}`,
+        periodMonth: "2026-05",
+        status,
+      });
+
+      const res = createResponse() as any;
+      await autoRunSettlement(internalRequest(INTERNAL_KEY), res);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({
+        message: "Settlement run already exists for this period — skipped",
+        periodMonth: "2026-05",
+        settlementRunId: `run-${status.toLowerCase()}`,
+        status,
+        skipped: true,
+      });
+      expect(serviceMock.SettlementService.previewSettlement).not.toHaveBeenCalled();
+      expect(prismaMock.auditEvent.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["ADJUSTMENT_PENDING", "REJECTED"])(
+    "reuses and refreshes an existing %s run into DRAFT",
+    async (existingStatus) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-05-31T17:05:00.000Z")); // 2026-06-01 00:05 ICT -> 2026-05
+      prismaMock.settlementRun.findFirst.mockResolvedValue({
+        settlementRunId: "run-existing",
+        periodMonth: "2026-05",
+        status: existingStatus,
+      });
+      serviceMock.SettlementService.previewSettlement.mockResolvedValue({
+        snapshotId: "run-existing",
+        periodMonth: "2026-05",
+        status: "DRAFT",
+        payoutLineCount: 2,
+        totalNetPayoutSatang: 50_000,
+      });
+
+      const res = createResponse() as any;
+      await autoRunSettlement(internalRequest(INTERNAL_KEY), res);
+
+      expect(res.statusCode).toBe(201);
+      expect(res.body).toMatchObject({
+        periodMonth: "2026-05",
+        settlementRunId: "run-existing",
+        status: "DRAFT",
+        skipped: false,
+      });
+      expect(serviceMock.SettlementService.previewSettlement).toHaveBeenCalledWith(
+        "2026-05",
+        "SYSTEM_SCHEDULER",
+      );
+      expect(prismaMock.auditEvent.create).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("treats concurrent DRAFT_EXISTS race (with metadata) as idempotent 200 skip", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-31T17:05:00.000Z"));
+    serviceMock.SettlementService.previewSettlement.mockRejectedValue(
+      Object.assign(new Error("DRAFT_EXISTS"), {
+        existingRunId: "run-raced",
+        existingStatus: "DRAFT",
+      }),
+    );
+
+    const res = createResponse() as any;
+    await autoRunSettlement(internalRequest(INTERNAL_KEY), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({
+      message: "Settlement run already exists for this period — skipped",
+      periodMonth: "2026-05",
+      settlementRunId: "run-raced",
+      status: "DRAFT",
+      skipped: true,
+    });
+    expect(prismaMock.auditEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("recovers raced run id on bare DRAFT_EXISTS (P2002 unique constraint race) and returns 200", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-31T17:05:00.000Z"));
+    prismaMock.settlementRun.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ settlementRunId: "run-p2002", status: "DRAFT" });
+    serviceMock.SettlementService.previewSettlement.mockRejectedValue(
+      new Error("DRAFT_EXISTS"),
+    );
+
+    const res = createResponse() as any;
+    await autoRunSettlement(internalRequest(INTERNAL_KEY), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({
+      message: "Settlement run already exists for this period — skipped",
+      periodMonth: "2026-05",
+      settlementRunId: "run-p2002",
+      status: "DRAFT",
+      skipped: true,
+    });
+  });
+
+  it("treats concurrent SETTLEMENT_ALREADY_CLAIMED resolved to DRAFT as idempotent 200 skip", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-31T17:05:00.000Z"));
+    prismaMock.settlementRun.findFirst
+      .mockResolvedValueOnce({ settlementRunId: "run-adj", status: "ADJUSTMENT_PENDING" })
+      .mockResolvedValueOnce({ settlementRunId: "run-adj", status: "DRAFT" });
+    serviceMock.SettlementService.previewSettlement.mockRejectedValue(
+      new Error("SETTLEMENT_ALREADY_CLAIMED"),
+    );
+
+    const res = createResponse() as any;
+    await autoRunSettlement(internalRequest(INTERNAL_KEY), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({
+      message: "Settlement run already exists for this period — skipped",
+      periodMonth: "2026-05",
+      settlementRunId: "run-adj",
+      status: "DRAFT",
+      skipped: true,
+    });
+  });
+
+  it("returns 500 on unexpected failure so Cloud Scheduler retries and monitoring alerts fire", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-31T17:05:00.000Z"));
+    serviceMock.SettlementService.previewSettlement.mockRejectedValue(
+      new Error("DB_CONNECTION_LOST"),
+    );
+
+    const res = createResponse() as any;
+    await autoRunSettlement(internalRequest(INTERNAL_KEY), res);
+
+    expect(res.statusCode).toBe(500);
+    expect(res.body.error).toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Auto-run settlement failed",
+      details: "DB_CONNECTION_LOST",
+    });
   });
 });

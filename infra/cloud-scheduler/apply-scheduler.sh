@@ -4,13 +4,19 @@
 # in place. Keeps secrets out of command lines by writing JSON bodies to a
 # 0600 temp directory and reading X-Internal-Key from Secret Manager at run time.
 #
-# Note: monthly-settlement-trigger (settlement-cron.yaml) is intentionally
-# excluded because settlement is triggered manually by Finance (see
-# docs/runbooks/backup-and-recovery.md and docs/runbooks/settlement-runbook.md).
+# Note: ta-monthly-settlement-draft (settlement-cron.yaml) is OPT-IN via
+# INCLUDE_SETTLEMENT_CRON=1 so normal runs never turn on automated settlement
+# before Finance/Owner sign-off. When enabled, it creates DRAFT runs only
+# (SYSTEM_SCHEDULER — never submits or approves; human Makers-Checkers stays
+# enforced) and is covered automatically by the TA: Cloud Scheduler job failed
+# monitoring policy (^ta-) and DR pause filter (see docs/runbooks/settlement-runbook.md
+# and docs/runbooks/backup-and-recovery.md).
 #
 # Usage:
-#   infra/cloud-scheduler/apply-scheduler.sh            # apply to reading-advantage
-#   DRY_RUN=1 infra/cloud-scheduler/apply-scheduler.sh  # print JSON bodies only
+#   infra/cloud-scheduler/apply-scheduler.sh                                   # apply the 4 always-on jobs
+#   DRY_RUN=1 infra/cloud-scheduler/apply-scheduler.sh                         # print JSON bodies only
+#   DRY_RUN=1 INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh  # preview with monthly settlement draft job
+#   INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh         # apply all 5 jobs (opt-in settlement draft)
 #
 # Env overrides:
 #   PROJECT (reading-advantage), REGION (asia-southeast1)
@@ -19,14 +25,23 @@
 #     In DRY_RUN a missing one becomes https://<service>.example.invalid.
 #   INTERNAL_KEY_SECRET (ta-internal_api_key)
 #     Secret Manager secret holding X-Internal-Key.
+#   INCLUDE_SETTLEMENT_CRON (0)
+#     Set to 1 or true to also create/patch ta-monthly-settlement-draft (DRAFT-only).
+#   DRY_RUN_OUT
+#     With DRY_RUN=1, also save each generated JSON payload as <DRY_RUN_OUT>/<job_id>.json.
 
 set -euo pipefail
 
 PROJECT="${PROJECT:-reading-advantage}"
 REGION="${REGION:-asia-southeast1}"
 DRY_RUN="${DRY_RUN:-0}"
+DRY_RUN_OUT="${DRY_RUN_OUT:-}"
+INCLUDE_SETTLEMENT_CRON="${INCLUDE_SETTLEMENT_CRON:-0}"
 INTERNAL_KEY_SECRET="${INTERNAL_KEY_SECRET:-ta-internal_api_key}"
 API="https://cloudscheduler.googleapis.com/v1/projects/${PROJECT}/locations/${REGION}"
+
+is_dry_run() { [[ "$DRY_RUN" == "1" || "$DRY_RUN" == "true" ]]; }
+include_settlement_cron() { [[ "$INCLUDE_SETTLEMENT_CRON" == "1" || "$INCLUDE_SETTLEMENT_CRON" == "true" ]]; }
 
 JOBS=(
   ta-class-session-reminders
@@ -34,8 +49,9 @@ JOBS=(
   ta-daily-dispute-sync
   ta-ticket-overdue-digest
 )
-
-is_dry_run() { [[ "$DRY_RUN" == "1" || "$DRY_RUN" == "true" ]]; }
+if include_settlement_cron; then
+  JOBS+=(ta-monthly-settlement-draft)
+fi
 
 PY=""
 for candidate in python3 python; do
@@ -116,6 +132,20 @@ JOB_SPECS = {
             "minBackoffDuration": "60s",
             "maxBackoffDuration": "300s",
             "maxDoublings": 2,
+        },
+    },
+    "ta-monthly-settlement-draft": {
+        "service": "finance-mlm-service",
+        "path": "/v1/internal/settlement/auto-run",
+        "description": "Creates DRAFT monthly settlement preview on the 1st of each month (00:05 ICT) — never submits or approves",
+        "schedule": "5 0 1 * *",
+        "body": "{}",
+        "attemptDeadline": "300s",
+        "retryConfig": {
+            "retryCount": 3,
+            "minBackoffDuration": "60s",
+            "maxBackoffDuration": "3600s",
+            "maxDoublings": 5,
         },
     },
 }
@@ -237,6 +267,10 @@ for job_id in "${JOBS[@]}"; do
   if is_dry_run; then
     echo "----- jobs: $job_id (create or update) -----" >&2
     cat "$WORK/$job_id.json" >&2
+    if [[ -n "$DRY_RUN_OUT" ]]; then
+      mkdir -p "$DRY_RUN_OUT"
+      cp "$WORK/$job_id.json" "$DRY_RUN_OUT/$job_id.json"
+    fi
     note "[dry-run] job: $job_id → $base"
   else
     existing="$(gen exists "$WORK/jobs-list.json" "$job_id")"
@@ -254,4 +288,8 @@ done
 echo
 echo "Cloud Scheduler setup for project $PROJECT ($REGION)$(is_dry_run && echo ' (DRY RUN — nothing changed)'):"
 sed 's/^/  /' "$WORK/summary"
-echo "  note: monthly-settlement-trigger is intentionally not managed (manual settlement)"
+if include_settlement_cron; then
+  echo "  note: ta-monthly-settlement-draft enabled (DRAFT-only — never submits or approves)"
+else
+  echo "  note: ta-monthly-settlement-draft skipped (set INCLUDE_SETTLEMENT_CRON=1 to manage DRAFT-only monthly settlement job)"
+fi

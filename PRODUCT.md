@@ -109,8 +109,9 @@ Overhaul 2.0 introduces tactile Duolingo-inspired motivation for kids **with zer
 - Existing redesign foundation (`docs/design/redesign-2026-11/README.md`, `patterns.md`) with delegated owner decisions from 2026-11-10.
 - 7 additive v2 DB read indexes landed on `main` (`packages/database/prisma/migrations/20261222085144_add_v2_read_indexes/migration.sql`, commit `a08a1827`) covering `/v1/student/learning-home`, `/v1/tutor/cockpit`, and finance payment reads with zero breaking schema changes.
 - Role-gated Admin Global Search (`GET /v1/admin/search`, wired into `Cmd+K` `AdminCommandPalette`) and 30-day `Asia/Bangkok` (ICT) `dailyPayments` time-series chart (`GET /v1/admin/overview` + `DailyPaymentsChart`, integer satang) landed on `main` (commits `1ed9e99e`, `796385de`).
+- Opt-in monthly settlement auto-draft scheduler automation (`ta-monthly-settlement-draft` via `INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh`, synced `infra/cloud-scheduler/settlement-cron.yaml`, automatic `^ta-` monitoring coverage, hardened idempotent `autoRunSettlement` with `PREVIEW` audit trail and 3-timezone ICT tests, and updated `docs/runbooks/settlement-runbook.md` / `monitoring-alerts.md`), verified locally via `DRY_RUN=1` and Vitest.
 - **Explicit Absences (do not fabricate)**:
-  - No automated Cloud Scheduler job deployed for monthly settlement (`infra/cloud-scheduler/settlement-cron.yaml` is an unapplied template — runs are triggered manually).
+  - Monthly settlement auto-draft Cloud Scheduler job (`ta-monthly-settlement-draft`) is repo-ready and opt-in via `INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh` (verified locally via `DRY_RUN=1`; strictly `DRAFT`-only with human Makers-Checkers intact), but has **not** yet been applied to live GCP production — manual runs remain the live default until Finance/Owner sign-off.
   - Storytime L2 Unit 2 (`w09`–`w16`) is still `draft`; physical Unit 1 print delivery date/stock is pending after New Year 2027.
   - 16 non-playable catalog games are not implemented yet.
 
@@ -133,7 +134,7 @@ Overhaul 2.0 introduces tactile Duolingo-inspired motivation for kids **with zer
 
 1. Physical print date, confirmed stock, and commercial go-live date for Storytime L2 Unit 1.
 2. Storytime L2 Unit 2 publication readiness and pricing.
-3. Production deployment of automated monthly settlement scheduler (currently manual console run).
+3. Production sign-off and live GCP execution of the opt-in monthly settlement auto-draft scheduler (`INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh` → `ta-monthly-settlement-draft`; manual console run remains live default until approved).
 4. Hardware verification on real classroom projector (1080p/720p, lit room) and TV for light-paper presenter & A–D tile separation.
 5. Physical Android/iPhone install check for Tutor PWA home-screen label (`TA ครูผู้สอน` vs shortened `TA ครู`).
 6. External brand asset refresh outside the repo (LINE OA profile, LIFF channel icon, rich menu, Google consent screen, Omise merchant icon).

@@ -1,44 +1,54 @@
-# Google Cloud Scheduler — Monthly Settlement Auto-Run
+# Google Cloud Scheduler — Monthly Settlement Auto-Draft (Opt-in)
 #
-# ตั้งเวลา: วันที่ 1 ของทุกเดือน เวลา 00:05 ICT (UTC+7)
-# Cron expression "5 0 1 * *" run at 00:05 UTC = 07:05 ICT
-# เพื่อให้ตรง 00:05 ICT ต้องใช้ "5 17 * * *" (UTC) — แต่ Cloud Scheduler
-# รองรับ timeZone จึงใช้ "5 0 1 * *" กับ Asia/Bangkok โดยตรง
+# ตั้งเวลา: วันที่ 1 ของทุกเดือน เวลา 00:05 ICT (Asia/Bangkok, UTC+7)
+# เรียก POST /v1/internal/settlement/auto-run เพื่อสร้างรอบจ่ายสถานะ DRAFT เท่านั้น
+# (createdBy = SYSTEM_SCHEDULER — ไม่ส่งตรวจและไม่อนุมัติอัตโนมัติ ยังคง Makers-Checkers 100%)
 #
-# Deploy ด้วย:
-#   gcloud scheduler jobs create http monthly-settlement-trigger \
+# ชื่อ job ใช้ prefix `ta-` (`ta-monthly-settlement-draft`) เพื่อให้ครอบคลุมอัตโนมัติด้วย:
+#   - Alert policy "TA: Cloud Scheduler job failed" (`resource.labels.job_id=~"^ta-"`)
+#   - DR pause filter ใน docs/runbooks/backup-and-recovery.md (`name~/jobs/ta-`)
+#
+# วิธี deploy ที่แนะนำ (idempotent, ดึง URL และ secret จาก Secret Manager อัตโนมัติ ไม่วาง secret บน CLI):
+#   DRY_RUN=1 INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh   # ตรวจ JSON ก่อน
+#   INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh             # สร้าง/อัปเดตจริง
+#
+# หรือสร้างด้วย gcloud โดยตรง (แทนค่า placeholder จาก Secret Manager — ห้าม hardcode):
+#   gcloud scheduler jobs create http ta-monthly-settlement-draft \
 #     --schedule="5 0 1 * *" \
 #     --time-zone="Asia/Bangkok" \
 #     --uri="https://<FINANCE_SERVICE_URL>/v1/internal/settlement/auto-run" \
 #     --http-method=POST \
 #     --headers="X-Internal-Key=<INTERNAL_API_KEY>,Content-Type=application/json" \
 #     --message-body="{}" \
+#     --attempt-deadline=300s \
+#     --max-retry-attempts=3 \
+#     --min-backoff=60s \
+#     --max-backoff=3600s \
+#     --max-doublings=5 \
 #     --location=asia-southeast1 \
 #     --project=<GCP_PROJECT_ID>
-#
-# หรือใช้ Terraform:
-#   google_cloud_scheduler_job (ดู infra/terraform/ สำหรับ resource definition)
 
-name: monthly-settlement-trigger
-description: "Triggers monthly settlement preview on the 1st of each month (ICT)"
+name: ta-monthly-settlement-draft
+description: "Creates DRAFT monthly settlement preview on the 1st of each month (00:05 ICT) — never submits or approves"
 schedule: "5 0 1 * *"
 timeZone: "Asia/Bangkok"
+attemptDeadline: "300s"
 
 httpTarget:
   uri: "https://<FINANCE_SERVICE_URL>/v1/internal/settlement/auto-run"
   httpMethod: POST
   headers:
     Content-Type: "application/json"
-    X-Internal-Key: "<INTERNAL_API_KEY>"  # ดึงจาก Secret Manager ใน production
+    X-Internal-Key: "<INTERNAL_API_KEY>"  # ดึงจาก Secret Manager (ta-internal_api_key) ใน production
   body: "{}"
 
 retryConfig:
   retryCount: 3
-  minBackoffDuration: "5s"
+  minBackoffDuration: "60s"
   maxBackoffDuration: "3600s"
   maxDoublings: 5
 
-# แทนค่า placeholder ก่อน deploy:
+# แทนค่า placeholder ก่อน deploy (หรือใช้ apply-scheduler.sh ด้านบน):
 #   <FINANCE_SERVICE_URL> = Cloud Run service URL ของ finance-mlm-service
 #   <INTERNAL_API_KEY>    = ค่าจาก Secret Manager (ห้าม hardcode)
 #   <GCP_PROJECT_ID>      = GCP project ID

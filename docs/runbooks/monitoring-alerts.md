@@ -126,12 +126,18 @@ here too); `storytime` checks `/api/health` (2xx), and the other frontends check
 
 ### Cloud Scheduler job failed
 `TA: Cloud Scheduler job failed` — a `ta-*` job logged an error (its HTTP call
-failed or timed out).
+failed or timed out). This automatically covers all `ta-*` jobs, including the
+opt-in `ta-monthly-settlement-draft` job once deployed via
+`INCLUDE_SETTLEMENT_CRON=1 infra/cloud-scheduler/apply-scheduler.sh`.
 - Cloud Scheduler → the job → last attempt status.
 - 401: `INTERNAL_API_KEY` on the target service does not match the job's
   `X-Internal-Key` header. 503 from book-payment reminders: some LINE pushes
   failed and the job retries (see `scheduled-reminders.md`). Other 5xx: target
   service logs.
+- For `ta-monthly-settlement-draft`: the endpoint (`POST /v1/internal/settlement/auto-run`)
+  is strictly **DRAFT-only** (`SYSTEM_SCHEDULER`, never submits or approves) and
+  returns `200 { skipped: true }` when a run already exists, so an alert means a
+  real auth (`401`) or server (`5xx`) error — see `settlement-runbook.md`.
 
 ### DB migration job failed
 `TA: DB migration job failed` — the `tutor-advantage-db-migrate` Cloud Run job

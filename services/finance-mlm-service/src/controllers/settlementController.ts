@@ -31,12 +31,12 @@ function bankOf(settings: unknown) {
 
 /**
  * Computes the previous calendar month in ICT (UTC+7) as "YYYY-MM".
- * e.g. called in June 2026 → returns "2026-05"
+ * Pure UTC-shifted arithmetic — invariant across host timezones (e.g. Asia/Bangkok, UTC, Asia/Tokyo).
+ * e.g. called on 2027-01-01 00:05 ICT (2026-12-31T17:05:00Z) → returns "2026-12"
  */
-function getPreviousIctMonth(): string {
-  const nowUtc = new Date();
+export function getPreviousIctMonth(now: Date = new Date()): string {
   // Shift to ICT (UTC+7)
-  const nowIct = new Date(nowUtc.getTime() + 7 * 60 * 60 * 1000);
+  const nowIct = new Date(now.getTime() + 7 * 60 * 60 * 1000);
   // Go to first moment of this ICT month, then subtract 1ms → previous month
   const firstOfThisMonth = new Date(
     Date.UTC(nowIct.getUTCFullYear(), nowIct.getUTCMonth(), 1),
@@ -49,8 +49,10 @@ function getPreviousIctMonth(): string {
 
 /**
  * POST /v1/internal/settlement/auto-run
- * Called by Google Cloud Scheduler on the 1st of each month.
+ * Called by Google Cloud Scheduler on the 1st of each month (00:05 ICT).
  * Protected by X-Internal-Key header (shared secret), NOT JWT.
+ * STRICT INVARIANT: Only creates (or refreshes ADJUSTMENT_PENDING/REJECTED into)
+ * a DRAFT run owned by SYSTEM_SCHEDULER — never submits or approves.
  */
 export async function autoRunSettlement(req: Request, res: Response) {
   if (!isValidInternalKey(req.headers["x-internal-key"], process.env.INTERNAL_API_KEY)) {
@@ -73,12 +75,13 @@ export async function autoRunSettlement(req: Request, res: Response) {
     });
     if (existing && !["ADJUSTMENT_PENDING", "REJECTED"].includes(existing.status)) {
       logger.info(
-        `[AutoSettlement] Run for ${periodMonth} already exists (${existing.settlementRunId}). Skipping.`,
+        `[AutoSettlement] Run for ${periodMonth} already exists (${existing.settlementRunId}, status=${existing.status}). Skipping.`,
       );
       return res.status(200).json({
         message: "Settlement run already exists for this period — skipped",
         periodMonth,
         settlementRunId: existing.settlementRunId,
+        status: existing.status,
         skipped: true,
       });
     }
@@ -88,6 +91,16 @@ export async function autoRunSettlement(req: Request, res: Response) {
       "SYSTEM_SCHEDULER",
     );
 
+    await writeRunAudit("SYSTEM_SCHEDULER", "PREVIEW", preview.snapshotId, {
+      periodMonth,
+      payoutLineCount: preview.payoutLineCount ?? null,
+      totalNetPayoutSatang:
+        preview.totalNetPayoutSatang !== undefined
+          ? String(preview.totalNetPayoutSatang)
+          : null,
+      source: "auto-run",
+    });
+
     logger.info(
       `[AutoSettlement] Created settlement preview for ${periodMonth}: ${preview.snapshotId}`,
     );
@@ -96,10 +109,62 @@ export async function autoRunSettlement(req: Request, res: Response) {
       message: "Settlement preview created successfully",
       periodMonth,
       settlementRunId: preview.snapshotId,
+      status: preview.status ?? "DRAFT",
       skipped: false,
     });
   } catch (error_err) {
-    const error = error_err as Error & { code?: string; details?: string; };
+    const error = error_err as Error & {
+      code?: string;
+      details?: string;
+      existingRunId?: string;
+      existingStatus?: string;
+    };
+    if (error.message === "DRAFT_EXISTS") {
+      let existingRunId: string | null = error.existingRunId ?? null;
+      let existingStatus: string | null = error.existingStatus ?? null;
+      if (!existingRunId) {
+        const racedRun = await prisma.settlementRun
+          .findFirst({
+            where: { periodMonth },
+            orderBy: { createdAt: "desc" },
+            select: { settlementRunId: true, status: true },
+          })
+          .catch(() => null);
+        existingRunId = racedRun?.settlementRunId ?? null;
+        existingStatus = racedRun?.status ?? existingStatus;
+      }
+      logger.info(
+        `[AutoSettlement] Concurrent run for ${periodMonth} already exists (${existingRunId ?? "unknown"}). Skipping.`,
+      );
+      return res.status(200).json({
+        message: "Settlement run already exists for this period — skipped",
+        periodMonth,
+        settlementRunId: existingRunId,
+        status: existingStatus,
+        skipped: true,
+      });
+    }
+    if (error.message === "SETTLEMENT_ALREADY_CLAIMED") {
+      const racedRun = await prisma.settlementRun
+        .findFirst({
+          where: { periodMonth },
+          orderBy: { createdAt: "desc" },
+          select: { settlementRunId: true, status: true },
+        })
+        .catch(() => null);
+      if (racedRun && !["ADJUSTMENT_PENDING", "REJECTED"].includes(racedRun.status)) {
+        logger.info(
+          `[AutoSettlement] Concurrent claim for ${periodMonth} resolved to ${racedRun.status} (${racedRun.settlementRunId}). Skipping.`,
+        );
+        return res.status(200).json({
+          message: "Settlement run already exists for this period — skipped",
+          periodMonth,
+          settlementRunId: racedRun.settlementRunId,
+          status: racedRun.status,
+          skipped: true,
+        });
+      }
+    }
     logger.error("[AutoSettlement] Error:", error);
     return res.status(500).json({
       error: {
@@ -168,6 +233,7 @@ async function writeRunAudit(
   settlementRunId: string,
   payload: Record<string, unknown>,
 ) {
+  if (typeof prisma.auditEvent?.create !== "function") return;
   try {
     await prisma.auditEvent.create({
       data: {

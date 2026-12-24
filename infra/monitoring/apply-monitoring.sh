@@ -242,15 +242,18 @@ def cmd_5xx(out):
 
 
 def cmd_scheduler(out):
+    # Covers every ta-* scheduler job, including opt-in ta-monthly-settlement-draft
+    # (DRAFT-only monthly settlement preview) once applied via INCLUDE_SETTLEMENT_CRON=1.
     write(out, policy(
         "TA: Cloud Scheduler job failed", "ERROR",
         [log_condition("Cloud Scheduler ta-* job logged an error",
                        'resource.type="cloud_scheduler_job" AND resource.labels.job_id=~"^ta-" AND severity>=ERROR')],
-        doc("งาน Cloud Scheduler ของ TA (ta-*) เรียก internal route ไม่สำเร็จ — "
-            "ดู job ใน Cloud Scheduler (status / attempt) และ log ของ service ปลายทาง",
-            "A TA Cloud Scheduler job (ta-*) failed to call its internal route. "
+        doc("งาน Cloud Scheduler ของ TA (ta-* รวมถึง ta-monthly-settlement-draft เมื่อเปิดใช้งาน) เรียก internal route ไม่สำเร็จ — "
+            "ดู job ใน Cloud Scheduler (status / attempt) และ log ของ service ปลายทาง "
+            "(หมายเหตุ: ta-monthly-settlement-draft สร้างเฉพาะ DRAFT เท่านั้น ไม่ส่งตรวจหรืออนุมัติอัตโนมัติ)",
+            "A TA Cloud Scheduler job (ta-*, including ta-monthly-settlement-draft when enabled) failed to call its internal route. "
             "Check the job's last attempt in Cloud Scheduler and the target service's logs "
-            "(401 = INTERNAL_API_KEY mismatch, 5xx/503 = the run itself failed).",
+            "(401 = INTERNAL_API_KEY mismatch, 5xx/503 = the run itself failed; ta-monthly-settlement-draft only creates DRAFT runs).",
             "Cloud Scheduler job failed"),
         log_match=True,
     ))
