@@ -22,12 +22,14 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.config.integration.ts",
+    "test:e2e": "playwright test",
     "contract:check": "node scripts/check-openapi-routes.mjs",
     "tts:generate": "node scripts/generate-article-tts.mjs",
     "assessments:generate": "node scripts/generate-assessment-catalog.mjs",
     "db:clone:local": "node scripts/clone-production-to-local.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/supertest": "^7.2.1",
     "@typescript-eslint/eslint-plugin": "8.75.0",
     "@typescript-eslint/parser": "8.75.0",

@@ -5,6 +5,11 @@ coverage
 **/.next/
 .tmp/
 
+# Playwright E2E
+playwright-report/
+test-results/
+.playwright/
+
 # Cloud SQL Proxy
 cloud-sql-proxy.exe
 start-proxy.ps1
