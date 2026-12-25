@@ -1,0 +1,3 @@
+{
+  "install": "npm ci && npx prisma generate --schema=packages/database/prisma/schema.prisma && npm run build:packages"
+}

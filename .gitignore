@@ -43,5 +43,6 @@ packages/database/assessment-manifests/public/
 .claude/
 CLAUDE.md
 brain/
-.agents/
+.agents/*
+!.agents/environment.json
 skills-lock.json
