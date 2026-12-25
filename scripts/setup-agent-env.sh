@@ -42,6 +42,14 @@ npm ci
 npx prisma generate --schema=packages/database/prisma/schema.prisma
 npm run build:packages
 
+# Materialize root .env from the single multiline DOTENV_CONTENT variable when configured.
+# This avoids entering dozens of individual variables in Remote Agents settings and keeps
+# process.env.DATABASE_URL unset so integration tests continue using .env.integration.
+if [ -n "${DOTENV_CONTENT:-}" ]; then
+  printf '%s\n' "$DOTENV_CONTENT" | tr -d '\r' > .env
+  chmod 600 .env
+fi
+
 # Ensure Playwright Chromium matches the pinned @playwright/test version
 npx playwright install chromium
 
@@ -53,8 +61,8 @@ if [ "$(uname -s)" = "Linux" ] && [ "$(id -u)" -ne 0 ] && command -v apt-get >/d
     if command -v sudo >/dev/null 2>&1; then
       SUDO="sudo"
     fi
-    DEBIAN_FRONTEND=noninteractive $SUDO apt-get update
-    DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y postgresql-16 postgresql-client-16
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-16 postgresql-client-16
   fi
 
   PGDATA="$HOME/.pgdata"
@@ -95,6 +103,22 @@ if [ "$(uname -s)" = "Linux" ] && [ "$(id -u)" -ne 0 ] && command -v apt-get >/d
           psql "$ADMIN_DB_URL" -c "CREATE DATABASE \"$TEST_DB_NAME\";"
         fi
         DATABASE_URL="$TEST_DB_URL" npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+      fi
+    fi
+  fi
+
+  # If .env points DATABASE_URL at this sandbox's local Postgres 16, create & migrate it too
+  if [ -f .env ]; then
+    APP_DB_URL="$({ grep -E '^DATABASE_URL=' .env || true; } | head -n 1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
+    if [[ "$APP_DB_URL" =~ ^postgres(ql)?://[^/]*@(127\.0\.0\.1|localhost):5432/ ]]; then
+      APP_ADMIN_DB_URL="${APP_DB_URL%/*}/postgres"
+      APP_DB_NAME="${APP_DB_URL##*/}"
+      APP_DB_NAME="${APP_DB_NAME%%\?*}"
+      if [[ "$APP_DB_NAME" =~ ^[A-Za-z0-9_]+$ ]]; then
+        if ! psql "$APP_ADMIN_DB_URL" -tAc "SELECT 1 FROM pg_database WHERE datname = '$APP_DB_NAME'" | grep -q 1; then
+          psql "$APP_ADMIN_DB_URL" -c "CREATE DATABASE \"$APP_DB_NAME\";"
+        fi
+        DATABASE_URL="$APP_DB_URL" npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
       fi
     fi
   fi
