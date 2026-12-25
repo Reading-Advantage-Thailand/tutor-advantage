@@ -50,6 +50,12 @@ if [ -n "${DOTENV_CONTENT:-}" ]; then
   chmod 600 .env
 fi
 
+# Materialize service-account.json from GCP_SA_JSON when configured (gitignored).
+if [ -n "${GCP_SA_JSON:-}" ]; then
+  printf '%s\n' "$GCP_SA_JSON" | tr -d '\r' > service-account.json
+  chmod 600 service-account.json
+fi
+
 # Ensure Playwright Chromium matches the pinned @playwright/test version
 npx playwright install chromium
 
@@ -119,6 +125,76 @@ if [ "$(uname -s)" = "Linux" ] && [ "$(id -u)" -ne 0 ] && command -v apt-get >/d
           psql "$APP_ADMIN_DB_URL" -c "CREATE DATABASE \"$APP_DB_NAME\";"
         fi
         DATABASE_URL="$APP_DB_URL" npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+      fi
+    fi
+  fi
+fi
+
+# Download and start Cloud SQL Auth Proxy on 127.0.0.1:5434 when service-account.json is present.
+# Port 5432 is reserved for the sandbox's local PostgreSQL 16.
+if [ "$(uname -s)" = "Linux" ] && [ -f service-account.json ]; then
+  CLOUD_SQL_INSTANCE="${CLOUD_SQL_INSTANCE:-reading-advantage:asia-southeast1:cloud-sql}"
+  CLOUD_SQL_PROXY_PORT="${CLOUD_SQL_PROXY_PORT:-5434}"
+  CLOUD_SQL_PROXY_VERSION="v2.28.4"
+  PROXY_BIN="$HOME/.local/bin/cloud-sql-proxy"
+  PROXY_LOG_DIR="$HOME/.pgrun"
+  mkdir -p "$HOME/.local/bin" "$PROXY_LOG_DIR"
+
+  case "$(uname -m)" in
+    x86_64|amd64)
+      PROXY_ARCH="amd64"
+      PROXY_SHA256="9fe4c977265867453b033db36e2d59953ef1562951477163dd9bf4cced1b8025"
+      ;;
+    aarch64|arm64)
+      PROXY_ARCH="arm64"
+      PROXY_SHA256="c61d5e5ce5e14e5622d3fc291a2081e6fc9eca5b0239c5eeb4643171603e3196"
+      ;;
+    *)
+      PROXY_ARCH=""
+      PROXY_SHA256=""
+      ;;
+  esac
+
+  if [ -n "$PROXY_ARCH" ] && [ ! -x "$PROXY_BIN" ] && command -v curl >/dev/null 2>&1; then
+    PROXY_URL="https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/${CLOUD_SQL_PROXY_VERSION}/cloud-sql-proxy.linux.${PROXY_ARCH}"
+    if curl -fsSL "$PROXY_URL" -o "${PROXY_BIN}.tmp"; then
+      if command -v sha256sum >/dev/null 2>&1; then
+        if echo "${PROXY_SHA256}  ${PROXY_BIN}.tmp" | sha256sum -c - >/dev/null 2>&1; then
+          chmod +x "${PROXY_BIN}.tmp"
+          mv "${PROXY_BIN}.tmp" "$PROXY_BIN"
+        else
+          rm -f "${PROXY_BIN}.tmp"
+          echo "Warning: cloud-sql-proxy checksum mismatch; skipping proxy setup." >&2
+        fi
+      else
+        chmod +x "${PROXY_BIN}.tmp"
+        mv "${PROXY_BIN}.tmp" "$PROXY_BIN"
+      fi
+    else
+      rm -f "${PROXY_BIN}.tmp"
+      echo "Warning: failed to download cloud-sql-proxy; skipping proxy setup." >&2
+    fi
+  fi
+
+  if [ -x "$PROXY_BIN" ]; then
+    ln -sfn "$PROXY_BIN" ./cloud-sql-proxy
+    if [ -f "$HOME/.bashrc" ]; then
+      LOCAL_BIN_EXPORT='export PATH="$HOME/.local/bin:$PATH"'
+      grep -qxF "$LOCAL_BIN_EXPORT" "$HOME/.bashrc" || echo "$LOCAL_BIN_EXPORT" >> "$HOME/.bashrc"
+    fi
+    if ! (command -v pg_isready >/dev/null 2>&1 && pg_isready -h 127.0.0.1 -p "$CLOUD_SQL_PROXY_PORT" -q); then
+      nohup "$PROXY_BIN" "$CLOUD_SQL_INSTANCE" \
+        --credentials-file="$(pwd)/service-account.json" \
+        --address=127.0.0.1 \
+        --port="$CLOUD_SQL_PROXY_PORT" \
+        </dev/null >"$PROXY_LOG_DIR/cloud-sql-proxy.log" 2>&1 &
+      if command -v pg_isready >/dev/null 2>&1; then
+        for _ in $(seq 1 20); do
+          if pg_isready -h 127.0.0.1 -p "$CLOUD_SQL_PROXY_PORT" -q; then
+            break
+          fi
+          sleep 0.5
+        done
       fi
     fi
   fi
