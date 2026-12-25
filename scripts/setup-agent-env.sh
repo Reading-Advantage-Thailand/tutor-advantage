@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+NODE_VERSION="22.24.0"
+
+# Ensure ~/.bashrc executes in non-interactive shells (e.g. via BASH_ENV)
+if [ -f "$HOME/.bashrc" ]; then
+  sed -i '/case \$- in/,/esac/d' "$HOME/.bashrc" 2>/dev/null || true
+fi
+
+# Switch to Node.js 22.24.0 when nvm is installed so npm matches package.json engines and CI
+if [ -z "${NVM_DIR:-}" ]; then
+  if [ -s "/opt/nvm/nvm.sh" ]; then
+    NVM_DIR="/opt/nvm"
+  elif [ -s "$HOME/.nvm/nvm.sh" ]; then
+    NVM_DIR="$HOME/.nvm"
+  fi
+fi
+
+if [ -n "${NVM_DIR:-}" ] && [ -s "$NVM_DIR/nvm.sh" ]; then
+  set +u
+  # shellcheck source=/dev/null
+  . "$NVM_DIR/nvm.sh"
+  if ! nvm ls "$NODE_VERSION" >/dev/null 2>&1; then
+    nvm install "$NODE_VERSION"
+  fi
+  nvm use "$NODE_VERSION"
+  nvm alias default "$NODE_VERSION" >/dev/null 2>&1 || true
+  NODE_BIN_DIR="$(dirname "$(command -v node)")"
+  if [ -w "$NVM_DIR" ] && [ -L "$NVM_DIR/current" ]; then
+    ln -sfn "$(dirname "$NODE_BIN_DIR")" "$NVM_DIR/current"
+  fi
+  set -u
+  if [ -f "$HOME/.bashrc" ]; then
+    EXPORT_LINE="export PATH=\"$NODE_BIN_DIR:\$PATH\""
+    grep -qxF "$EXPORT_LINE" "$HOME/.bashrc" || echo "$EXPORT_LINE" >> "$HOME/.bashrc"
+  fi
+fi
+
+# Install workspace dependencies, generate Prisma client, and build shared packages
+npm ci
+npx prisma generate --schema=packages/database/prisma/schema.prisma
+npm run build:packages
+
+# Ensure Playwright Chromium matches the pinned @playwright/test version
+npx playwright install chromium
+
+# Provision a local PostgreSQL 16 test database for integration tests on Linux VMs
+if [ "$(uname -s)" = "Linux" ] && [ "$(id -u)" -ne 0 ] && command -v apt-get >/dev/null 2>&1; then
+  PG_BIN="/usr/lib/postgresql/16/bin"
+  if [ ! -x "$PG_BIN/pg_ctl" ] || ! command -v psql >/dev/null 2>&1; then
+    SUDO=""
+    if command -v sudo >/dev/null 2>&1; then
+      SUDO="sudo"
+    fi
+    DEBIAN_FRONTEND=noninteractive $SUDO apt-get update
+    DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y postgresql-16 postgresql-client-16
+  fi
+
+  PGDATA="$HOME/.pgdata"
+  PGRUN="$HOME/.pgrun"
+  mkdir -p "$PGRUN"
+
+  if [ ! -f "$PGDATA/PG_VERSION" ]; then
+    "$PG_BIN/initdb" -D "$PGDATA" -U postgres --encoding=UTF8 --auth=trust
+    {
+      echo "listen_addresses = '127.0.0.1'"
+      echo "port = 5432"
+      echo "unix_socket_directories = '$PGRUN'"
+    } >> "$PGDATA/postgresql.conf"
+  fi
+
+  if ! pg_isready -h 127.0.0.1 -p 5432 -q; then
+    "$PG_BIN/pg_ctl" -D "$PGDATA" -l "$PGRUN/postgres.log" start
+    for _ in $(seq 1 30); do
+      if pg_isready -h 127.0.0.1 -p 5432 -q; then
+        break
+      fi
+      sleep 0.5
+    done
+  fi
+
+  if [ ! -f .env.integration ] && [ -f .env.integration.example ]; then
+    cp .env.integration.example .env.integration
+  fi
+
+  if [ -f .env.integration ]; then
+    TEST_DB_URL="$(grep -E '^DATABASE_URL=' .env.integration | head -n 1 | cut -d= -f2- | tr -d '\r')"
+    if [ -n "$TEST_DB_URL" ]; then
+      ADMIN_DB_URL="${TEST_DB_URL%/*}/postgres"
+      TEST_DB_NAME="${TEST_DB_URL##*/}"
+      TEST_DB_NAME="${TEST_DB_NAME%%\?*}"
+      if [[ "$TEST_DB_NAME" =~ ^[A-Za-z0-9_]+$ ]]; then
+        if ! psql "$ADMIN_DB_URL" -tAc "SELECT 1 FROM pg_database WHERE datname = '$TEST_DB_NAME'" | grep -q 1; then
+          psql "$ADMIN_DB_URL" -c "CREATE DATABASE \"$TEST_DB_NAME\";"
+        fi
+        DATABASE_URL="$TEST_DB_URL" npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+      fi
+    fi
+  fi
+fi
