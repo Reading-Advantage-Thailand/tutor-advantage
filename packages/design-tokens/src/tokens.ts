@@ -24,6 +24,7 @@ export interface VolumeDefinition {
   readonly label: string;
   readonly fontBody: string;
   readonly fontDisplay: string;
+  readonly fontReading: string;
   readonly fontMono: string;
   readonly thaiLineHeights: TokenMap;
   readonly layout: TokenMap;
@@ -507,7 +508,7 @@ export const DERIVED_ALIASES: TokenMap = {
   "--nav-active-bg": "var(--brand-soft)",
   "--surface-card-trans": "var(--surface-card)",
   "--font-thai": "var(--font-body)",
-  "--font-latin": "var(--font-body)",
+  "--font-latin": "var(--font-reading)",
 
   // shadcn aliases (solely semantic references — zero hex!)
   "--background": "var(--surface-bg)",
@@ -624,6 +625,9 @@ const STUDENT_SURFACE_DARK: TokenMap = {
 const STUDENT_FONT_BODY = `var(--font-noto-thai-looped), "Noto Sans Thai", "Sukhumvit Set", Thonburi, "Leelawadee UI", Tahoma, var(--font-system)`;
 const STUDENT_FONT_DISPLAY = `var(--font-kodchasan), var(--font-body)`;
 const TUTOR_FONT_BODY = `var(--font-noto-thai), "Sukhumvit Set", Thonburi, "Leelawadee UI", Tahoma, var(--font-system)`;
+// Beginner-friendly single-storey "a" / "g" reading face matching Primary Advantage reading passages.
+// Quicksand covers Latin only, so Thai characters fall through seamlessly to --font-body.
+const READING_FONT_STACK = `var(--font-quicksand), var(--font-body)`;
 
 export const VOLUMES: Readonly<Record<ThemeVolume, VolumeDefinition>> = {
   student: {
@@ -631,6 +635,7 @@ export const VOLUMES: Readonly<Record<ThemeVolume, VolumeDefinition>> = {
     label: "Student LIFF",
     fontBody: STUDENT_FONT_BODY,
     fontDisplay: STUDENT_FONT_DISPLAY,
+    fontReading: READING_FONT_STACK,
     fontMono: FONT_MONO_SYSTEM,
     thaiLineHeights: THAI_LINE_HEIGHTS_STANDARD,
     layout: {
@@ -690,6 +695,7 @@ export const VOLUMES: Readonly<Record<ThemeVolume, VolumeDefinition>> = {
     label: "Storytime Harmonized",
     fontBody: STUDENT_FONT_BODY,
     fontDisplay: STUDENT_FONT_DISPLAY,
+    fontReading: READING_FONT_STACK,
     fontMono: FONT_MONO_SYSTEM,
     thaiLineHeights: THAI_LINE_HEIGHTS_STANDARD,
     layout: {
@@ -797,6 +803,7 @@ export const VOLUMES: Readonly<Record<ThemeVolume, VolumeDefinition>> = {
     label: "Tutor PWA",
     fontBody: TUTOR_FONT_BODY,
     fontDisplay: STUDENT_FONT_DISPLAY,
+    fontReading: READING_FONT_STACK,
     fontMono: FONT_MONO_SYSTEM,
     thaiLineHeights: THAI_LINE_HEIGHTS_STANDARD,
     layout: {
@@ -956,6 +963,7 @@ export const VOLUMES: Readonly<Record<ThemeVolume, VolumeDefinition>> = {
     label: "Admin Console",
     fontBody: TUTOR_FONT_BODY,
     fontDisplay: "var(--font-body)",
+    fontReading: "var(--font-body)",
     fontMono: FONT_MONO_SYSTEM,
     thaiLineHeights: THAI_LINE_HEIGHTS_ADMIN,
     layout: {

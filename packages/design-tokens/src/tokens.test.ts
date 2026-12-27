@@ -6,6 +6,7 @@ import {
   ANSWER_TILE_KEYS,
   ANSWER_TILE_SHAPES,
   BRAND_CONTRAST_EXCEPTIONS,
+  DERIVED_ALIASES,
   FROZEN_LEGACY_TOKEN_NAMES,
   VOLUMES,
   getVolumeTokens,
@@ -73,5 +74,24 @@ describe("@tutor-advantage/design-tokens", () => {
   it("does not contain backdrop-filter in build-css.mjs output templates", () => {
     const buildSrc = fs.readFileSync(path.join(pkgRoot, "src/build-css.mjs"), "utf8");
     expect(buildSrc).not.toMatch(/backdrop-filter:\s*blur/i);
+  });
+
+  it("configures Quicksand reading font (--font-reading / --font-article) for learning volumes", () => {
+    expect(DERIVED_ALIASES["--font-latin"]).toBe("var(--font-reading)");
+    const buildSrc = fs.readFileSync(path.join(pkgRoot, "src/build-css.mjs"), "utf8");
+    expect(buildSrc).toContain("--font-article: var(--font-reading);");
+    expect(buildSrc).toContain("--font-reading: ${def.fontReading};");
+
+    for (const volume of ["student", "storytime", "tutor"] as const) {
+      expect(VOLUMES[volume].fontReading).toContain("--font-quicksand");
+      const cssPath = path.join(pkgRoot, `dist/${volume}.css`);
+      if (fs.existsSync(cssPath)) {
+        expect(fs.readFileSync(cssPath, "utf8")).toContain("--font-reading: var(--font-quicksand)");
+      }
+    }
+    const baseCssPath = path.join(pkgRoot, "dist/base.css");
+    if (fs.existsSync(baseCssPath)) {
+      expect(fs.readFileSync(baseCssPath, "utf8")).toContain("--font-article: var(--font-reading);");
+    }
   });
 });

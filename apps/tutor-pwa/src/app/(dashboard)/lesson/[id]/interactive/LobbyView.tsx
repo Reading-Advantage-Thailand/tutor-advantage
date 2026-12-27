@@ -232,7 +232,10 @@ export function LobbyView({
               <h1
                 id="lobby-lesson-title"
                 lang={articleTitle ? "en" : undefined}
-                className="font-heading text-[1.625rem] leading-[1.3] font-semibold text-balance-th text-fg md:text-[1.75rem]"
+                className={cn(
+                  articleTitle ? "font-article" : "font-heading",
+                  "text-[1.625rem] leading-[1.3] font-semibold text-balance-th text-fg md:text-[1.75rem]",
+                )}
               >
                 {articleTitle || t("lesson.interactive.lessonLoading")}
               </h1>

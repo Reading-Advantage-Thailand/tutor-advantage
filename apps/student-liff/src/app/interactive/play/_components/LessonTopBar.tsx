@@ -51,7 +51,7 @@ export function LessonTopBar({ phase, articleTitle, score = 0, reconnecting, rea
           <div className="min-w-0 text-center">
             <h1 className="truncate font-heading text-[17px] leading-[1.35] font-semibold text-fg">{t("interactivePlay.topBarTitle")}</h1>
             {articleTitle ? (
-              <p lang="en" className="truncate text-[13px] leading-[1.4] text-fg-muted">
+              <p lang="en" className="font-article truncate text-[13px] leading-[1.4] text-fg-muted">
                 {articleTitle}
               </p>
             ) : null}

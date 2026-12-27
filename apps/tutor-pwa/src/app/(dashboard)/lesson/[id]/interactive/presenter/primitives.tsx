@@ -148,7 +148,7 @@ export function OptionTile({
       <AnswerBadge letter={letter} />
       <span
         lang={lang}
-        className="min-w-0 flex-1 text-xl leading-[1.4] font-semibold break-words whitespace-normal lg:text-[1.625rem] xl:text-[1.875rem]"
+        className="font-article min-w-0 flex-1 text-xl leading-[1.4] font-semibold break-words whitespace-normal lg:text-[1.625rem] xl:text-[1.875rem]"
       >
         {children}
       </span>
@@ -174,15 +174,16 @@ export function OptionTile({
 }
 
 /**
- * The question on the stage: Kodchasan 600 /1.3, 28 → 36 on laptops → 44 at
- * 1080p. An h2 under the phase bar's h1 (the phase name).
+ * The question on the stage: Quicksand reading face (--font-reading) with
+ * Noto Sans Thai fallback, 600 /1.3, 28 → 36 on laptops → 44 at 1080p.
+ * An h2 under the phase bar's h1 (the phase name).
  */
 export function StageQuestion({ children, className, lang }: { children: ReactNode; className?: string; lang?: string }) {
   return (
     <h2
       lang={lang}
       className={cn(
-        "font-heading text-[1.75rem] leading-[1.3] font-semibold break-words text-balance-th text-fg xl:text-[2.25rem] 2xl:text-[2.75rem]",
+        "font-article text-[1.75rem] leading-[1.3] font-semibold break-words text-balance-th text-fg xl:text-[2.25rem] 2xl:text-[2.75rem]",
         className,
       )}
     >

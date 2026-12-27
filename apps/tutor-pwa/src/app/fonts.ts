@@ -21,3 +21,12 @@ export const notoThai = localFont({
   variable: "--font-noto-thai",
   fallback: ["Sukhumvit Set", "Thonburi", "Leelawadee UI", "Tahoma", "sans-serif"],
 });
+
+export const quicksand = localFont({
+  src: "../../public/fonts/Quicksand-Variable.woff2",
+  weight: "400 700",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-quicksand",
+});

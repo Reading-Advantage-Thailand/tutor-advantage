@@ -244,11 +244,11 @@ function ReviewAnswers({ answers }: { answers: SessionAnswer[] }) {
                     a.isCorrect === false ? "border-clay-rim bg-surface-muted text-fg" : "border-success-border bg-success-bg text-success-fg",
                   )}
                 >
-                  <span className="font-semibold">{t("articleReader.answerPrefix")}:</span> <span lang="en">{a.answerText || "—"}</span>
+                  <span className="font-semibold">{t("articleReader.answerPrefix")}:</span> <span lang="en" className={latinText}>{a.answerText || "—"}</span>
                 </p>
                 {a.isCorrect === false && a.correctAnswer ? (
                   <p className="max-w-full min-w-0 rounded-lg border-[1.5px] border-success-border bg-success-bg px-3.5 py-2 text-sm leading-[1.6] break-words text-success-fg [overflow-wrap:anywhere]">
-                    <span className="font-semibold">{t("articleReader.solutionPrefix")}:</span> <span lang="en">{a.correctAnswer}</span>
+                    <span className="font-semibold">{t("articleReader.solutionPrefix")}:</span> <span lang="en" className={latinText}>{a.correctAnswer}</span>
                   </p>
                 ) : null}
               </div>
@@ -304,7 +304,7 @@ export function ArticleReaderView({ data, paragraphs, speechSupported, readAloud
                     {mode === "review" ? t("articleReader.reviewChip") : t("articleReader.preClassChip")}
                   </Chip>
                 </div>
-                <h2 id="article-title" lang="en" className="mt-1.5 font-heading text-[24px] leading-[1.3] font-bold text-balance break-words text-fg">
+                <h2 id="article-title" lang="en" className="mt-1.5 font-article text-[24px] leading-[1.3] font-bold text-balance break-words text-fg">
                   {article.title}
                 </h2>
               </div>

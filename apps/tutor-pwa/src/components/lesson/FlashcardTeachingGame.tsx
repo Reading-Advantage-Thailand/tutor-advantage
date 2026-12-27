@@ -90,7 +90,10 @@ export function FlashcardTeachingGame({ words = [], participants, answered, onSp
               {flipped ? <Sparkles aria-hidden="true" className="size-5" /> : <BookOpen aria-hidden="true" className="size-5" />}
               {flipped ? t("lesson.live.flashcardMeaning") : t("lesson.live.flashcardWord")}
             </span>
-            <span className={cn("font-bold leading-tight", flipped ? "text-4xl text-fg xl:text-5xl" : "text-5xl text-fg xl:text-7xl")}>
+            <span
+              lang={flipped ? undefined : "en"}
+              className={cn("font-bold leading-tight", flipped ? "text-4xl text-fg xl:text-5xl" : "font-article text-5xl text-fg xl:text-7xl")}
+            >
               {flipped ? meaningText(current) : wordText(current, index)}
             </span>
             <span className="mt-6 text-sm text-fg-subtle">

@@ -9,6 +9,10 @@
  */
 import React from "react";
 import { getArcadeRoundDuration } from "@tutor-advantage/lesson-arcade";
+import {
+  buildScrambledSentenceWords,
+  splitSentenceWords,
+} from "@tutor-advantage/shared-config/dist/sentenceOrder";
 import { Check, Gamepad2, GraduationCap, Lock, Scale, Timer, Trophy, Vote, WifiOff, X } from "lucide-react";
 import { Chip, IconTile, UserAvatar } from "@/components/app";
 import { TeachingGameStage, isTeachingGameId } from "@/components/lesson/teachingGameRegistry";
@@ -95,13 +99,21 @@ export function buildGameContent(articleData: any, category: Category) {
     category === "vocabulary"
       ? demoWord?.definition?.th || demoWord?.translation || demoWord?.meaning || demoPrompt
       : String(articleSentences[0]?.sentences || articleSentences[0]?.text || articleSentences[0] || "Students read together");
+  const demoCorrectText = String(demoCorrectAnswer);
+  const demoScrambled =
+    category === "sentence"
+      ? buildScrambledSentenceWords(splitSentenceWords(demoCorrectText), "demo", demoCorrectText).join(" ")
+      : "";
   const demoAnswers = Array.from(
     new Set(
       [
-        demoCorrectAnswer,
+        demoCorrectText,
         ...(category === "vocabulary"
           ? articleWords.slice(1, 3).map((word) => word?.definition?.th || word?.translation || word?.meaning || word?.vocabulary)
-          : [String(demoCorrectAnswer).split(" ").reverse().join(" "), "Teacher together read students"]),
+          : [
+              demoScrambled && demoScrambled !== demoCorrectText ? demoScrambled : null,
+              "Teacher together read students",
+            ]),
       ].filter(Boolean),
     ),
   ).slice(0, 3) as string[];
@@ -348,7 +360,7 @@ export function GamePhaseStage({
             </div>
             <div className="rounded-(--radius-card) bg-surface-muted p-5">
               <p className="text-sm text-fg-muted">{t("lesson.live.example")}</p>
-              <p className="mt-1 font-heading text-[1.75rem] leading-[1.3] font-semibold text-fg xl:text-[2.25rem]">{content.demoPrompt}</p>
+              <p className="mt-1 font-article text-[1.75rem] leading-[1.3] font-semibold text-fg xl:text-[2.25rem]">{content.demoPrompt}</p>
               <div className="mt-4 grid gap-2 sm:grid-cols-3">
                 {content.demoAnswers.map((answer) => {
                   const selected = teacherDemoAnswer === answer;
@@ -374,7 +386,7 @@ export function GamePhaseStage({
                           <X aria-hidden="true" className="size-5 shrink-0" />
                         )
                       ) : null}
-                      <span className="min-w-0 flex-1">{answer}</span>
+                      <span className="font-article min-w-0 flex-1">{answer}</span>
                     </button>
                   );
                 })}

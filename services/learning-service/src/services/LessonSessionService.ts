@@ -1,4 +1,4 @@
-import { logger } from "@tutor-advantage/shared-config";
+import { logger, pickSentenceOrderIndex } from "@tutor-advantage/shared-config";
 import { v4 as uuidv4 } from "uuid";
 
 export interface SessionParticipant {
@@ -398,17 +398,7 @@ export interface PairPayload {
 }
 
 function getRandomLongSentenceIndex(sentences: any[]): number {
-  if (!sentences?.length) return 0;
-  const validIndices = sentences
-    .map((s, i) => {
-      const txt = typeof s === 'object' ? s.sentences : s;
-      const wordCount = String(txt || "").trim().split(/\s+/).length;
-      return wordCount >= 4 ? i : -1;
-    })
-    .filter(idx => idx !== -1);
-  
-  const source = validIndices.length > 0 ? validIndices : sentences.map((_, i) => i);
-  return source[Math.floor(Math.random() * source.length)];
+  return pickSentenceOrderIndex(sentences || []);
 }
 
 function getRandomIndex(count: number, excludedIndex?: number): number {

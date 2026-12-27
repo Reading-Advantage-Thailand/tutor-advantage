@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildSentenceOrderOptions } from "@tutor-advantage/shared-config/dist/sentenceOrder";
 import {
   buildComprehensionQuestion,
   buildFillBlankQuestion,
@@ -87,6 +88,58 @@ describe("question builders", () => {
     if (model.kind !== "choice") throw new Error("expected choice");
     expect(model.options[model.correct]).toBe("Mina lives on Maple Street.");
     expect(model.question).toContain(" / ");
+  });
+
+  it("never shows a scrambled prompt or distractor matching the original sentence across 200 seeds", () => {
+    const target = "Pip feels the rug.";
+    const pipArticle = { ...article, sentences: [{ sentences: target }] };
+    const normalize = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ");
+    const targetNorm = normalize(target);
+
+    for (let i = 0; i < 200; i++) {
+      const sessionId = i === 0 ? "be43cd92-eac0-4071-9861-4c6b8de0623a" : `pip-session-${i}`;
+      const model = buildSentenceOrderQuestion({ ...ctx, articleData: pipArticle, sessionId });
+      expect(model.kind).toBe("choice");
+      if (model.kind !== "choice") continue;
+
+      const serverBuilt = buildSentenceOrderOptions(target, sessionId);
+      expect(serverBuilt).not.toBeNull();
+      expect(model.correct).toBe(serverBuilt?.correctLabel);
+      expect(Object.values(model.options)).toEqual(serverBuilt?.shuffledOptions);
+      expect(model.options[model.correct]).toBe(target);
+      const values = Object.values(model.options);
+      expect(values).toHaveLength(4);
+      expect(new Set(values.map(normalize)).size).toBe(4);
+
+      const scrambledPart = model.question.split(": ").slice(1).join(": ");
+      const scrambledAsSentence = scrambledPart.split(" / ").join(" ");
+      expect(normalize(scrambledAsSentence)).not.toBe(targetNorm);
+      for (const [key, opt] of Object.entries(model.options)) {
+        if (key !== model.correct) {
+          expect(normalize(opt)).not.toBe(targetNorm);
+          expect(normalize(scrambledAsSentence)).not.toBe(normalize(opt));
+        }
+      }
+    }
+  });
+
+  it("returns empty when a sentence cannot be scrambled and handles repeated-word sentences safely", () => {
+    const tooShort = buildSentenceOrderQuestion({
+      ...ctx,
+      articleData: { ...article, sentences: [{ sentences: "Wow!" }] },
+    });
+    expect(tooShort.kind).toBe("empty");
+
+    const repeated = buildSentenceOrderQuestion({
+      ...ctx,
+      articleData: { ...article, sentences: [{ sentences: "Sometimes happy, sometimes sad." }] },
+    });
+    expect(repeated.kind).toBe("choice");
+    if (repeated.kind === "choice") {
+      expect(repeated.options[repeated.correct]).toBe("Sometimes happy, sometimes sad.");
+      expect(Object.values(repeated.options)).toHaveLength(4);
+      expect(new Set(Object.values(repeated.options).map((o) => o.toLowerCase())).size).toBe(4);
+    }
   });
 });
 

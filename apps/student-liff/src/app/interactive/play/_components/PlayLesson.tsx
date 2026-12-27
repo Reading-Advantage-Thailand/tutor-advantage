@@ -22,6 +22,11 @@ import { PaymentRequiredScreen } from '@/components/lesson/PaymentRequiredScreen
 import { getPhaseMeta } from '@/components/lesson/phaseMeta';
 import { getGameById, getGameTutorial } from '@/lib/liveLessonGames';
 import { isLessonArcadeGame } from '@tutor-advantage/lesson-arcade';
+import {
+  buildScrambledSentenceWords,
+  buildSentenceOrderOptions,
+  splitSentenceWords,
+} from '@tutor-advantage/shared-config/dist/sentenceOrder';
 import type { LessonGameResult } from '@/lib/games/lessonGameResult';
 import type { GameResultPayload } from '@/hooks/useLessonSocket';
 import { RoundReviewList } from '@/components/lesson/RoundReviewList';
@@ -581,7 +586,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
       }
       return (
         <div className={cn(cardClass, 'px-[18px] py-4')}>
-          <p lang="en" className="text-[17px] leading-[1.7] whitespace-pre-line text-fg">{body}</p>
+          <p lang="en" className="font-article text-[17px] leading-[1.7] whitespace-pre-line text-fg">{body}</p>
         </div>
       );
     };
@@ -636,7 +641,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
                 return (
                   <li key={i} className="flex items-start gap-3 rounded-lg bg-surface-muted px-3.5 py-3">
                     <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] leading-none font-semibold text-brand-soft-fg tabular-nums">{i + 1}</span>
-                    <span lang="en" className="text-base leading-[1.7] text-fg">{text}</span>
+                    <span lang="en" className="font-article text-base leading-[1.7] text-fg">{text}</span>
                   </li>
                 );
               })}
@@ -665,17 +670,30 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
       });
     }
     return sentences.slice(0, 5).map((sentence, index) => {
-      const text = typeof sentence === "object" ? sentence.sentences : sentence;
-      const parts = String(text).split(" ").filter(Boolean);
-      const rotated = parts.length > 1 ? [...parts.slice(1), parts[0]].join(" ") : String(text);
-      const reversed = parts.length > 1 ? [...parts].reverse().join(" ") : String(text);
+      const text = String(typeof sentence === "object" ? sentence.sentences : sentence).trim();
+      const built = buildSentenceOrderOptions(text, `${sessionData?.sessionId || "quick"}-${index}`);
+      if (built) {
+        const distractors = built.optionsArray.slice(1);
+        const scrambled = buildScrambledSentenceWords(
+          built.words,
+          `${sessionData?.sessionId || "quick"}-${index}`,
+          built.targetSentence,
+          distractors,
+        );
+        return {
+          prompt: scrambled.join(" / "),
+          answer: built.targetSentence,
+          options: built.shuffledOptions,
+        };
+      }
+      const parts = splitSentenceWords(text);
       const otherSentence = sentences
-        .map((item) => String(typeof item === "object" ? item.sentences : item))
-        .find((item) => item && item !== String(text));
+        .map((item) => String(typeof item === "object" ? item.sentences : item).trim())
+        .find((item) => item && item !== text);
       return {
-        prompt: parts.length > 1 ? [...parts].reverse().join(" / ") : `Sentence ${index + 1}`,
-        answer: String(text),
-        options: shuffle([String(text), rotated, reversed, otherSentence || `${String(text)}.`]).slice(0, 4),
+        prompt: parts.length > 1 ? buildScrambledSentenceWords(parts, `quick-${index}`, text).join(" / ") : `Sentence ${index + 1}`,
+        answer: text,
+        options: shuffle(Array.from(new Set([text, otherSentence].filter(Boolean) as string[]))),
       };
     });
   };
@@ -917,7 +935,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
             </span>
             <div className="min-w-0 flex-1 rounded-lg bg-surface-muted px-3.5 py-3">
               <p className="text-xs leading-[1.5] text-fg-muted tabular-nums">{t("interactivePlay.quickGameQuestionPrefix")} {activeIndex + 1} / {Math.max(questions.length, 1)}</p>
-              <p className="mt-0.5 text-base leading-[1.6] font-semibold break-words text-fg">{activeQuestion?.prompt || t("interactivePlay.ready")}</p>
+              <p className="font-article mt-0.5 text-base leading-[1.6] font-semibold break-words text-fg">{activeQuestion?.prompt || t("interactivePlay.ready")}</p>
             </div>
           </div>
           <div className="mt-4">
@@ -935,7 +953,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
                   <span aria-hidden="true">{gameSelections[index] === question.answer ? <CheckCircle2 className="size-5 text-success-fg" strokeWidth={2.4} /> : <XCircle className="size-5 text-fg-muted" strokeWidth={2.4} />}</span>
                 )}
               </div>
-              <p className="mt-0.5 text-[15px] leading-[1.6] font-semibold text-fg">{question.prompt}</p>
+              <p className="font-article mt-0.5 text-[15px] leading-[1.6] font-semibold text-fg">{question.prompt}</p>
               <div className="mt-3 grid gap-2">
                 {question.options.map((option) => (
                   <button
@@ -948,7 +966,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
                     disabled={phaseReadOnly}
                     aria-pressed={gameSelections[index] === option}
                     className={cn(
-                      'clay-press min-h-11 rounded-[14px] border-2 px-3.5 py-2.5 text-left text-sm leading-[1.5] font-semibold disabled:opacity-45 disabled:shadow-none',
+                      'clay-press font-article min-h-11 rounded-[14px] border-2 px-3.5 py-2.5 text-left text-sm leading-[1.5] font-semibold disabled:opacity-45 disabled:shadow-none',
                       gameSelections[index] === option
                         ? 'border-brand-fg bg-brand-soft text-brand-soft-fg shadow-[0_var(--ledge-sm)_0_var(--brand-soft-border)]'
                         : 'border-field-border bg-surface text-fg shadow-[0_var(--ledge-sm)_0_var(--clay-ledge)]',
@@ -1072,7 +1090,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
                       <Bookmark aria-hidden="true" className="mt-1 size-6 shrink-0 text-info-fg" strokeWidth={2.2} />
                     )}
                     <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <span lang="en" className={cn('text-lg leading-[1.6] font-semibold', isFlagged ? 'text-brand-soft-fg' : 'text-fg')}>
+                      <span lang="en" className={cn('font-article text-lg leading-[1.6] font-semibold', isFlagged ? 'text-brand-soft-fg' : 'text-fg')}>
                         {text}
                       </span>
                       {count > 0 && (
@@ -1106,7 +1124,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
                 <AiPendingCard />
               ) : (
                 <PhaseCard icon={PenLine} tone="blue" title={t("interactivePlay.writingTaskTitle")}>
-                  <p className="text-base leading-[1.6] font-semibold text-fg">{prompt}</p>
+                  <p className="font-article text-base leading-[1.6] font-semibold text-fg">{prompt}</p>
                   <div className="rounded-lg bg-surface-muted px-3.5 py-3">
                     <p className="text-sm leading-[1.5] font-semibold text-fg">{t("interactivePlay.framesTitle")}</p>
                     <p className="mt-0.5 text-[13px] leading-[1.6] text-fg-muted">{t("interactivePlay.framesHint")}</p>
@@ -1117,7 +1135,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
                           key={f}
                           lang="en"
                           onClick={() => setWritingDraft((prev) => (prev ? prev.replace(/\s*$/, ' ') : '') + f.replace('…', '') + ' ')}
-                          className="clay-press min-h-11 rounded-full border-[1.5px] border-field-border bg-surface px-4 text-sm leading-[1.5] font-medium text-fg shadow-[0_var(--ledge-sm)_0_var(--clay-ledge)]"
+                          className="clay-press font-article min-h-11 rounded-full border-[1.5px] border-field-border bg-surface px-4 text-sm leading-[1.5] font-medium text-fg shadow-[0_var(--ledge-sm)_0_var(--clay-ledge)]"
                         >
                           {f}
                         </button>
@@ -1251,7 +1269,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
                     id="mcq-question"
                     lang={currentPhase === LESSON_PHASE.COMPREHENSION ? "en" : undefined}
                     className={cn(
-                      "mt-2.5 mb-1.5 font-heading text-[23px] leading-[1.4] font-bold break-words text-fg",
+                      "mt-2.5 mb-1.5 font-article text-[23px] leading-[1.4] font-bold break-words text-fg",
                       // Balance English questions; Thai templates wrap naturally (balance splits "คำ|ว่า").
                       currentPhase === LESSON_PHASE.COMPREHENSION && "text-balance",
                     )}
@@ -1327,7 +1345,7 @@ function PlayLesson({ onReconnect }: { onReconnect: () => void }) {
             ) : (
               /* Input form */
               <PhaseCard icon={PenLine} tone="purple" title={t("interactivePlay.textAnswerFallback")}>
-                <p className="text-base leading-[1.6] font-semibold text-fg">
+                <p className="font-article text-base leading-[1.6] font-semibold text-fg">
                   {(() => {
                     const idx = sessionData?.phaseSelectedIndices?.[currentPhase] || 0;
                     return articleData?.shortAnswerQuestions?.[idx]?.question || t("interactivePlay.textAnswerFallback");

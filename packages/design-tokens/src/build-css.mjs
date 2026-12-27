@@ -65,6 +65,7 @@ ${formatDeclarations(EASING)}
 @theme inline {
   --font-sans: var(--font-body);
   --font-heading: var(--font-display);
+  --font-article: var(--font-reading);
   --font-mono: var(--font-mono-system);
 
   --color-brand-50: var(--brand-50);
@@ -462,6 +463,7 @@ ${formatDeclarations(def.thaiLineHeights)}
   color-scheme: ${def.light.colorScheme};
   --font-body: ${def.fontBody};
   --font-display: ${def.fontDisplay};
+  --font-reading: ${def.fontReading};
   --font-mono-system: ${def.fontMono};
 ${formatDeclarations(def.layout)}
 ${formatDeclarations(def.light.tokens)}

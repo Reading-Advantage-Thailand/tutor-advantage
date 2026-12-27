@@ -15,3 +15,4 @@ export * from "./tutorIdentity";
 export * from "./piiCrypto";
 export * from "./passportMrz";
 export * from "./storytimeCatalog";
+export * from "./sentenceOrder";

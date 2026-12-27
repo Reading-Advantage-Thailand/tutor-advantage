@@ -89,7 +89,7 @@ function LessonBar({ exitHref, exitLabel }: { exitHref: string; exitLabel: strin
         <span className="sr-only sm:hidden">{exitLabel}</span>
       </Link>
       <span aria-hidden="true" className="h-5 w-px shrink-0 bg-hairline" />
-      <p className="min-w-0 flex-1 truncate px-1 text-[0.9375rem] font-semibold text-fg">{title ?? t("shell.lessonMode")}</p>
+      <p className="font-article min-w-0 flex-1 truncate px-1 text-[0.9375rem] font-semibold text-fg">{title ?? t("shell.lessonMode")}</p>
       <div id={ACTIONS_SLOT_ID} className="flex shrink-0 items-center gap-1.5" />
       {supported ? (
         <button

@@ -124,7 +124,7 @@ function GuideQuestionCard({
   return (
     <div data-tour-target={dataTourTarget} className={`rounded-(--radius-ctl) border border-clay-rim bg-surface p-3 ${className}`}>
       <div className="flex items-start gap-2">
-        <p className={`flex-1 font-semibold text-fg ${large ? "text-[clamp(16px,1.12vw,21px)] leading-snug" : "text-base leading-snug"}`}>
+        <p lang="en" className={`font-article flex-1 font-semibold text-fg ${large ? "text-[clamp(16px,1.12vw,21px)] leading-snug" : "text-base leading-snug"}`}>
           {label}. {question}
         </p>
         {onSpeak && (
@@ -1061,7 +1061,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
             {articleData.genre ? <Chip>{String(articleData.genre)}</Chip> : null}
             {articleData?.content_provider !== "PRIMARY_ADVANTAGE" && displayCefr ? <Chip tone="brand">CEFR {displayCefr}</Chip> : null}
           </div>
-          <h2 lang="en" className="font-heading text-[2rem] leading-[1.3] font-semibold text-balance-th text-fg xl:text-[2.75rem]">{articleData.title}</h2>
+          <h2 lang="en" className="font-article text-[2rem] leading-[1.3] font-semibold text-balance-th text-fg xl:text-[2.75rem]">{articleData.title}</h2>
           <p className="line-clamp-3 text-lg leading-[1.7] text-fg-muted">
             {articleData.translated_summary?.th?.[0] ||
               articleData.summary ||
@@ -1147,8 +1147,8 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
             </h3>
             <p
               className={isFullscreen
-                ? "flex-1 text-[clamp(15px,1.15vw,21px)] font-medium leading-[1.82] text-fg"
-                : "text-lg font-medium leading-[1.9] text-fg xl:text-xl"}
+                ? "font-article flex-1 text-[clamp(15px,1.15vw,21px)] font-medium leading-[1.82] text-fg"
+                : "font-article text-lg font-medium leading-[1.9] text-fg xl:text-xl"}
               lang="en"
             >
               {highlightPassage(articleData.passage)}
@@ -1213,7 +1213,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
                     </span>
                     <div className={`min-w-0 ${isFullscreen ? "col-span-2 col-start-1 pl-8 pr-2" : "sm:pr-4"}`}>
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <p className="break-words text-lg font-bold text-fg">
+                        <p lang="en" className="font-article break-words text-lg font-bold text-fg">
                           {String(wordText)}
                         </p>
                         {partOfSpeech && (
@@ -1223,7 +1223,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
                         )}
                       </div>
                       {defEn && (
-                        <p className={`mt-1 break-words text-sm text-fg-muted ${isFullscreen ? "leading-snug" : "leading-relaxed"}`}>
+                        <p lang="en" className={`font-article mt-1 break-words text-sm text-fg-muted ${isFullscreen ? "leading-snug" : "leading-relaxed"}`}>
                           {defEn}
                         </p>
                       )}
@@ -1293,12 +1293,12 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
             <div data-tour-target="phase-5-passage" className={`flex h-full min-h-0 flex-col rounded-(--radius-card) border border-clay-rim bg-surface shadow-card ${isFullscreen ? "overflow-hidden p-5" : "p-5 sm:p-6"}`}>
               <h3 className={`flex items-center gap-2 text-base font-semibold text-fg ${isFullscreen ? "mb-2" : "mb-3"}`}>
                 <BookOpen aria-hidden="true" className="size-5 text-brand-fg" />
-                {articleData.title}
+                <span lang="en" className="font-article">{articleData.title}</span>
               </h3>
               <p
                 className={isFullscreen
-                  ? "flex-1 text-[clamp(15px,1.06vw,20px)] font-medium leading-[1.82] text-fg"
-                  : "text-lg font-medium leading-[1.9] text-fg xl:text-xl"}
+                  ? "font-article flex-1 text-[clamp(15px,1.06vw,20px)] font-medium leading-[1.82] text-fg"
+                  : "font-article text-lg font-medium leading-[1.9] text-fg xl:text-xl"}
                 lang="en"
               >
                 {articleData.passage}
@@ -1510,7 +1510,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
                           className={`flex-1 rounded-(--radius-ctl) border border-clay-rim border-l-4 p-4 shadow-card ${c} ${isFullscreen ? "min-h-0" : ""}`}
                         >
                           <div className="flex items-start gap-2">
-                            <p className={`min-w-0 flex-1 font-semibold text-fg ${isFullscreen ? "text-[clamp(15px,1vw,19px)] leading-snug" : "text-lg leading-relaxed"}`}>
+                            <p lang="en" className={`font-article min-w-0 flex-1 font-semibold text-fg ${isFullscreen ? "text-[clamp(15px,1vw,19px)] leading-snug" : "text-lg leading-relaxed"}`}>
                             {highlightVocab(String(sentenceText))}
                             </p>
                             <button
@@ -1553,7 +1553,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
               {t("lesson.live.passageReference")}
             </h3>
             <div className={`rounded-(--radius-card) border border-clay-rim bg-surface shadow-card ${isFullscreen ? "flex min-h-0 flex-1 flex-col overflow-hidden p-5" : "p-5 sm:p-6 lg:max-h-[62vh] lg:overflow-y-auto"}`}>
-              <p className={isFullscreen ? "flex-1 text-[clamp(15px,1vw,19px)] leading-[1.8] text-fg" : "text-lg leading-[1.9] text-fg"}>
+              <p lang="en" className={isFullscreen ? "font-article flex-1 text-[clamp(15px,1vw,19px)] leading-[1.8] text-fg" : "font-article text-lg leading-[1.9] text-fg"}>
                 {articleData.passage}
               </p>
               {renderThaiPassageCard(
@@ -1831,7 +1831,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
         <div data-tour-target="phase-3-reading-passage" className={isFullscreen ? "flex-1 overflow-y-auto pb-36" : "flex-1"}>
           {/* Header */}
           <div className="mx-auto mb-4 w-full max-w-[1500px]">
-            <h2 lang="en" className="mb-1 font-heading text-[1.75rem] leading-[1.3] font-semibold text-balance-th text-fg xl:text-[2.25rem]">
+            <h2 lang="en" className="mb-1 font-article text-[1.75rem] leading-[1.3] font-semibold text-balance-th text-fg xl:text-[2.25rem]">
               {articleData.title}
             </h2>
             {articleData.genre && articleData?.content_provider !== "PRIMARY_ADVANTAGE" && (
@@ -1880,7 +1880,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
                     <ChevronRight aria-hidden="true" className="size-4" />
                   </button>
                 </div>
-                <p className="text-xl leading-[1.9] xl:text-2xl xl:leading-[1.85]">
+                <p className="font-article text-xl leading-[1.9] xl:text-2xl xl:leading-[1.85]">
                   {primaryReadingGroup.length > 0
                     ? primaryReadingGroup.map(({ idx, text }) => renderSentence(idx, text))
                     : rawParagraphs[primaryReadingPageIndex]}
@@ -1895,7 +1895,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
             {readableParagraphGroups.map((group, pIdx) => (
               <p
                 key={pIdx}
-                className="mb-5 text-xl leading-[1.9] last:mb-0 xl:text-2xl xl:leading-[1.85]"
+                className="font-article mb-5 text-xl leading-[1.9] last:mb-0 xl:text-2xl xl:leading-[1.85]"
               >
                 {group.length > 0 ? (
                   group.map(({ idx, text, ts }) => {
@@ -1963,7 +1963,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
                 className="max-w-md rounded-(--radius-card) border border-clay-rim bg-surface-elevated px-4 py-3 shadow-popover"
                 lang="en"
               >
-                <p className="text-base font-semibold leading-snug text-fg">
+                <p className="font-article text-base font-semibold leading-snug text-fg">
                   {activeEnText}
                 </p>
                 {activeThText ? (
@@ -2096,7 +2096,7 @@ export const ArticleDisplay: React.FC<ArticleDisplayProps> = ({
     <div className="flex-1 flex flex-col items-center py-8 px-6 w-full">
       {articleData.passage && (
         <div className="w-full max-w-4xl rounded-(--radius-card) border border-clay-rim bg-surface p-8 shadow-card">
-          <p className="text-xl font-medium leading-[2] text-fg">
+          <p lang="en" className="font-article text-xl font-medium leading-[2] text-fg">
             {articleData.passage}
           </p>
           {renderThaiPassageCard("mt-6")}

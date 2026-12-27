@@ -834,6 +834,28 @@ export function spawnSentenceWords(
   }));
   separateOrbs(spots, keepOuts, random);
 
+  // For short sentences (e.g. 3–4 words), a random cell assignment can land in
+  // reading order (top-to-bottom, left-to-right). Swap two distinct-word spots
+  // so the layout never gives away the sentence order.
+  if (sentenceWords.length >= 2) {
+    const normalize = (word: string) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").toLowerCase();
+    const orderByPosition = spots
+      .map((spot, index) => ({ spot, index }))
+      .sort((a, b) => a.spot.y - b.spot.y || a.spot.x - b.spot.x)
+      .map((entry) => entry.index);
+    const matchesSentenceOrder = orderByPosition.every(
+      (wordIdx, pos) => normalize(sentenceWords[wordIdx]) === normalize(sentenceWords[pos]),
+    );
+    if (matchesSentenceOrder) {
+      const swapIndex = sentenceWords.findIndex(
+        (word, idx) => idx > 0 && normalize(word) !== normalize(sentenceWords[0]),
+      );
+      if (swapIndex > 0) {
+        [spots[0], spots[swapIndex]] = [spots[swapIndex], spots[0]];
+      }
+    }
+  }
+
   return sentenceWords.map((word, index) => ({
     id: generateId(),
     x: spots[index].x,

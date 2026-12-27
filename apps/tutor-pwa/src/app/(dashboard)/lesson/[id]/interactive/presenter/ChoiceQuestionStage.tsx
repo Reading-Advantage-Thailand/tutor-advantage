@@ -2,7 +2,7 @@
 
 /**
  * A–D question phases (7, 9, 11, 12) on the presenter (patterns.md T10): the
- * question panel (Kodchasan, speak button), the four answer tiles 2×2 (max
+ * question panel (reading face, speak button), the four answer tiles 2×2 (max
  * 1400 wide) and "ส่งแล้ว 8 / 12 คน" while students answer, with the roster
  * on the right. The reveal shows the answer key and accuracy, the same tiles
  * with the correct one ringed and labelled "ถูกต้อง" (the others at .45),
@@ -116,7 +116,7 @@ export function ChoiceQuestionStage({
               </span>
               <div className="min-w-0 flex-1">
                 <StageEyebrow>{t("lesson.interactive.correctAnswer")}</StageEyebrow>
-                <p className="mt-0.5 text-2xl leading-[1.35] font-semibold break-words text-fg xl:text-[1.75rem]">
+                <p className="mt-0.5 font-article text-2xl leading-[1.35] font-semibold break-words text-fg xl:text-[1.75rem]">
                   <span className="font-heading text-success-fg">{model.correct}</span> · {model.options[model.correct]}
                 </p>
               </div>

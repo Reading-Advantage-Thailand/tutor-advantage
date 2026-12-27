@@ -3,7 +3,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { t } from "@/lib/i18n";
 import { DevToolbar } from "@/components/dev/DevToolbar";
-import { kodchasan, notoThai } from "./fonts";
+import { kodchasan, notoThai, quicksand } from "./fonts";
 
 export const viewport: Viewport = {
   // Browser chrome matches the app bar (--surface-nav light / dark).
@@ -34,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={`${kodchasan.variable} ${notoThai.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="th" className={`${kodchasan.variable} ${notoThai.variable} ${quicksand.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
         {process.env.NODE_ENV === "development" && (
           <script

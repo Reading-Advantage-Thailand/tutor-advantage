@@ -205,7 +205,7 @@ export function StorytimeQuestions({
       className="flex flex-col gap-4 [@media(max-height:500px)]:gap-2"
     >
       <div className="flex flex-col gap-2 [@media(max-height:500px)]:gap-1">
-        <p className="text-lg font-semibold [@media(max-height:500px)]:text-base" lang="en">
+        <p className="font-article text-lg font-semibold [@media(max-height:500px)]:text-base" lang="en">
           {question.ask.en}
         </p>
         {question.ask.th.trim() ? (

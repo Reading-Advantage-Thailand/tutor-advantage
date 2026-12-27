@@ -3,8 +3,8 @@
 /**
  * Free-text phases: 8 guided response (AI-scored), 13 guided writing
  * (AI-scored), 15 language questions (AI answers), 16 reflection. Same stage
- * language as the A–D questions: a prompt panel with the question in
- * Kodchasan and a speak button, "ส่งแล้ว n / N คน", the roster on the right;
+ * language as the A–D questions: a prompt panel with the question in the
+ * reading face and a speak button, "ส่งแล้ว n / N คน", the roster on the right;
  * AI score results as a chart + tone wells (the "needs work" count neutral,
  * never red, since children see the projector).
  */
@@ -297,7 +297,7 @@ export function LanguageQuestionsStage(common: WrittenStageCommon) {
                       className="flex min-h-14 w-full items-start gap-3 rounded-(--radius-ctl) px-4 py-3 text-left text-lg leading-[1.45] text-fg transition-colors duration-(--duration-fast) enabled:hover:bg-row-hover disabled:cursor-default xl:text-xl"
                     >
                       <IconTile icon={MessageCircleQuestion} tone="orange" size="sm" />
-                      <span className="min-w-0 flex-1 self-center">{q.text}</span>
+                      <span className="font-article min-w-0 flex-1 self-center">{q.text}</span>
                       {q.languageAnswer && !preparationMode ? (
                         <span className="inline-flex shrink-0 items-center gap-1 self-center text-sm font-semibold text-brand-fg">
                           {open ? t("lesson.live.hideAiAnswer") : t("lesson.live.showAiAnswer")}
@@ -364,7 +364,7 @@ export function ReflectionStage(common: WrittenStageCommon) {
                   return (
                     <div key={answer.studentId} className="rounded-(--radius-ctl) bg-surface-muted px-4 py-3">
                       <p className="text-sm font-semibold text-fg-muted">{answer.name}</p>
-                      <p className="mt-0.5 text-base leading-relaxed text-fg">{text || "-"}</p>
+                      <p className="font-article mt-0.5 text-base leading-relaxed text-fg">{text || "-"}</p>
                     </div>
                   );
                 })}

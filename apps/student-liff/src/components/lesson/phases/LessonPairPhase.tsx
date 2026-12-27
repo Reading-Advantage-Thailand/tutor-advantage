@@ -78,7 +78,7 @@ export function LessonPairPhase({
         <h3 className="mb-3 font-heading text-base leading-[1.45] font-semibold text-fg">{t("interactivePlay.pairStartersTitle")}</h3>
         <ul className="flex flex-col gap-2">
           {starters.map((starter) => (
-            <li key={starter} lang="en" className="flex items-start gap-2.5 rounded-lg bg-surface-muted px-3.5 py-3 text-base leading-[1.6] text-fg">
+            <li key={starter} lang="en" className="font-article flex items-start gap-2.5 rounded-lg bg-surface-muted px-3.5 py-3 text-base leading-[1.6] text-fg">
               <MessageCircle aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand-fg" strokeWidth={2.4} />
               <span>{starter}</span>
             </li>

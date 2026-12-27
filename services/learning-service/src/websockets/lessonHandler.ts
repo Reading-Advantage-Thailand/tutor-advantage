@@ -1,4 +1,9 @@
-import { getJwtSecret, logger } from "@tutor-advantage/shared-config";
+import {
+  buildSentenceOrderOptions,
+  getJwtSecret,
+  logger,
+  seededShuffle,
+} from "@tutor-advantage/shared-config";
 import { Server, Socket } from "socket.io";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -55,24 +60,6 @@ const TUTORLESS_ROOM_CHECK_MS = 30_000;
 const TUTOR_HEARTBEAT_FRESH_MS = 45_000;
 const TUTOR_LOST_MESSAGE = "การเชื่อมต่อของคุณครูขาดหาย บทเรียนจึงหยุดลง";
 const LESSON_FINISHED_MESSAGE = "บทเรียนจบแล้ว ขอบคุณที่เข้าร่วมเรียนครับ";
-
-function seededShuffle<T>(array: T[], seedInput: string): T[] {
-  const result = [...array];
-  if (!seedInput) return result;
-  
-  let seed = 0;
-  for (let i = 0; i < seedInput.length; i++) {
-    seed += seedInput.charCodeAt(i);
-  }
-
-  for (let i = result.length - 1; i > 0; i--) {
-    const x = Math.sin(seed + i) * 10000;
-    const rand = x - Math.floor(x);
-    const j = Math.floor(rand * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
 
 export const setupLessonSocket = (io: Server) => {
   const instanceId = uuidv4();
@@ -1874,23 +1861,12 @@ export const setupLessonSocket = (io: Server) => {
               const idx = result.session.phaseSelectedIndices?.[SENTENCE_ORDER_PHASE] || 0;
               const targetSentence = typeof sentences[idx] === 'object' ? sentences[idx].sentences : sentences[idx];
               if (targetSentence) {
-                const words = String(targetSentence).split(' ').filter((w: any) => String(w).trim().length > 0);
-                const optA = [...words]; optA.push(optA.shift()!);
-                const optB = [...words]; optB.unshift(optB.pop()!);
-                const optC = [...words].reverse();
-                
-                const optionsArray = [targetSentence, optA.join(' '), optB.join(' '), optC.join(' ')];
-                
-                const shuffledOptions = seededShuffle(optionsArray, sessionId + "_phase12b_" + targetSentence);
-                
-                const newCorrectIdx = shuffledOptions.indexOf(targetSentence);
-                if (newCorrectIdx !== -1) {
-                  correctLabel = String.fromCharCode(65 + newCorrectIdx);
-                }
-
-                // Resolve chosen text value
-                if (choiceIdx >= 0 && choiceIdx < shuffledOptions.length) {
-                  resolvedAnswerText = shuffledOptions[choiceIdx];
+                const built = buildSentenceOrderOptions(String(targetSentence), sessionId);
+                if (built) {
+                  correctLabel = built.correctLabel;
+                  if (choiceIdx >= 0 && choiceIdx < built.shuffledOptions.length) {
+                    resolvedAnswerText = built.shuffledOptions[choiceIdx];
+                  }
                 }
               }
             }

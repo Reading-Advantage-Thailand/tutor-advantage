@@ -86,7 +86,7 @@ export function PairConversationStage({
           <StageEyebrow icon={MessagesSquare}>{t("lesson.interactive.pairStartersTitle")}</StageEyebrow>
           <ul className="mt-3 flex flex-col gap-2">
             {CONVERSATION_STARTERS.map((starter, index) => (
-              <li key={starter} lang="en" className="flex items-start gap-3 rounded-(--radius-ctl) bg-surface-muted px-3 py-2.5 text-lg font-medium text-fg xl:text-xl">
+              <li key={starter} lang="en" className="font-article flex items-start gap-3 rounded-(--radius-ctl) bg-surface-muted px-3 py-2.5 text-lg font-medium text-fg xl:text-xl">
                 <span aria-hidden="true" className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-semibold text-fg-muted tabular-nums shadow-[inset_0_0_0_1px_var(--clay-rim)]">
                   {index + 1}
                 </span>

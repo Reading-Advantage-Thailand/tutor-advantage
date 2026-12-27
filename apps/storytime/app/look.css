@@ -491,9 +491,9 @@ main[data-place] button:active:not(:disabled) {
   text-indent: 0;
 }
 
-/* Read-along sentence uses Noto Sans Thai Looped reading face. */
+/* Read-along sentence uses Quicksand (--font-reading) for single-storey Latin letters with Noto Sans Thai Looped fallback. */
 [data-sentence] {
-  font-family: var(--font-body);
+  font-family: var(--font-reading);
   font-size: 25px;
   line-height: 1.7;
 }
@@ -535,7 +535,7 @@ main[data-place] button:active:not(:disabled) {
 }
 
 [data-part="decodable"] > div > section[aria-label] p {
-  font-family: var(--font-display);
+  font-family: var(--font-reading);
   font-weight: 700;
   color: var(--brand-fg);
   line-height: 1.25;
@@ -554,7 +554,7 @@ main[data-place] button:active:not(:disabled) {
   min-width: 48px;
   justify-content: center;
   padding: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-reading);
   font-size: 34px;
   font-weight: 600;
   color: var(--text-primary);
@@ -590,6 +590,7 @@ main[data-place] button:active:not(:disabled) {
 [data-part="decodable"] div > section[aria-label]:last-child button {
   min-height: 52px;
   padding: 4px 22px;
+  font-family: var(--font-reading);
   font-size: 24px;
   color: var(--brand-soft-fg);
   background: var(--brand-soft);
@@ -647,7 +648,7 @@ main[data-place] button:active:not(:disabled) {
 }
 
 [data-part="song"] ol li > span > span:first-child {
-  font-family: var(--font-body);
+  font-family: var(--font-reading);
   font-size: 21px;
   font-weight: 600;
   line-height: 1.45;

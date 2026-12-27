@@ -31,6 +31,15 @@ const kodchasan = localFont({
   fallback: ["Noto Sans Thai Looped", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Tahoma", "sans-serif"],
 });
 
+const quicksand = localFont({
+  src: "../look/fonts/Quicksand-Variable.woff2",
+  weight: "400 700",
+  variable: "--font-quicksand",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+});
+
 /**
  * The root layout of the locale routes: it sets the document language and answers 404 for a
  * locale outside the routing config.
@@ -52,7 +61,7 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${notoLooped.variable} ${kodchasan.variable}`}
+      className={`${notoLooped.variable} ${kodchasan.variable} ${quicksand.variable}`}
     >
       <body className="font-sans antialiased bg-app text-fg [font-synthesis:none]">
         <StorytimeThemeSync />

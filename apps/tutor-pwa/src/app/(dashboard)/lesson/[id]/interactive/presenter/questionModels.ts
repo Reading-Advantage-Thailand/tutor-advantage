@@ -10,26 +10,13 @@
 import type { ArticleData } from "@/lib/lesson-types";
 import { LESSON_PHASE } from "@/lib/lessonPhases";
 import { t } from "@/lib/i18n";
+import {
+  buildScrambledSentenceWords,
+  buildSentenceOrderOptions,
+  seededShuffle,
+} from "@tutor-advantage/shared-config/dist/sentenceOrder";
 
-/** Deterministic shuffle shared with the backend / student app. */
-export function seededShuffle<T>(array: T[], seedInput: string): T[] {
-  const result = [...array];
-  if (!seedInput) return result;
-
-  let seed = 0;
-  for (let i = 0; i < seedInput.length; i++) {
-    seed += seedInput.charCodeAt(i);
-  }
-
-  for (let i = result.length - 1; i > 0; i--) {
-    // Use a stable sine-based pseudo-random generator
-    const x = Math.sin(seed + i) * 10000;
-    const rand = x - Math.floor(x);
-    const j = Math.floor(rand * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
+export { seededShuffle };
 
 /** Map a list of option texts to { A: …, B: …, C: …, D: … }. */
 export function toLabelledOptions(options: string[]): Record<string, string> {
@@ -250,41 +237,32 @@ export function buildSentenceOrderQuestion({ articleData, sessionId, phaseSelect
   if (sentences.length < 1) return { kind: "empty", message: t("lesson.interactive.notEnoughSentences") };
 
   const idx = phaseSelectedIndices?.[LESSON_PHASE.SENTENCE_ORDER] || 0;
-  const targetSentence = sentenceText(sentences[idx]);
-  const words = String(targetSentence)
-    .split(" ")
-    .filter((w: any) => String(w).trim().length > 0);
-  // Shuffle the sentence words deterministically based on session
-  const scrambledWords = seededShuffle(words, sessionSeed(sessionId) + "_phase12_words_" + targetSentence);
-  if (scrambledWords.join(" ") === words.join(" ")) scrambledWords.reverse(); // Ensure it is actually different from the original
+  const rawSentence = sentenceText(sentences[idx]);
+  const built = buildSentenceOrderOptions(String(rawSentence ?? ""), sessionSeed(sessionId));
+  if (!built) {
+    return { kind: "empty", message: t("lesson.interactive.sentenceTooShort") };
+  }
+
+  const distractors = built.optionsArray.slice(1);
+  const scrambledWords = buildScrambledSentenceWords(
+    built.words,
+    sessionSeed(sessionId),
+    built.targetSentence,
+    distractors,
+  );
   const scrambled = scrambledWords.join(" / ");
   const question = `${t("lesson.interactive.orderSentencePrefix")} ${scrambled}`;
 
-  const optA = [...words];
-  optA.push(optA.shift()!);
-  const optB = [...words];
-  optB.unshift(optB.pop()!);
-  const optC = [...words].reverse();
-  const optionsArray = [targetSentence, optA.join(" "), optB.join(" "), optC.join(" ")];
-
-  const shuffledOptions = seededShuffle(optionsArray, sessionSeed(sessionId) + "_phase12b_" + targetSentence);
-  const newCorrectIdx = shuffledOptions.indexOf(targetSentence);
-
-  const finalQuestion =
-    scrambled === targetSentence
-      ? `${t("lesson.interactive.orderSentencePrefix")} ${[...words].reverse().join(" / ")}`
-      : question;
-
   return {
     kind: "choice",
-    question: finalQuestion,
-    options: toLabelledOptions(shuffledOptions),
-    correct: String.fromCharCode(65 + newCorrectIdx),
-    translationItems: [{ label: t("lesson.live.translationSentence"), text: String(targetSentence) }],
+    question,
+    options: toLabelledOptions(built.shuffledOptions),
+    correct: built.correctLabel,
+    translationItems: [{ label: t("lesson.live.translationSentence"), text: built.targetSentence }],
     questionIndex: idx,
     audio: {
       questionAudioUrl: audio.getSentenceAudioUrl(sentences[idx], idx),
-      questionAudioText: String(targetSentence),
+      questionAudioText: built.targetSentence,
       speakOptions: false,
     },
   };

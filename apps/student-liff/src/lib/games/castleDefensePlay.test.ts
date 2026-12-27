@@ -78,6 +78,16 @@ describe("orb layout", () => {
     expect(readingOrder).toBe(0);
   });
 
+  it("never lays out a short 4-word sentence in exact reading order", () => {
+    let readingOrder = 0;
+    for (let round = 0; round < 400; round++) {
+      const words = spawnSentenceWords("Pip feels the rug.");
+      const byPosition = [...words].sort((a, b) => a.y - b.y || a.x - b.x).map((w) => w.sentenceIndex);
+      if (byPosition.every((index, i) => index === i)) readingOrder += 1;
+    }
+    expect(readingOrder).toBe(0);
+  });
+
   it("leaves room to walk between the orbs of a 12 word sentence", () => {
     const state = newRound();
     const keepOuts = orbKeepOuts(state.player, state.towerSlots);

@@ -154,7 +154,7 @@ export function VocabularyFlashcardPhase({ words = [], hasAnswered, disabled, on
           </span>
           <span
             lang={flipped ? undefined : "en"}
-            className={cn("mt-2 font-semibold break-words text-fg", flipped ? "text-[28px] leading-[1.5]" : "text-[42px] leading-[1.25]")}
+            className={cn("mt-2 font-semibold break-words text-fg", flipped ? "text-[28px] leading-[1.5]" : "font-article text-[42px] leading-[1.25]")}
           >
             {flipped ? getMeaning(current) : wordText}
           </span>

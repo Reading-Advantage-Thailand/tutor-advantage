@@ -10,7 +10,7 @@ import { NavigationTracker } from "@/components/layout/NavigationTracker";
 import { TabBar } from "@/components/layout/TabBar";
 import { cookies } from "next/headers";
 import { IDENTITY_URL } from "@/lib/service-urls";
-import { kodchasan, notoLooped } from "./fonts";
+import { kodchasan, notoLooped, quicksand } from "./fonts";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -99,7 +99,7 @@ export default async function RootLayout({
   return (
     <html
       lang="th"
-      className={`font-sans ${kodchasan.variable} ${notoLooped.variable}`}
+      className={`font-sans ${kodchasan.variable} ${notoLooped.variable} ${quicksand.variable}`}
       suppressHydrationWarning
       data-scroll-behavior="smooth"
     >
