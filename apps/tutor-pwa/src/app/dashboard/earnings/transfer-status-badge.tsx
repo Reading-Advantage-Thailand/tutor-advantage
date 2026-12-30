@@ -26,6 +26,7 @@ type TransferStatusConfig = { label: string; tone: Tone; icon: LucideIcon };
 
 const transferStatusConfig: Record<string, TransferStatusConfig> = {
   PAID: { label: t("dashboardEarnings.transferStatuses.PAID"), tone: "success", icon: CheckCircle2 },
+  PAID_MANUAL: { label: t("dashboardEarnings.transferStatuses.PAID_MANUAL"), tone: "success", icon: CheckCircle2 },
   SENT: { label: t("dashboardEarnings.transferStatuses.SENT"), tone: "info", icon: BanknoteIcon },
   SENT_PENDING: { label: t("dashboardEarnings.transferStatuses.SENT_PENDING"), tone: "info", icon: Send },
   CREATED: { label: t("dashboardEarnings.transferStatuses.CREATED"), tone: "warning", icon: Clock },

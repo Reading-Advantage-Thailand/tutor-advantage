@@ -7,7 +7,7 @@ import {
   isDevMakerCheckerOverrideEnabled,
   type SettlementFreshness,
 } from "../services/settlementService";
-import { isOmiseConfigured } from "../services/omiseService";
+import { isOmiseAutoPayoutsEnabled, isOmiseConfigured } from "../services/omiseService";
 import { prisma } from "@tutor-advantage/database";
 
 function getOmiseRecipientIdFromSettings(settings: unknown) {
@@ -1071,7 +1071,13 @@ export async function getSettlementLines(
           run.status === "APPROVED" &&
           l.netPayoutMinor > 0n &&
           hasOmiseRecipientId &&
-          !["PENDING_TRANSFER", "CREATED", "SENT_PENDING", "SENT", "PAID"].includes(
+          !["PENDING_TRANSFER", "CREATED", "SENT_PENDING", "SENT", "PAID", "PAID_MANUAL"].includes(
+            transferStatus ?? "NOT_SENT",
+          ),
+        canMarkManualPaid:
+          run.status === "APPROVED" &&
+          l.netPayoutMinor > 0n &&
+          !["PENDING_TRANSFER", "CREATED", "SENT_PENDING", "SENT", "PAID", "PAID_MANUAL"].includes(
             transferStatus ?? "NOT_SENT",
           ),
         transferBlockedReason: !hasOmiseRecipientId
@@ -1175,9 +1181,9 @@ export async function getSettlementLines(
         pendingAdjustmentCount,
         approvedAdjustmentCount: approvedAdjustments.length,
         transferPlan: {
-          // What approval will do: one Omise transfer per line with a positive
-          // net payout and a recipient snapshot (automatic when Omise is configured).
-          automatic: omiseConfigured,
+          // What approval will do: automatic transfers only run when BOTH
+          // Omise keys and OMISE_AUTO_PAYOUTS_ENABLED=true are configured.
+          automatic: omiseConfigured && isOmiseAutoPayoutsEnabled(),
           count: transferCount,
           totalNetSatang: transferTotalMinor.toString(),
           missingRecipientCount,
@@ -1188,6 +1194,7 @@ export async function getSettlementLines(
         timeline,
       },
       omiseConfigured,
+      autoPayoutsEnabled: isOmiseAutoPayoutsEnabled(),
       devMakerCheckerOverride: isDevMakerCheckerOverrideEnabled(),
     });
   } catch (error_err) {
@@ -1465,6 +1472,11 @@ export async function retryPayoutTransfer(
         message:
           "This payout already has an active or successful transfer. Refusing to send a duplicate transfer.",
       },
+      PAYOUT_ALREADY_PAID_MANUAL: {
+        status: 409,
+        message:
+          "This payout was already marked as paid manually outside the app. Refusing to send a duplicate transfer.",
+      },
       OMISE_PAYOUTS_NOT_CONFIGURED: {
         status: 502,
         message: "Omise keys are not configured",
@@ -1536,6 +1548,150 @@ export async function retryPayoutTransfer(
       error: {
         code: "INTERNAL_SERVER_ERROR",
         message: "Could not send payout transfer",
+        requestId: req.id,
+      },
+    });
+  }
+}
+
+/**
+ * POST /v1/settlements/:snapshotId/lines/:payoutLineId/mark-paid-manual
+ * Records a payout paid outside the app (manual bank transfer) so it cannot be
+ * sent again via Omise.
+ */
+export async function markPayoutPaidManually(
+  req: AuthenticatedRequest,
+  res: Response,
+) {
+  try {
+    const { snapshotId, payoutLineId } = req.params;
+    const actorId = req.user?.userId;
+
+    if (!actorId || req.user?.role !== "FINANCE_CHECKER") {
+      return res.status(403).json({
+        error: {
+          code: "FORBIDDEN",
+          message: "Only Finance Checkers can record manual payouts",
+          requestId: req.id,
+        },
+      });
+    }
+
+    if (!payoutLineId) {
+      return res.status(400).json({
+        error: {
+          code: "BAD_REQUEST",
+          message: "payoutLineId is required in the path",
+          requestId: req.id,
+        },
+      });
+    }
+
+    const body = (req.body ?? {}) as {
+      reference?: unknown;
+      note?: unknown;
+      paidAt?: unknown;
+    };
+    const reference =
+      typeof body.reference === "string" && body.reference.trim()
+        ? body.reference.trim().slice(0, 200)
+        : null;
+    const note =
+      typeof body.note === "string" && body.note.trim()
+        ? body.note.trim().slice(0, 1000)
+        : null;
+    let paidAt: Date | undefined;
+    if (body.paidAt !== undefined && body.paidAt !== null && body.paidAt !== "") {
+      if (typeof body.paidAt !== "string") {
+        return res.status(400).json({
+          error: {
+            code: "BAD_REQUEST",
+            message: "paidAt must be an ISO date-time string",
+            requestId: req.id,
+          },
+        });
+      }
+      const parsed = new Date(body.paidAt);
+      if (Number.isNaN(parsed.getTime())) {
+        return res.status(400).json({
+          error: {
+            code: "BAD_REQUEST",
+            message: "paidAt must be a valid ISO date-time string",
+            requestId: req.id,
+          },
+        });
+      }
+      paidAt = parsed;
+    }
+
+    const transfer = await SettlementService.markPayoutPaidManually(payoutLineId, {
+      snapshotId,
+      paidAt,
+      reference,
+    });
+
+    await writeRunAudit(actorId, "MARK_PAYOUT_PAID_MANUAL", snapshotId, {
+      payoutLineId,
+      tutorUserId: transfer.tutorUserId,
+      reference,
+      note,
+      transferredAt: transfer.transferredAt,
+    });
+
+    return res.status(200).json({
+      message: "Payout recorded as paid manually",
+      transfer,
+    });
+  } catch (error_err) {
+    const error = error_err as Error & { code?: string; details?: string; };
+    const errorMap: Record<string, { status: number; message: string }> = {
+      PAYOUT_LINE_NOT_FOUND: {
+        status: 404,
+        message: "Payout line not found",
+      },
+      PAYOUT_LINE_NOT_IN_SETTLEMENT: {
+        status: 404,
+        message: "Payout line does not belong to this settlement",
+      },
+      SETTLEMENT_NOT_APPROVED: {
+        status: 400,
+        message: "Settlement must be approved before recording a manual payout",
+      },
+      NO_TRANSFER_REQUIRED: {
+        status: 400,
+        message: "This payout line has no positive net payout",
+      },
+      PAYOUT_DOCUMENT_NOT_FOUND: {
+        status: 409,
+        message: "Payout document must exist before recording a manual payout",
+      },
+      TRANSFER_ALREADY_ACTIVE: {
+        status: 409,
+        message:
+          "This payout already has an active or completed transfer and cannot be marked paid manually",
+      },
+      PAYOUT_ALREADY_PAID_MANUAL: {
+        status: 409,
+        message: "This payout is already recorded as paid manually",
+      },
+    };
+
+    const mapped = errorMap[error.message];
+    if (mapped) {
+      return res.status(mapped.status).json({
+        error: {
+          code: error.message,
+          message: mapped.message,
+          requestId: req.id,
+        },
+      });
+    }
+
+    logger.error("Mark Payout Paid Manually Error:", error);
+    return res.status(500).json({
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Could not record manual payout",
         requestId: req.id,
       },
     });
@@ -1807,6 +1963,7 @@ export async function getSettlements(req: AuthenticatedRequest, res: Response) {
       },
       statusCounts,
       omiseConfigured: isOmiseConfigured(),
+      autoPayoutsEnabled: isOmiseAutoPayoutsEnabled(),
       devMakerCheckerOverride: isDevMakerCheckerOverrideEnabled(),
     });
   } catch (error_err) {

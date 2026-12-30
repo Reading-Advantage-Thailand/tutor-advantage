@@ -238,7 +238,7 @@ function TransferCell({
       {line.transferFailureMessage ? (
         <span className="max-w-56 text-xs text-danger-fg">{line.transferFailureMessage}</span>
       ) : null}
-      {!sendable && !moving && line.transferBlockedReason && status !== "NO_TRANSFER_REQUIRED" && status !== "PAID" ? (
+      {!sendable && !moving && line.transferBlockedReason && status !== "NO_TRANSFER_REQUIRED" && status !== "PAID" && status !== "PAID_MANUAL" ? (
         <span className="text-xs whitespace-nowrap text-warning-fg">{t("settlements.noRecipient")}</span>
       ) : null}
       {(moving || sendable) && (

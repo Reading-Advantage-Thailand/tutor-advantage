@@ -17,10 +17,13 @@ import { isOmiseIntent } from "../services/paymentMethods";
 import {
   createOmiseCharge,
   downloadOmiseDocumentAsDataUri,
+  findOmiseChargeByRef,
   getOmisePublicKey,
   isOmiseConfigured,
+  OmiseApiError,
   retrieveOmiseCharge,
   retrieveOmiseToken,
+  type OmiseCharge,
 } from "../services/omiseService";
 import {
   applyRefundedCharge,
@@ -36,7 +39,143 @@ export { retrieveAndVerifyOmiseCharge };
 /** A payment that already took the money (a new charge must not be made). */
 const PAID_INTENT_STATUSES = ["SUCCESS", "DISPUTED"];
 /** Final money states a late provider notification must never undo. */
-const SETTLED_NEGATIVE_STATUSES = ["REFUNDED", "CHARGEBACKED", "DISPUTED"];
+const SETTLED_NEGATIVE_STATUSES = [
+  "REFUNDED",
+  "CHARGEBACKED",
+  "DISPUTED",
+  "DUPLICATE_REFUND_REQUIRED",
+];
+
+/**
+ * PromptPay QR codes must expire strictly before the 30-minute enrollment hold
+ * ends, so a student cannot pay an expired hold's QR after re-enrolling.
+ */
+const PROMPTPAY_EXPIRY_BUFFER_MS = 2 * 60 * 1000;
+const MIN_PROMPTPAY_HOLD_REMAINING_MS = 60 * 1000;
+const DEFAULT_PROMPTPAY_TTL_MINUTES = 25;
+
+/** Unique per-intent idempotency reference sent to Omise as `ref_id`. */
+export function getChargeRefId(paymentIntentId: string) {
+  return paymentIntentId;
+}
+
+/**
+ * Computes the UTC expiration timestamp for a PromptPay QR code.
+ * Always expires before `holdExpiresAt` (returning null if the hold has expired
+ * or has too little time remaining for a safe QR payment).
+ */
+export function computePromptPayExpiresAt(
+  holdExpiresAt: Date | null | undefined,
+  now: Date = new Date(),
+): Date | null {
+  if (!holdExpiresAt) {
+    return new Date(now.getTime() + DEFAULT_PROMPTPAY_TTL_MINUTES * 60 * 1000);
+  }
+  const remainingMs = holdExpiresAt.getTime() - now.getTime();
+  if (remainingMs <= MIN_PROMPTPAY_HOLD_REMAINING_MS) {
+    return null;
+  }
+  const bufferMs = Math.min(
+    PROMPTPAY_EXPIRY_BUFFER_MS,
+    Math.floor(remainingMs / 3),
+  );
+  return new Date(holdExpiresAt.getTime() - bufferMs);
+}
+
+async function persistChargeOnIntent(params: {
+  intent: {
+    paymentIntentId: string;
+    method: string;
+    studentUserId: string;
+  };
+  charge: OmiseCharge;
+  cardFingerprint?: string | null;
+  tutorUserId?: string | null;
+}) {
+  const { intent, charge, cardFingerprint = null, tutorUserId = null } = params;
+  const chargeFingerprint = charge.card?.fingerprint ?? cardFingerprint;
+  const updatedIntent = await prisma.paymentIntent.update({
+    where: { paymentIntentId: intent.paymentIntentId },
+    data: {
+      providerRef: charge.id,
+      status: isTerminalChargeStatus(charge.status) ? "FAILED" : "PENDING",
+      ...(chargeFingerprint ? { cardFingerprint: chargeFingerprint } : {}),
+    },
+  });
+
+  if (intent.method === "card") {
+    await recordCardChargeSignals({
+      tutorUserId,
+      studentUserId: intent.studentUserId,
+      paymentIntentId: intent.paymentIntentId,
+      charge,
+    });
+  }
+
+  try {
+    await prisma.paymentEvent.create({
+      data: {
+        paymentIntentId: intent.paymentIntentId,
+        providerEventId: `local:${charge.id}:create`,
+        eventType: "omise.charge.create",
+        rawPayload: charge as any,
+        occurredAt: new Date(),
+      },
+    });
+  } catch (eventErr) {
+    if ((eventErr as { code?: string })?.code !== "P2002") {
+      throw eventErr;
+    }
+  }
+
+  const finalIntent = (charge.paid || charge.status === "successful")
+    ? await fulfillPaymentIntent(intent.paymentIntentId, charge.id)
+    : isTerminalChargeStatus(charge.status)
+      ? await markPaymentIntentFailed(intent.paymentIntentId, charge.id)
+      : updatedIntent;
+
+  return finalIntent;
+}
+
+async function reconcilePendingIntentWithoutProviderRef(
+  intent: {
+    paymentIntentId: string;
+    method: string;
+    studentUserId: string;
+    createdAt: Date;
+  },
+  tutorUserId: string | null,
+) {
+  let existingCharge: OmiseCharge | null = null;
+  try {
+    existingCharge = await findOmiseChargeByRef(
+      getChargeRefId(intent.paymentIntentId),
+      intent.paymentIntentId,
+      intent.createdAt,
+    );
+  } catch (error) {
+    logger.warn(
+      "Could not look up existing Omise charge for pending intent without providerRef:",
+      error,
+    );
+    return null;
+  }
+
+  if (!existingCharge) {
+    return null;
+  }
+
+  const recoveredIntent = await persistChargeOnIntent({
+    intent,
+    charge: existingCharge,
+    tutorUserId,
+  });
+
+  return {
+    intent: recoveredIntent,
+    checkout: buildCheckoutDetailsFromCharge(existingCharge),
+  };
+}
 
 export async function createPaymentIntent(
   req: AuthenticatedRequest,
@@ -259,6 +398,8 @@ export async function createPaymentIntent(
       });
     }
 
+    const tutorUserId = enrollment.class?.tutorUserId ?? null;
+
     if (idempotencyKey) {
       const existingByKey = await prisma.paymentIntent.findUnique({
         where: { idempotencyKey },
@@ -285,15 +426,36 @@ export async function createPaymentIntent(
             },
           });
         }
-      }
 
-      if (existingByKey?.providerRef) {
-        const checkout = await buildCheckoutDetails(existingByKey);
-        return res.status(200).json({
-          message: "Existing payment intent returned by idempotency key",
-          intent: serializePaymentIntent(existingByKey),
-          checkout,
-        });
+        if (existingByKey.providerRef) {
+          const checkout = await buildCheckoutDetails(existingByKey);
+          return res.status(200).json({
+            message: "Existing payment intent returned by idempotency key",
+            intent: serializePaymentIntent(existingByKey),
+            checkout,
+          });
+        }
+
+        if (existingByKey.status === "PENDING") {
+          const recovered = await reconcilePendingIntentWithoutProviderRef(
+            existingByKey,
+            tutorUserId,
+          );
+          if (recovered) {
+            return res.status(200).json({
+              message: "Existing payment intent recovered",
+              intent: serializePaymentIntent(recovered.intent),
+              checkout: recovered.checkout,
+            });
+          }
+          return res.status(409).json({
+            error: {
+              code: "PAYMENT_IN_PROGRESS",
+              message: "A payment request with this idempotency key is already in progress",
+              requestId: req.id,
+            },
+          });
+        }
       }
     }
 
@@ -333,6 +495,30 @@ export async function createPaymentIntent(
         message: "Existing pending payment intent returned",
         intent: serializePaymentIntent(existingIntent),
         checkout,
+      });
+    }
+
+    // A pending intent without providerRef means another request already saved
+    // the attempt before calling Omise (in flight, lost response, or failed save).
+    // Look up the charge on Omise instead of issuing a second charge.
+    if (existingIntent) {
+      const recovered = await reconcilePendingIntentWithoutProviderRef(
+        existingIntent,
+        tutorUserId,
+      );
+      if (recovered) {
+        return res.status(200).json({
+          message: "Existing pending payment intent recovered",
+          intent: serializePaymentIntent(recovered.intent),
+          checkout: recovered.checkout,
+        });
+      }
+      return res.status(409).json({
+        error: {
+          code: "PAYMENT_IN_PROGRESS",
+          message: "A payment attempt is already in progress for this enrollment",
+          requestId: req.id,
+        },
       });
     }
 
@@ -387,9 +573,24 @@ export async function createPaymentIntent(
       }
     }
 
+    let promptPayExpiresAt: Date | null = null;
+    if (method === "promptpay") {
+      promptPayExpiresAt = computePromptPayExpiresAt(
+        enrollmentPackage ? null : enrollment.paymentExpiresAt,
+      );
+      if (!promptPayExpiresAt) {
+        return res.status(400).json({
+          error: {
+            code: "ENROLLMENT_HOLD_EXPIRED",
+            message: "Enrollment hold has expired. Please enroll again before paying.",
+            requestId: req.id,
+          },
+        });
+      }
+    }
+
     // Chargeback protection: check the card BEFORE any money moves.
     let cardFingerprint: string | null = null;
-    const tutorUserId = enrollment.class?.tutorUserId ?? null;
     if (method === "card") {
       try {
         const token = await retrieveOmiseToken(omiseToken);
@@ -415,71 +616,84 @@ export async function createPaymentIntent(
       }
     }
 
-    const intent =
-      existingIntent ||
-      (await prisma.paymentIntent.create({
-        data: {
-          enrollmentId,
-          enrollmentPackageId: enrollmentPackageId || undefined,
-          studentUserId: userId,
-          amountMinor: BigInt(amountSatang), // using BigInt as specified in schema
-          currency: "THB",
-          method,
-          status: "PENDING",
-          idempotencyKey: idempotencyKey || undefined,
-        },
-      }));
-
-    const charge = await createOmiseCharge({
-      amount: amountSatang,
-      currency: "THB",
-      description: `Tutor Advantage enrollment ${enrollmentId}`,
-      paymentIntentId: intent.paymentIntentId,
-      enrollmentId,
-      studentUserId: userId,
-      returnUri: buildReturnUri(returnUri, intent.paymentIntentId),
-      method,
-      cardToken: omiseToken,
-      ip: getClientIp(req),
-    });
-
-    const chargeFingerprint = charge.card?.fingerprint ?? cardFingerprint;
-    const updatedIntent = await prisma.paymentIntent.update({
-      where: { paymentIntentId: intent.paymentIntentId },
+    const intent = await prisma.paymentIntent.create({
       data: {
-        providerRef: charge.id,
-        status: charge.status === "failed" ? "FAILED" : "PENDING",
-        ...(chargeFingerprint ? { cardFingerprint: chargeFingerprint } : {}),
+        enrollmentId,
+        enrollmentPackageId: enrollmentPackageId || undefined,
+        studentUserId: userId,
+        amountMinor: BigInt(amountSatang), // using BigInt as specified in schema
+        currency: "THB",
+        method,
+        status: "PENDING",
+        idempotencyKey: idempotencyKey || undefined,
       },
     });
 
-    if (method === "card") {
-      await recordCardChargeSignals({
-        tutorUserId,
-        studentUserId: userId,
+    const chargeRefId = getChargeRefId(intent.paymentIntentId);
+    let charge: OmiseCharge;
+    try {
+      charge = await createOmiseCharge({
+        amount: amountSatang,
+        currency: "THB",
+        description: `Tutor Advantage enrollment ${enrollmentId}`,
         paymentIntentId: intent.paymentIntentId,
-        charge,
+        enrollmentId,
+        studentUserId: userId,
+        returnUri: buildReturnUri(returnUri, intent.paymentIntentId),
+        method,
+        cardToken: omiseToken,
+        ip: getClientIp(req),
+        refId: chargeRefId,
+        ...(method === "promptpay" && promptPayExpiresAt
+          ? { expiresAt: promptPayExpiresAt }
+          : {}),
       });
+    } catch (chargeError) {
+      // If the response was lost or timed out after Omise created the charge,
+      // check Omise by ref_id before reporting an error.
+      let recoveredCharge: OmiseCharge | null = null;
+      try {
+        recoveredCharge = await findOmiseChargeByRef(
+          chargeRefId,
+          intent.paymentIntentId,
+          intent.createdAt,
+        );
+      } catch (lookupError) {
+        logger.warn("Could not look up Omise charge after create error:", lookupError);
+      }
+
+      if (recoveredCharge) {
+        charge = recoveredCharge;
+      } else {
+        // Definitive 4xx validation/token errors mean no charge was created on
+        // Omise: mark only the intent FAILED (keep the enrollment hold alive so
+        // the student can retry). For network/5xx/unknown errors, leave the
+        // intent PENDING so a retry reconciles via findOmiseChargeByRef first.
+        if (
+          chargeError instanceof OmiseApiError &&
+          chargeError.status >= 400 &&
+          chargeError.status < 500 &&
+          chargeError.code !== "duplicate_ref_id"
+        ) {
+          await prisma.paymentIntent.updateMany({
+            where: {
+              paymentIntentId: intent.paymentIntentId,
+              status: "PENDING",
+              providerRef: null,
+            },
+            data: { status: "FAILED" },
+          });
+        }
+        throw chargeError;
+      }
     }
 
-    await prisma.paymentEvent.create({
-      data: {
-        paymentIntentId: intent.paymentIntentId,
-        providerEventId: `local:${charge.id}:create`,
-        eventType: "omise.charge.create",
-        rawPayload: charge as any,
-        occurredAt: new Date(),
-      },
+    const finalIntent = await persistChargeOnIntent({
+      intent,
+      charge,
+      cardFingerprint,
+      tutorUserId,
     });
-
-    const finalIntent = (charge.paid || charge.status === "successful")
-      ? await fulfillPaymentIntent(intent.paymentIntentId, charge.id)
-      : charge.status === "failed"
-        ? await markPaymentIntentFailed(
-            intent.paymentIntentId,
-            charge.id,
-          )
-        : updatedIntent;
 
     // When returning, convert BigInt back to String/Number to keep JSON serializable
     return res.status(201).json({
@@ -564,6 +778,17 @@ export async function getPaymentStatus(
     let checkout = await buildCheckoutDetails(intent);
 
     if (
+      !intent.providerRef &&
+      isOmiseIntent(intent) &&
+      intent.status === "PENDING" &&
+      isOmiseConfigured()
+    ) {
+      const recovered = await reconcilePendingIntentWithoutProviderRef(intent, null);
+      if (recovered) {
+        currentIntent = recovered.intent;
+        checkout = recovered.checkout;
+      }
+    } else if (
       intent.providerRef &&
       isOmiseIntent(intent) &&
       ["PENDING", "FAILED"].includes(intent.status)
@@ -706,7 +931,9 @@ export async function fulfillPaymentIntent(paymentIntentId: string, providerRef?
  * fulfillPaymentIntent() on a caller's transaction, so activation can commit
  * or roll back together with other writes (discount code redemption). The
  * returned intent is not SUCCESS when the payment was already settled or when
- * another paid intent exists for the same target (this one is then FAILED).
+ * another paid intent exists for the same target (this one is flagged
+ * DUPLICATE_REFUND_REQUIRED and logged as an unresolved finance exception so
+ * staff can issue a refund).
  */
 export async function fulfillPaymentIntentTx(
   tx: Prisma.TransactionClient,
@@ -725,27 +952,10 @@ export async function fulfillPaymentIntentTx(
     return existingIntent;
   }
 
-  // A refunded / charged-back / disputed payment must never be re-activated
-  // by a late "paid" notification for the same charge.
+  // A refunded / charged-back / disputed / duplicate-refund payment must never
+  // be re-activated by a late "paid" notification for the same charge.
   if (SETTLED_NEGATIVE_STATUSES.includes(existingIntent.status)) {
     return existingIntent;
-  }
-
-  const duplicateSuccess = await tx.paymentIntent.findFirst({
-    where: {
-      enrollmentId: existingIntent.enrollmentId,
-      enrollmentPackageId: existingIntent.enrollmentPackageId,
-      studentUserId: existingIntent.studentUserId,
-      status: { in: PAID_INTENT_STATUSES },
-      NOT: { paymentIntentId },
-    },
-  });
-
-  if (duplicateSuccess) {
-    return tx.paymentIntent.update({
-      where: { paymentIntentId },
-      data: { status: "FAILED", providerRef },
-    });
   }
 
   const fulfillmentEnrollment = await tx.enrollment.findUnique({
@@ -756,6 +966,90 @@ export async function fulfillPaymentIntentTx(
       class: { select: { tutorUserId: true } },
     },
   });
+
+  let duplicateSuccess = await tx.paymentIntent.findFirst({
+    where: {
+      enrollmentId: existingIntent.enrollmentId,
+      enrollmentPackageId: existingIntent.enrollmentPackageId,
+      studentUserId: existingIntent.studentUserId,
+      status: { in: PAID_INTENT_STATUSES },
+      NOT: { paymentIntentId },
+    },
+  });
+
+  // Also catch a second paid enrollment for the same student and class
+  // (e.g., an expired hold's PromptPay QR paid after re-enrolling and paying).
+  if (
+    !duplicateSuccess &&
+    !existingIntent.enrollmentPackageId &&
+    fulfillmentEnrollment?.classId &&
+    typeof tx.enrollment?.findMany === "function"
+  ) {
+    const siblingEnrollments = await tx.enrollment.findMany({
+      where: {
+        classId: fulfillmentEnrollment.classId,
+        studentUserId: existingIntent.studentUserId,
+        NOT: { enrollmentId: existingIntent.enrollmentId },
+      },
+      select: { enrollmentId: true },
+    });
+    const siblingIds = Array.isArray(siblingEnrollments)
+      ? siblingEnrollments.map((item) => item.enrollmentId)
+      : [];
+    if (siblingIds.length > 0) {
+      duplicateSuccess = await tx.paymentIntent.findFirst({
+        where: {
+          enrollmentId: { in: siblingIds },
+          enrollmentPackageId: null,
+          studentUserId: existingIntent.studentUserId,
+          status: { in: PAID_INTENT_STATUSES },
+          NOT: { paymentIntentId },
+        },
+      });
+    }
+  }
+
+  if (duplicateSuccess) {
+    const paidAt = existingIntent.paidAt ?? new Date();
+    const flaggedIntent = await tx.paymentIntent.update({
+      where: { paymentIntentId },
+      data: {
+        status: "DUPLICATE_REFUND_REQUIRED",
+        providerRef: providerRef ?? existingIntent.providerRef,
+        paidAt,
+      },
+    });
+
+    const student =
+      typeof tx.user?.findUnique === "function"
+        ? await tx.user.findUnique({
+            where: { userId: existingIntent.studentUserId },
+            select: { displayName: true, email: true },
+          })
+        : null;
+
+    if (typeof tx.exception?.create === "function") {
+      await tx.exception.create({
+        data: {
+          type: "DUPLICATE_PAYMENT_REFUND_REQUIRED",
+          studentUserId: existingIntent.studentUserId,
+          studentName: student?.displayName ?? student?.email ?? null,
+          classId: fulfillmentEnrollment?.classId ?? null,
+          provider: `OMISE / ${existingIntent.method.toUpperCase()}`,
+          amountMinor: existingIntent.amountMinor,
+          status: "UNRESOLVED",
+          errorDetail: `Duplicate successful payment ${paymentIntentId} (charge ${providerRef ?? existingIntent.providerRef ?? "unknown"}) captured after paid intent ${duplicateSuccess.paymentIntentId} (enrollment ${duplicateSuccess.enrollmentId}). Refund required.`,
+        },
+      });
+    }
+
+    logger.warn(
+      `[Payment] Flagged duplicate successful payment ${paymentIntentId} for refund (duplicate of ${duplicateSuccess.paymentIntentId})`,
+    );
+
+    return flaggedIntent;
+  }
+
   const earningTutorUserId = fulfillmentEnrollment?.class?.tutorUserId;
   const cancelledEnrollment = !existingIntent.enrollmentPackageId
     ? fulfillmentEnrollment

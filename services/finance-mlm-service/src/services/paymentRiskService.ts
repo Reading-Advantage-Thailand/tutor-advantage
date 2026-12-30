@@ -90,7 +90,10 @@ export async function retrieveAndVerifyOmiseCharge(paymentIntentId: string, prov
       method: true,
     },
   });
-  if (!intent || !intent.providerRef || intent.providerRef !== providerRef) {
+  if (!intent) {
+    return null;
+  }
+  if (intent.providerRef && intent.providerRef !== providerRef) {
     return null;
   }
   // A discount code payment has no Omise charge behind its providerRef.
@@ -106,9 +109,13 @@ export async function retrieveAndVerifyOmiseCharge(paymentIntentId: string, prov
     return null;
   }
 
+  const refMatches = intent.providerRef
+    ? charge.id === intent.providerRef
+    : charge.id === providerRef && (!charge.ref_id || charge.ref_id === intent.paymentIntentId);
+
   if (
     typeof charge.currency !== "string" ||
-    charge.id !== intent.providerRef ||
+    !refMatches ||
     chargeAmount !== intent.amountMinor ||
     charge.currency.toUpperCase() !== intent.currency.toUpperCase() ||
     charge.metadata?.paymentIntentId !== intent.paymentIntentId
@@ -298,13 +305,14 @@ export async function applyRefundedCharge(
   const delta = total - previous;
   const full = total >= intent.amountMinor;
   const paidStatus = ["SUCCESS", "DISPUTED"].includes(intent.status);
+  const duplicateRefundStatus = intent.status === "DUPLICATE_REFUND_REQUIRED";
 
   await prisma.$transaction(async (tx) => {
     await tx.paymentIntent.update({
       where: { paymentIntentId: intent.paymentIntentId },
       data: {
         refundedAmountMinor: total,
-        ...(full && paidStatus ? { status: "REFUNDED" } : {}),
+        ...(full && (paidStatus || duplicateRefundStatus) ? { status: "REFUNDED" } : {}),
       },
     });
     if (full && paidStatus) await revokeAccessForPayment(tx, intent);

@@ -87,9 +87,9 @@ export async function handleTransferWebhook(req: Request, res: Response) {
     }
 
     const currentStatus = existing[0].transfer_status;
-    const FINAL_STATUSES = ["PAID", "TRANSFER_FAILED"];
-    if (FINAL_STATUSES.includes(currentStatus) && mappedStatus !== "PAID") {
-      // Don't overwrite a final state with an earlier one
+    const FINAL_STATUSES = ["PAID", "PAID_MANUAL", "TRANSFER_FAILED"];
+    if (FINAL_STATUSES.includes(currentStatus) && (currentStatus === "PAID_MANUAL" || mappedStatus !== "PAID")) {
+      // Don't overwrite a final state (or a manual bank payout) with an Omise event
       return res.status(200).send("Already in final state — skipped");
     }
 

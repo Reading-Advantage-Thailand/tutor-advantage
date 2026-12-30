@@ -4,7 +4,9 @@ import {
   createOmiseRecipient,
   createOmiseTransfer,
   downloadOmiseDocumentAsDataUri,
+  findOmiseChargeByRef,
   getOmisePublicKey,
+  isOmiseAutoPayoutsEnabled,
   isOmiseConfigured,
   retrieveOmiseCharge,
   retrieveOmiseTransfer,
@@ -27,12 +29,15 @@ describe("omiseService", () => {
     vi.unstubAllGlobals();
   });
 
-  it("reports configuration and exposes the public key", () => {
+  it("reports configuration, exposes public key, and keeps auto payouts off by default", () => {
     expect(isOmiseConfigured()).toBe(true);
     expect(getOmisePublicKey()).toBe("pkey_test");
+    expect(isOmiseAutoPayoutsEnabled({})).toBe(false);
+    expect(isOmiseAutoPayoutsEnabled({ OMISE_AUTO_PAYOUTS_ENABLED: "false" })).toBe(false);
+    expect(isOmiseAutoPayoutsEnabled({ OMISE_AUTO_PAYOUTS_ENABLED: "true" })).toBe(true);
   });
 
-  it("creates a PromptPay charge with encoded metadata", async () => {
+  it("creates a PromptPay charge with encoded metadata, ref_id, and expires_at", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(jsonResponse({ id: "chrg_1", status: "pending" }));
@@ -48,6 +53,8 @@ describe("omiseService", () => {
       returnUri: "https://example.test/return",
       method: "promptpay",
       ip: "127.0.0.1",
+      refId: "pi-1",
+      expiresAt: new Date("2026-12-30T10:28:00.123Z"),
     });
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -56,10 +63,29 @@ describe("omiseService", () => {
     expect(init.method).toBe("POST");
     expect(body.get("source[type]")).toBe("promptpay");
     expect(body.get("metadata[paymentIntentId]")).toBe("pi-1");
+    expect(body.get("ref_id")).toBe("pi-1");
+    expect(body.get("expires_at")).toBe("2026-12-30T10:28:00Z");
     expect(body.get("currency")).toBe("thb");
     expect(init.headers).toMatchObject({
       Authorization: `Basic ${Buffer.from("skey_test:").toString("base64")}`,
     });
+  });
+
+  it("looks up an existing charge on Omise by ref_id or paymentIntentId metadata", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [
+          { id: "chrg_other", status: "pending", ref_id: "pi-other", metadata: { paymentIntentId: "pi-other" } },
+          { id: "chrg_match", status: "pending", ref_id: "pi-1", metadata: { paymentIntentId: "pi-1" } },
+        ],
+        total: 2,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const found = await findOmiseChargeByRef("pi-1", "pi-1", new Date("2026-12-30T10:00:00Z"));
+    expect(found?.id).toBe("chrg_match");
+    expect(fetchMock.mock.calls[0][0]).toContain("/charges?");
   });
 
   it("requires a card token before calling Omise", async () => {

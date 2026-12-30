@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  computePromptPayExpiresAt,
   confirmMockPayment,
   createPaymentIntent,
   fulfillPaymentIntentTx,
@@ -42,6 +43,7 @@ const prisma = vi.hoisted(() => ({
     updateMany: vi.fn(),
   },
   class: { update: vi.fn() },
+  exception: { create: vi.fn() },
   fraudFlag: {
     findFirst: vi.fn(),
     create: vi.fn(),
@@ -51,19 +53,33 @@ const prisma = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 
-const omiseMock = vi.hoisted(() => ({
-  createOmiseCharge: vi.fn(),
-  downloadOmiseDocumentAsDataUri: vi.fn(),
-  getOmisePublicKey: vi.fn(),
-  isOmiseConfigured: vi.fn(),
-  retrieveOmiseCharge: vi.fn(),
-  retrieveOmiseToken: vi.fn(),
-  retrieveOmiseDispute: vi.fn(),
-  listOmiseDisputes: vi.fn(),
-  listOmiseRefunds: vi.fn(),
-  omiseRefId: (ref: unknown) =>
-    typeof ref === "string" ? ref : (ref as { id?: string } | null)?.id ?? null,
-}));
+const omiseMock = vi.hoisted(() => {
+  class OmiseApiError extends Error {
+    constructor(
+      message: string,
+      public readonly status: number,
+      public readonly code?: string,
+    ) {
+      super(message);
+      this.name = "OmiseApiError";
+    }
+  }
+  return {
+    OmiseApiError,
+    createOmiseCharge: vi.fn(),
+    downloadOmiseDocumentAsDataUri: vi.fn(),
+    findOmiseChargeByRef: vi.fn(),
+    getOmisePublicKey: vi.fn(),
+    isOmiseConfigured: vi.fn(),
+    retrieveOmiseCharge: vi.fn(),
+    retrieveOmiseToken: vi.fn(),
+    retrieveOmiseDispute: vi.fn(),
+    listOmiseDisputes: vi.fn(),
+    listOmiseRefunds: vi.fn(),
+    omiseRefId: (ref: unknown) =>
+      typeof ref === "string" ? ref : (ref as { id?: string } | null)?.id ?? null,
+  };
+});
 
 const fraudMock = vi.hoisted(() => ({
   checkCardPaymentRisk: vi.fn(),
@@ -730,18 +746,32 @@ describe("payment config, status, QR, mock guard, history, and webhook security"
     }
     expect(prisma.paymentIntent.update).not.toHaveBeenCalled();
 
-    // Duplicate success for same enrollment marks second intent FAILED
+    // Duplicate success for same enrollment flags second intent DUPLICATE_REFUND_REQUIRED and logs an exception
     prisma.paymentIntent.findUnique.mockResolvedValueOnce(makeIntent({ paymentIntentId: "pi-dup", status: "PENDING" }));
+    prisma.enrollment.findUnique.mockResolvedValueOnce({ status: "ACTIVE", classId: "class-1", class: { tutorUserId: "tutor-1" } });
     prisma.paymentIntent.findFirst.mockResolvedValueOnce(makeIntent({ paymentIntentId: "pi-orig", status: "SUCCESS" }));
-    prisma.paymentIntent.update.mockResolvedValueOnce(makeIntent({ paymentIntentId: "pi-dup", status: "FAILED" }));
+    prisma.paymentIntent.update.mockResolvedValueOnce(
+      makeIntent({ paymentIntentId: "pi-dup", status: "DUPLICATE_REFUND_REQUIRED", providerRef: "chrg_dup" }),
+    );
+    prisma.user.findUnique.mockResolvedValueOnce({ displayName: "Student One", email: "s1@example.test" });
+    prisma.exception.create.mockResolvedValueOnce({ exceptionId: "exc-1" });
     const dupResult = await fulfillPaymentIntentTx(prisma as never, "pi-dup", "chrg_dup");
-    expect(dupResult.status).toBe("FAILED");
+    expect(dupResult.status).toBe("DUPLICATE_REFUND_REQUIRED");
+    expect(prisma.exception.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "DUPLICATE_PAYMENT_REFUND_REQUIRED",
+        status: "UNRESOLVED",
+        studentUserId: "student-1",
+        classId: "class-1",
+        amountMinor: 250_000n,
+      }),
+    });
 
     // Package fulfillment activates enrollmentPackage directly
     const pkgIntent = makeIntent({ enrollmentPackageId: "pkg-1", status: "PENDING" });
     prisma.paymentIntent.findUnique.mockResolvedValueOnce(pkgIntent);
-    prisma.paymentIntent.findFirst.mockResolvedValueOnce(null);
     prisma.enrollment.findUnique.mockResolvedValueOnce({ status: "ACTIVE", classId: "c1", class: { tutorUserId: "tutor-1" } });
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(null);
     prisma.paymentIntent.update.mockResolvedValueOnce({ ...pkgIntent, status: "SUCCESS" });
     prisma.enrollmentPackage.update.mockResolvedValueOnce({});
     prisma.paymentReceipt.upsert.mockResolvedValueOnce({});
@@ -765,3 +795,228 @@ describe("payment config, status, QR, mock guard, history, and webhook security"
     });
   });
 });
+
+describe("payment retry idempotency, PromptPay expiry, and duplicate refund visibility (#149)", () => {
+  const setupAdultApproved = (enrollmentOverrides: Record<string, unknown> = {}) => {
+    prisma.enrollment.findUnique.mockResolvedValueOnce(makeEnrollment(enrollmentOverrides));
+    prisma.user.findUnique
+      .mockResolvedValueOnce({ dateOfBirth: new Date("2000-01-01T00:00:00.000Z") })
+      .mockResolvedValueOnce({ role: "TUTOR", isActive: true, tutorApprovalStatus: "APPROVED" });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    omiseMock.isOmiseConfigured.mockReturnValue(true);
+    fraudMock.checkCardPaymentRisk.mockResolvedValue(null);
+    fraudMock.recordCardChargeSignals.mockResolvedValue(undefined);
+    prisma.$transaction.mockImplementation(
+      async (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma),
+    );
+  });
+
+  it("recovers a lost createOmiseCharge response on retry without creating a second charge", async () => {
+    const pendingWithoutRef = makeIntent({ paymentIntentId: "pi-lost", providerRef: null, status: "PENDING" });
+
+    // Attempt 1: intent saved, createOmiseCharge times out (response lost), immediate lookup also fails
+    setupAdultApproved();
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    prisma.paymentIntent.create.mockResolvedValueOnce(pendingWithoutRef);
+    omiseMock.createOmiseCharge.mockRejectedValueOnce(new Error("socket hang up"));
+    omiseMock.findOmiseChargeByRef.mockRejectedValueOnce(new Error("temporary timeout"));
+
+    const res1 = response();
+    await createPaymentIntent(
+      { id: "lost-1", user: { userId: "student-1" }, body: { enrollmentId: "enr-1", amountSatang: 250000, method: "promptpay" }, headers: {} } as never,
+      res1 as never,
+    );
+    expect(res1.status).toHaveBeenCalledWith(500);
+    expect(omiseMock.createOmiseCharge).toHaveBeenCalledTimes(1);
+    expect(omiseMock.createOmiseCharge).toHaveBeenCalledWith(
+      expect.objectContaining({ refId: "pi-lost" }),
+    );
+
+    // Attempt 2 (retry): finds pending intent without providerRef, looks up charge on Omise, persists providerRef, returns 200
+    setupAdultApproved();
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(pendingWithoutRef);
+    const recoveredCharge = {
+      id: "chrg_created_on_attempt_1",
+      status: "pending",
+      paid: false,
+      ref_id: "pi-lost",
+      metadata: { paymentIntentId: "pi-lost" },
+    };
+    omiseMock.findOmiseChargeByRef.mockResolvedValueOnce(recoveredCharge);
+    prisma.paymentIntent.update.mockResolvedValueOnce(
+      makeIntent({ paymentIntentId: "pi-lost", providerRef: "chrg_created_on_attempt_1", status: "PENDING" }),
+    );
+    prisma.paymentEvent.create.mockResolvedValueOnce({});
+
+    const res2 = response();
+    await createPaymentIntent(
+      { id: "lost-2", user: { userId: "student-1" }, body: { enrollmentId: "enr-1", amountSatang: 250000, method: "promptpay" }, headers: {} } as never,
+      res2 as never,
+    );
+    expect(res2.status).toHaveBeenCalledWith(200);
+    expect(omiseMock.createOmiseCharge).toHaveBeenCalledTimes(1);
+    expect(prisma.paymentIntent.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { paymentIntentId: "pi-lost" },
+        data: expect.objectContaining({ providerRef: "chrg_created_on_attempt_1" }),
+      }),
+    );
+  });
+
+  it("recovers after a failed DB save of providerRef without creating a second charge", async () => {
+    const pendingWithoutRef = makeIntent({ paymentIntentId: "pi-save-fail", providerRef: null, status: "PENDING" });
+
+    // Attempt 1: Omise creates charge, then prisma.paymentIntent.update fails
+    setupAdultApproved();
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    prisma.paymentIntent.create.mockResolvedValueOnce(pendingWithoutRef);
+    omiseMock.createOmiseCharge.mockResolvedValueOnce({
+      id: "chrg_save_fail",
+      status: "pending",
+      paid: false,
+      ref_id: "pi-save-fail",
+    });
+    prisma.paymentIntent.update.mockRejectedValueOnce(new Error("db connection lost"));
+
+    const res1 = response();
+    await createPaymentIntent(
+      { id: "sf-1", user: { userId: "student-1" }, body: { enrollmentId: "enr-1", amountSatang: 250000, method: "promptpay" }, headers: {} } as never,
+      res1 as never,
+    );
+    expect(res1.status).toHaveBeenCalledWith(500);
+    expect(omiseMock.createOmiseCharge).toHaveBeenCalledTimes(1);
+
+    // Attempt 2 (retry): finds existing pending intent without providerRef, recovers chrg_save_fail, no second charge
+    setupAdultApproved();
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(pendingWithoutRef);
+    omiseMock.findOmiseChargeByRef.mockResolvedValueOnce({
+      id: "chrg_save_fail",
+      status: "pending",
+      paid: false,
+      ref_id: "pi-save-fail",
+    });
+    prisma.paymentIntent.update.mockResolvedValueOnce(
+      makeIntent({ paymentIntentId: "pi-save-fail", providerRef: "chrg_save_fail", status: "PENDING" }),
+    );
+    prisma.paymentEvent.create.mockResolvedValueOnce({});
+
+    const res2 = response();
+    await createPaymentIntent(
+      { id: "sf-2", user: { userId: "student-1" }, body: { enrollmentId: "enr-1", amountSatang: 250000, method: "promptpay" }, headers: {} } as never,
+      res2 as never,
+    );
+    expect(res2.status).toHaveBeenCalledWith(200);
+    expect(omiseMock.createOmiseCharge).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks a simultaneous request when an existing PENDING intent has no providerRef yet", async () => {
+    const inFlightIntent = makeIntent({ paymentIntentId: "pi-inflight", providerRef: null, status: "PENDING" });
+    setupAdultApproved();
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(inFlightIntent);
+    omiseMock.findOmiseChargeByRef.mockResolvedValueOnce(null);
+
+    const res = response();
+    await createPaymentIntent(
+      { id: "sim-2", user: { userId: "student-1" }, body: { enrollmentId: "enr-1", amountSatang: 250000, method: "promptpay" }, headers: {} } as never,
+      res as never,
+    );
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      error: expect.objectContaining({ code: "PAYMENT_IN_PROGRESS" }),
+    });
+    expect(omiseMock.createOmiseCharge).not.toHaveBeenCalled();
+  });
+
+  it("expires PromptPay QR codes strictly before the enrollment hold ends and rejects expired holds", async () => {
+    const now = new Date("2026-12-30T10:00:00.000Z");
+    const holdEnds = new Date("2026-12-30T10:30:00.000Z");
+    const qrExpiry = computePromptPayExpiresAt(holdEnds, now);
+    expect(qrExpiry).not.toBeNull();
+    expect(qrExpiry!.getTime()).toBeLessThan(holdEnds.getTime());
+    expect(qrExpiry!.getTime()).toBeGreaterThan(now.getTime());
+
+    // Expired or nearly expired hold (< 1 min remaining) -> null
+    expect(computePromptPayExpiresAt(new Date("2026-12-30T10:00:30.000Z"), now)).toBeNull();
+    expect(computePromptPayExpiresAt(new Date("2026-12-30T09:59:00.000Z"), now)).toBeNull();
+
+    // Expired hold rejected with 400 ENROLLMENT_HOLD_EXPIRED before calling Omise
+    setupAdultApproved({ paymentExpiresAt: new Date(Date.now() - 60_000) });
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    const expiredRes = response();
+    await createPaymentIntent(
+      { id: "exp-1", user: { userId: "student-1" }, body: { enrollmentId: "enr-1", amountSatang: 250000, method: "promptpay" }, headers: {} } as never,
+      expiredRes as never,
+    );
+    expect(expiredRes.status).toHaveBeenCalledWith(400);
+    expect(expiredRes.json).toHaveBeenCalledWith({
+      error: expect.objectContaining({ code: "ENROLLMENT_HOLD_EXPIRED" }),
+    });
+    expect(omiseMock.createOmiseCharge).not.toHaveBeenCalled();
+
+    // Active hold sends expiresAt strictly earlier than paymentExpiresAt
+    const futureHold = new Date(Date.now() + 20 * 60 * 1000);
+    setupAdultApproved({ paymentExpiresAt: futureHold });
+    prisma.paymentIntent.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    prisma.paymentIntent.create.mockResolvedValueOnce(
+      makeIntent({ paymentIntentId: "pi-pp", providerRef: null }),
+    );
+    omiseMock.createOmiseCharge.mockResolvedValueOnce({ id: "chrg_pp", status: "pending", paid: false });
+    prisma.paymentIntent.update.mockResolvedValueOnce(
+      makeIntent({ paymentIntentId: "pi-pp", providerRef: "chrg_pp" }),
+    );
+    prisma.paymentEvent.create.mockResolvedValueOnce({});
+
+    const okRes = response();
+    await createPaymentIntent(
+      { id: "pp-ok", user: { userId: "student-1" }, body: { enrollmentId: "enr-1", amountSatang: 250000, method: "promptpay" }, headers: {} } as never,
+      okRes as never,
+    );
+    expect(okRes.status).toHaveBeenCalledWith(201);
+    const chargeArg = omiseMock.createOmiseCharge.mock.calls[0][0] as { expiresAt?: Date; refId?: string };
+    expect(chargeArg.refId).toBe("pi-pp");
+    expect(chargeArg.expiresAt).toBeInstanceOf(Date);
+    expect(chargeArg.expiresAt!.getTime()).toBeLessThan(futureHold.getTime());
+  });
+
+  it("flags a second successful payment across re-enrolled rows for the same class as DUPLICATE_REFUND_REQUIRED", async () => {
+    prisma.paymentIntent.findUnique.mockResolvedValueOnce(
+      makeIntent({ paymentIntentId: "pi-second-enr", enrollmentId: "enr-2", status: "PENDING" }),
+    );
+    prisma.enrollment.findUnique.mockResolvedValueOnce({
+      status: "CANCELLED",
+      classId: "class-1",
+      class: { tutorUserId: "tutor-1" },
+    });
+    prisma.paymentIntent.findFirst
+      .mockResolvedValueOnce(null) // no duplicate on enr-2
+      .mockResolvedValueOnce(
+        makeIntent({ paymentIntentId: "pi-first-enr", enrollmentId: "enr-1", status: "SUCCESS" }),
+      ); // duplicate on sibling enrollment enr-1 in same class
+    prisma.enrollment.findMany.mockResolvedValueOnce([{ enrollmentId: "enr-1" }]);
+    prisma.paymentIntent.update.mockResolvedValueOnce(
+      makeIntent({
+        paymentIntentId: "pi-second-enr",
+        enrollmentId: "enr-2",
+        status: "DUPLICATE_REFUND_REQUIRED",
+        providerRef: "chrg_second",
+      }),
+    );
+    prisma.user.findUnique.mockResolvedValueOnce({ displayName: "Student One", email: "s1@example.test" });
+    prisma.exception.create.mockResolvedValueOnce({ exceptionId: "exc-2" });
+
+    const result = await fulfillPaymentIntentTx(prisma as never, "pi-second-enr", "chrg_second");
+    expect(result.status).toBe("DUPLICATE_REFUND_REQUIRED");
+    expect(prisma.exception.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "DUPLICATE_PAYMENT_REFUND_REQUIRED",
+        status: "UNRESOLVED",
+        classId: "class-1",
+      }),
+    });
+    expect(prisma.enrollment.update).not.toHaveBeenCalled();
+  });
+});
+

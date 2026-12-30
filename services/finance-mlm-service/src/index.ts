@@ -48,6 +48,7 @@ import {
   getSettlements,
   autoRunSettlement,
   retryPayoutTransfer,
+  markPayoutPaidManually,
   syncPayoutTransfer,
 } from "./controllers/settlementController";
 import { auditTrailMiddleware } from "./middlewares/auditMiddleware";
@@ -350,6 +351,14 @@ app.post(
   financeStaffOnly,
   auditTrailMiddleware("RETRY_PAYOUT_TRANSFER"),
   retryPayoutTransfer,
+);
+
+app.post(
+  "/v1/settlements/:snapshotId/lines/:payoutLineId/mark-paid-manual",
+  authMiddleware,
+  financeStaffOnly,
+  auditTrailMiddleware("MARK_PAYOUT_PAID_MANUAL"),
+  markPayoutPaidManually,
 );
 
 app.post(

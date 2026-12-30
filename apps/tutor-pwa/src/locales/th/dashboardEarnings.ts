@@ -36,6 +36,7 @@ export const dashboardEarnings = {
     SENT_PENDING:         "กำลังส่ง",
     SENT:                 "ส่งไปธนาคารแล้ว",
     PAID:                 "รับเงินแล้ว",
+    PAID_MANUAL:          "รับเงินแล้ว (โอนเอง)",
     TRANSFER_FAILED:      "โอนล้มเหลว",
     NO_TRANSFER_REQUIRED: "ไม่มียอดโอน",
   },

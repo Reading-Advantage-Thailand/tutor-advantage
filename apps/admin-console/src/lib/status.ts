@@ -31,6 +31,7 @@ export const ADMIN_STATUS = {
     REFUNDED: { label: "คืนเงินแล้ว", tone: "info" },
     CHARGEBACKED: { label: "ถูกเรียกเงินคืน", tone: "danger" },
     DISPUTED: { label: "ถูกโต้แย้งรายการ (รอผล)", tone: "danger", hint: "ลูกค้ายื่นเรียกเงินคืนกับธนาคาร ค่าคอมถูกกักไว้จนกว่าจะรู้ผล" },
+    DUPLICATE_REFUND_REQUIRED: { label: "ชำระซ้ำ (รอคืนเงิน)", tone: "danger", hint: "ตัดเงินซ้ำหลังรายการแรกสำเร็จแล้ว ต้องคืนเงินให้ลูกค้า" },
   },
   /** learning.enrollments.status */
   enrollment: {
@@ -61,6 +62,7 @@ export const ADMIN_STATUS = {
     PENDING_TRANSFER: { label: "กำลังโอน", tone: "info" },
     SENT: { label: "ส่งคำสั่งโอนแล้ว", tone: "info" },
     PAID: { label: "โอนสำเร็จ", tone: "success" },
+    PAID_MANUAL: { label: "โอนเองแล้ว", tone: "success", hint: "บันทึกการโอนเงินผ่านธนาคารนอกระบบแล้ว" },
     TRANSFER_FAILED: { label: "โอนไม่สำเร็จ", tone: "danger" },
     PROVIDER_FAILED: { label: "ผู้ให้บริการขัดข้อง", tone: "danger" },
     // G2 additions
@@ -105,6 +107,7 @@ export const ADMIN_STATUS = {
     PAYMENT_WEBHOOK_MISMATCH: { label: "ยอดชำระไม่ตรงกับ webhook", tone: "danger" },
     ORPHAN_PAYMENT_EVENT: { label: "รับเงินแต่ไม่พบรายการ", tone: "warning" },
     ENROLLMENT_ACTIVATION_FAILED: { label: "เปิดสิทธิ์เรียนไม่สำเร็จ", tone: "danger" },
+    DUPLICATE_PAYMENT_REFUND_REQUIRED: { label: "ชำระเงินซ้ำ (ต้องคืนเงิน)", tone: "danger" },
     REFUND_REQUESTED: { label: "ขอคืนเงิน", tone: "info" },
     PAYMENT_TIMEOUT: { label: "ชำระเงินหมดเวลา", tone: "neutral" },
     // G3: legacy seed / older producers

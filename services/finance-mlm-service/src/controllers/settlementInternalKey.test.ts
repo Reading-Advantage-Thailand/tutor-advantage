@@ -12,7 +12,10 @@ const serviceMock = vi.hoisted(() => {
   };
 });
 vi.mock("../services/settlementService", () => serviceMock);
-vi.mock("../services/omiseService", () => ({ isOmiseConfigured: () => true }));
+vi.mock("../services/omiseService", () => ({
+  isOmiseConfigured: () => true,
+  isOmiseAutoPayoutsEnabled: () => false,
+}));
 
 const prismaMock = vi.hoisted(() => ({
   settlementRun: { findFirst: vi.fn() },

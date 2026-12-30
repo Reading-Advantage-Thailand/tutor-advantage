@@ -20,6 +20,7 @@ import {
   listOmiseTransfers,
   retrieveOmiseTransfer,
   isOmiseConfigured,
+  isOmiseAutoPayoutsEnabled,
   type OmiseTransfer,
 } from "./omiseService";
 import {
@@ -124,9 +125,14 @@ function transferStatusFromOmise(transfer: OmiseTransfer) {
 }
 
 function hasActiveTransferStatus(status?: string | null) {
-  return ["PENDING_TRANSFER", "CREATED", "SENT_PENDING", "SENT", "PAID"].includes(
-    status ?? "",
-  );
+  return [
+    "PENDING_TRANSFER",
+    "CREATED",
+    "SENT_PENDING",
+    "SENT",
+    "PAID",
+    "PAID_MANUAL",
+  ].includes(status ?? "");
 }
 
 async function updatePayoutTransferTracking(
@@ -1136,10 +1142,14 @@ export class SettlementService {
         recipientSnapshot: true,
       },
     });
-    // Auto-send transfers on approval whenever Omise is configured — no separate
-    // "send transfer" step required. If Omise is not configured, lines fall back
-    // to NOT_SENT (no throw) and can be sent later via retryPayoutTransfer.
-    const shouldSendPayouts = isOmiseConfigured() && positivePayoutLines.length > 0;
+    // Automatic payouts on approval require an explicit opt-in setting
+    // (OMISE_AUTO_PAYOUTS_ENABLED=true), off by default and separate from
+    // Omise API keys. Otherwise lines start as NOT_SENT so finance can send
+    // individual transfers or record manual bank payouts.
+    const shouldSendPayouts =
+      isOmiseConfigured() &&
+      isOmiseAutoPayoutsEnabled() &&
+      positivePayoutLines.length > 0;
     const recipientByTutor = new Map<string, string>();
 
     if (positivePayoutLines.length > 0) {
@@ -1339,9 +1349,17 @@ export class SettlementService {
     if (!line.payoutDocument) {
       throw new Error("PAYOUT_DOCUMENT_NOT_FOUND");
     }
+    if (line.payoutDocument.transferStatus === "PAID_MANUAL") {
+      throw new Error("PAYOUT_ALREADY_PAID_MANUAL");
+    }
+    // Omise Transfers API does not document Idempotency-Key deduplication.
+    // Whenever a previous attempt left no providerTransferId (active in-flight
+    // or marked TRANSFER_FAILED after a lost response/timeout), check Omise
+    // transfers by metadata.payoutLineId before sending a new transfer.
     if (
-      hasActiveTransferStatus(line.payoutDocument.transferStatus) &&
-      !line.payoutDocument.providerTransferId
+      !line.payoutDocument.providerTransferId &&
+      (hasActiveTransferStatus(line.payoutDocument.transferStatus) ||
+        line.payoutDocument.transferStatus === "TRANSFER_FAILED")
     ) {
       let recovered: Awaited<ReturnType<typeof recoverPayoutTransfer>>;
       try {
@@ -1350,10 +1368,15 @@ export class SettlementService {
         const error = error_err as Error;
         throw new Error(`TRANSFER_RECOVERY_FAILED:${error.message}`);
       }
-      if (!recovered || hasActiveTransferStatus(transferStatusFromOmise(recovered))) {
+      if (recovered) {
+        const recoveredStatus = transferStatusFromOmise(recovered);
+        if (hasActiveTransferStatus(recoveredStatus)) {
+          throw new Error("TRANSFER_ALREADY_ACTIVE");
+        }
+        line.payoutDocument.transferStatus = recoveredStatus;
+      } else if (hasActiveTransferStatus(line.payoutDocument.transferStatus)) {
         throw new Error("TRANSFER_ALREADY_ACTIVE");
       }
-      line.payoutDocument.transferStatus = transferStatusFromOmise(recovered);
     }
 
     if (hasActiveTransferStatus(line.payoutDocument.transferStatus)) {
@@ -1430,6 +1453,79 @@ export class SettlementService {
   }
 
   /**
+   * Records a payout that was paid by hand outside the app (e.g., manual bank
+   * transfer). Moves the payout document atomically from NOT_SENT or
+   * TRANSFER_FAILED to PAID_MANUAL so retryPayoutTransfer can never pay it again.
+   */
+  static async markPayoutPaidManually(
+    payoutLineId: string,
+    options?: {
+      snapshotId?: string;
+      paidAt?: Date;
+      reference?: string | null;
+    },
+  ) {
+    const line = await prisma.payoutLine.findUnique({
+      where: { payoutLineId },
+      include: {
+        settlementRun: true,
+        payoutDocument: true,
+      },
+    });
+
+    if (!line) throw new Error("PAYOUT_LINE_NOT_FOUND");
+    if (options?.snapshotId && line.settlementRunId !== options.snapshotId) {
+      throw new Error("PAYOUT_LINE_NOT_IN_SETTLEMENT");
+    }
+    if (line.settlementRun.status !== "APPROVED") {
+      throw new Error("SETTLEMENT_NOT_APPROVED");
+    }
+    if (line.netPayoutMinor <= 0n) {
+      throw new Error("NO_TRANSFER_REQUIRED");
+    }
+    if (!line.payoutDocument) {
+      throw new Error("PAYOUT_DOCUMENT_NOT_FOUND");
+    }
+    if (line.payoutDocument.transferStatus === "PAID_MANUAL") {
+      throw new Error("PAYOUT_ALREADY_PAID_MANUAL");
+    }
+    if (hasActiveTransferStatus(line.payoutDocument.transferStatus)) {
+      throw new Error("TRANSFER_ALREADY_ACTIVE");
+    }
+
+    const paidAt = options?.paidAt ?? new Date();
+    const claimed = await prisma.payoutDocument.updateMany({
+      where: {
+        payoutLineId,
+        transferStatus: { in: ["NOT_SENT", "TRANSFER_FAILED"] },
+      },
+      data: {
+        provider: "manual",
+        transferStatus: "PAID_MANUAL",
+        transferFailureCode: null,
+        transferFailureMessage: null,
+        transferredAt: paidAt,
+      },
+    });
+
+    if (claimed.count !== 1) {
+      throw new Error("TRANSFER_ALREADY_ACTIVE");
+    }
+
+    return {
+      payoutLineId: line.payoutLineId,
+      tutorUserId: line.tutorUserId,
+      provider: "manual",
+      providerTransferId: null,
+      transferStatus: "PAID_MANUAL",
+      transferFailureCode: null,
+      transferFailureMessage: null,
+      transferredAt: paidAt.toISOString(),
+      reference: options?.reference ?? null,
+    };
+  }
+
+  /**
    * Pulls the latest transfer status from Omise and syncs it onto the payout
    * document. Used by the manual "refresh" button and auto-poll when the
    * webhook hasn't (yet) delivered the final state.
@@ -1442,6 +1538,19 @@ export class SettlementService {
 
     if (!line) throw new Error("PAYOUT_LINE_NOT_FOUND");
     if (!line.payoutDocument) throw new Error("PAYOUT_DOCUMENT_NOT_FOUND");
+
+    if (
+      line.payoutDocument.transferStatus === "PAID_MANUAL" ||
+      line.payoutDocument.provider === "manual"
+    ) {
+      return {
+        payoutLineId,
+        tutorUserId: line.tutorUserId,
+        transferStatus: line.payoutDocument.transferStatus,
+        transferredAt: line.payoutDocument.transferredAt?.toISOString() ?? null,
+        synced: false,
+      };
+    }
 
     const providerTransferId = line.payoutDocument.providerTransferId;
     // Nothing to sync yet — no Omise transfer was ever created for this line.

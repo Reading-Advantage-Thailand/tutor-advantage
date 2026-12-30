@@ -11,6 +11,7 @@ const omiseMock = vi.hoisted(() => ({
   listOmiseTransfers: vi.fn(),
   retrieveOmiseTransfer: vi.fn(),
   isOmiseConfigured: vi.fn(),
+  isOmiseAutoPayoutsEnabled: vi.fn(),
 }));
 
 const prismaMock = vi.hoisted(() => ({
@@ -87,6 +88,7 @@ describe("SettlementService", () => {
     vi.clearAllMocks();
     vi.stubEnv("COMMISSION_BASE_RATE", "0.5");
     omiseMock.isOmiseConfigured.mockReturnValue(false);
+    omiseMock.isOmiseAutoPayoutsEnabled.mockReturnValue(false);
     omiseMock.listOmiseTransfers.mockResolvedValue([]);
     prismaMock.settlementRun.findFirst.mockResolvedValue(null);
     prismaMock.tutorBadge.findMany.mockResolvedValue([]);
@@ -782,8 +784,77 @@ describe("SettlementService", () => {
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
-  it("automatically sends configured transfers after approval", async () => {
+  it("does NOT send transfers on approval when Omise is configured but automatic payouts are off (default)", async () => {
     omiseMock.isOmiseConfigured.mockReturnValue(true);
+    omiseMock.isOmiseAutoPayoutsEnabled.mockReturnValue(false);
+    prismaMock.settlementRun.findUnique.mockResolvedValue({
+      status: "SUBMITTED",
+    });
+    prismaMock.payoutLine.findMany.mockResolvedValue([
+      {
+        payoutLineId: "line-manual-first",
+        tutorUserId: "tutor-1",
+        payoutIdentityVersion: 0,
+        recipientSnapshot: "recp_1",
+      },
+    ]);
+    prismaMock.user.findMany.mockResolvedValue([
+      {
+        userId: "tutor-1",
+        isActive: true,
+        verificationStatus: "VERIFIED",
+        payoutIdentityVersion: 0,
+        settings: { omiseRecipientId: "recp_1" },
+      },
+    ]);
+    const line = {
+      payoutLineId: "line-manual-first",
+      tutorUserId: "tutor-1",
+      payoutIdentityVersion: 0,
+      recipientSnapshot: "recp_1",
+      payoutAmountMinor: 10_000n,
+      withholdingTaxMinor: 300n,
+      netPayoutMinor: 9_700n,
+    };
+    prismaMock.$transaction.mockImplementation(async (callback) =>
+      callback({
+        settlementRun: {
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findUnique: vi.fn().mockResolvedValue({
+            status: "APPROVING",
+            periodMonth: "2026-05",
+            payoutLines: [line],
+          }),
+          update: vi.fn(),
+        },
+        paymentIntent: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        payoutDocument: {
+          upsert: vi.fn().mockResolvedValue({
+            payoutDocumentId: "doc-1",
+            documentNumber: "DOC-1",
+          }),
+        },
+        user: {
+          findMany: vi.fn().mockResolvedValue([{
+            userId: "tutor-1",
+            isActive: true,
+            verificationStatus: "VERIFIED",
+            payoutIdentityVersion: 0,
+            settings: { omiseRecipientId: "recp_1" },
+          }]),
+        },
+      }),
+    );
+
+    await SettlementService.approveSettlement("run-no-auto", "checker");
+
+    expect(omiseMock.createOmiseTransfer).not.toHaveBeenCalled();
+    expect(prismaMock.$executeRaw).toHaveBeenCalledOnce();
+  });
+
+  it("automatically sends configured transfers after approval when OMISE_AUTO_PAYOUTS_ENABLED is on", async () => {
+    omiseMock.isOmiseConfigured.mockReturnValue(true);
+    omiseMock.isOmiseAutoPayoutsEnabled.mockReturnValue(true);
     prismaMock.settlementRun.findUnique.mockResolvedValue({
       status: "SUBMITTED",
     });
@@ -869,6 +940,7 @@ describe("SettlementService", () => {
 
   it("claims a settlement once when approvals race", async () => {
     omiseMock.isOmiseConfigured.mockReturnValue(true);
+    omiseMock.isOmiseAutoPayoutsEnabled.mockReturnValue(true);
     prismaMock.settlementRun.findUnique.mockResolvedValue({
       settlementRunId: "run-race",
       status: "SUBMITTED",
@@ -1149,6 +1221,124 @@ describe("SettlementService", () => {
     ).rejects.toThrow("TRANSFER_ALREADY_ACTIVE");
     expect(omiseMock.createOmiseTransfer).not.toHaveBeenCalled();
     expect(prismaMock.$executeRaw).toHaveBeenCalledOnce();
+  });
+
+  it("reconciles TRANSFER_FAILED without providerTransferId against Omise before retrying", async () => {
+    omiseMock.isOmiseConfigured.mockReturnValue(true);
+    prismaMock.payoutLine.findUnique.mockResolvedValue({
+      payoutLineId: "line-timeout-failed",
+      settlementRunId: "run-1",
+      tutorUserId: "tutor-1",
+      netPayoutMinor: 9_700n,
+      settlementRun: { status: "APPROVED" },
+      payoutDocument: {
+        payoutDocumentId: "doc-1",
+        documentNumber: "DOC-1",
+        providerTransferId: null,
+        transferStatus: "TRANSFER_FAILED",
+      },
+    });
+    omiseMock.listOmiseTransfers.mockResolvedValue([
+      {
+        id: "trsf_already_sent",
+        paid: false,
+        sent: true,
+        sendable: true,
+        metadata: { payoutLineId: "line-timeout-failed" },
+      },
+    ]);
+
+    await expect(
+      SettlementService.retryPayoutTransfer("line-timeout-failed"),
+    ).rejects.toThrow("TRANSFER_ALREADY_ACTIVE");
+    expect(omiseMock.createOmiseTransfer).not.toHaveBeenCalled();
+    expect(prismaMock.$executeRaw).toHaveBeenCalledOnce();
+  });
+
+  it("marks a payout line PAID_MANUAL and refuses to send it again via retryPayoutTransfer", async () => {
+    prismaMock.payoutLine.findUnique.mockResolvedValueOnce({
+      payoutLineId: "line-manual",
+      settlementRunId: "run-1",
+      tutorUserId: "tutor-1",
+      netPayoutMinor: 9_700n,
+      settlementRun: { status: "APPROVED" },
+      payoutDocument: {
+        payoutDocumentId: "doc-manual",
+        documentNumber: "DOC-MANUAL",
+        providerTransferId: null,
+        transferStatus: "NOT_SENT",
+      },
+    });
+    prismaMock.payoutDocument.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    const paidAt = new Date("2026-12-30T08:00:00.000Z");
+    const recorded = await SettlementService.markPayoutPaidManually("line-manual", {
+      snapshotId: "run-1",
+      paidAt,
+      reference: "KBANK-SLIP-1234",
+    });
+
+    expect(recorded).toMatchObject({
+      payoutLineId: "line-manual",
+      provider: "manual",
+      providerTransferId: null,
+      transferStatus: "PAID_MANUAL",
+      transferredAt: "2026-12-30T08:00:00.000Z",
+      reference: "KBANK-SLIP-1234",
+    });
+    expect(prismaMock.payoutDocument.updateMany).toHaveBeenCalledWith({
+      where: {
+        payoutLineId: "line-manual",
+        transferStatus: { in: ["NOT_SENT", "TRANSFER_FAILED"] },
+      },
+      data: expect.objectContaining({
+        provider: "manual",
+        transferStatus: "PAID_MANUAL",
+        transferredAt: paidAt,
+      }),
+    });
+
+    // Attempting to send via Omise after manual payment must fail without touching Omise
+    omiseMock.isOmiseConfigured.mockReturnValue(true);
+    prismaMock.payoutLine.findUnique.mockResolvedValueOnce({
+      payoutLineId: "line-manual",
+      settlementRunId: "run-1",
+      tutorUserId: "tutor-1",
+      netPayoutMinor: 9_700n,
+      settlementRun: { status: "APPROVED" },
+      payoutDocument: {
+        payoutDocumentId: "doc-manual",
+        documentNumber: "DOC-MANUAL",
+        provider: "manual",
+        providerTransferId: null,
+        transferStatus: "PAID_MANUAL",
+      },
+    });
+
+    await expect(
+      SettlementService.retryPayoutTransfer("line-manual", "run-1"),
+    ).rejects.toThrow("PAYOUT_ALREADY_PAID_MANUAL");
+    expect(omiseMock.createOmiseTransfer).not.toHaveBeenCalled();
+    expect(omiseMock.listOmiseTransfers).not.toHaveBeenCalled();
+
+    // Syncing a manually paid line is a safe no-op without calling Omise
+    prismaMock.payoutLine.findUnique.mockResolvedValueOnce({
+      payoutLineId: "line-manual",
+      tutorUserId: "tutor-1",
+      payoutDocument: {
+        provider: "manual",
+        providerTransferId: null,
+        transferStatus: "PAID_MANUAL",
+        transferredAt: paidAt,
+      },
+    });
+    await expect(
+      SettlementService.syncPayoutTransferStatus("line-manual"),
+    ).resolves.toMatchObject({
+      transferStatus: "PAID_MANUAL",
+      synced: false,
+    });
+    expect(omiseMock.retrieveOmiseTransfer).not.toHaveBeenCalled();
   });
 
   // ── F-2 / F-3 / transactional preview (admin G2) ──────────────────────────

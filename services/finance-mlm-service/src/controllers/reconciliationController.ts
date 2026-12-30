@@ -20,6 +20,7 @@ export const ISSUE_TYPES = [
   "FAILED_ACTIVE",
   "STALE_PENDING",
   "MISSING_PAYMENT_REF",
+  "DUPLICATE_PAYMENT_REFUND_REQUIRED",
 ] as const;
 
 const PAYMENT_STATUSES = [
@@ -31,6 +32,7 @@ const PAYMENT_STATUSES = [
   "CANCELLED",
   "REFUNDED",
   "CHARGEBACKED",
+  "DUPLICATE_REFUND_REQUIRED",
 ];
 
 /** Audit action written when an orphan webhook event is dismissed. */
@@ -105,6 +107,14 @@ export function issueForPayment(
   enrollmentPackage?: { status: string; paymentTransactionId: string | null },
 ) {
   const target = payment.enrollmentPackageId ? enrollmentPackage : enrollment;
+
+  if (payment.status === "DUPLICATE_REFUND_REQUIRED") {
+    return {
+      type: "DUPLICATE_PAYMENT_REFUND_REQUIRED",
+      severity: "HIGH",
+      description: "Duplicate successful payment captured after an earlier payment succeeded; refund required.",
+    };
+  }
 
   if (
     (payment.status === "SUCCESS" || payment.status === "FAILED") &&

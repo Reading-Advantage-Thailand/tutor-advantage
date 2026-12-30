@@ -35,6 +35,7 @@ const omiseMock = vi.hoisted(() => ({
   downloadOmiseDocumentAsDataUri: vi.fn(),
   getOmisePublicKey: vi.fn(),
   isOmiseConfigured: vi.fn(),
+  isOmiseAutoPayoutsEnabled: vi.fn(() => false),
   retrieveOmiseCharge: vi.fn(),
   retrieveOmiseDispute: vi.fn(),
   retrieveOmiseToken: vi.fn(),

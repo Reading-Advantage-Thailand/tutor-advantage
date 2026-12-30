@@ -12,6 +12,8 @@ const serviceMock = vi.hoisted(() => {
       previewSettlement: vi.fn(),
       refreshSettlementRun: vi.fn(),
       approveSettlement: vi.fn(),
+      retryPayoutTransfer: vi.fn(),
+      markPayoutPaidManually: vi.fn(),
       assertRunReadyForReview: vi.fn(),
       getRunFreshness: vi.fn(),
     },
@@ -20,7 +22,10 @@ const serviceMock = vi.hoisted(() => {
 });
 
 vi.mock("../services/settlementService", () => serviceMock);
-vi.mock("../services/omiseService", () => ({ isOmiseConfigured: () => true }));
+vi.mock("../services/omiseService", () => ({
+  isOmiseConfigured: () => true,
+  isOmiseAutoPayoutsEnabled: () => false,
+}));
 
 const prismaMock = vi.hoisted(() => ({
   settlementRun: {
@@ -44,8 +49,10 @@ import {
   autoRunSettlement,
   getPreviousIctMonth,
   getSettlements,
+  markPayoutPaidManually,
   previewSettlement,
   refreshSettlement,
+  retryPayoutTransfer,
   submitSettlement,
 } from "./settlementController";
 
@@ -527,3 +534,74 @@ describe("getPreviousIctMonth & autoRunSettlement", () => {
     });
   });
 });
+
+describe("manual payout recording and duplicate transfer protection (#149)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.auditEvent.create.mockResolvedValue({});
+  });
+
+  it("requires FINANCE_CHECKER, records manual payout, writes audit event, and blocks duplicate transfers", async () => {
+    // Non-checker forbidden
+    const forbiddenRes = createResponse() as any;
+    await markPayoutPaidManually(
+      {
+        id: "mp-1",
+        user: { userId: "admin-1", role: "ADMIN" },
+        params: { snapshotId: "run-1", payoutLineId: "line-1" },
+        body: { reference: "SLIP-1" },
+      } as any,
+      forbiddenRes,
+    );
+    expect(forbiddenRes.statusCode).toBe(403);
+    expect(serviceMock.SettlementService.markPayoutPaidManually).not.toHaveBeenCalled();
+
+    // Checker succeeds and writes audit log
+    serviceMock.SettlementService.markPayoutPaidManually.mockResolvedValueOnce({
+      payoutLineId: "line-1",
+      tutorUserId: "tutor-1",
+      provider: "manual",
+      providerTransferId: null,
+      transferStatus: "PAID_MANUAL",
+      transferredAt: "2026-12-30T08:00:00.000Z",
+      reference: "SLIP-1",
+    });
+    const okRes = createResponse() as any;
+    await markPayoutPaidManually(
+      {
+        id: "mp-2",
+        user: { userId: "checker-1", role: "FINANCE_CHECKER" },
+        params: { snapshotId: "run-1", payoutLineId: "line-1" },
+        body: { reference: "SLIP-1", note: "โอนผ่าน SCB แล้ว" },
+      } as any,
+      okRes,
+    );
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.body.transfer).toMatchObject({ transferStatus: "PAID_MANUAL", provider: "manual" });
+    expect(prismaMock.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        actorId: "checker-1",
+        action: "MARK_PAYOUT_PAID_MANUAL",
+        entityType: "SettlementRun",
+        entityId: "run-1",
+      }),
+    });
+
+    // retryPayoutTransfer returns 409 PAYOUT_ALREADY_PAID_MANUAL when line was paid manually
+    serviceMock.SettlementService.retryPayoutTransfer.mockRejectedValueOnce(
+      new Error("PAYOUT_ALREADY_PAID_MANUAL"),
+    );
+    const conflictRes = createResponse() as any;
+    await retryPayoutTransfer(
+      {
+        id: "mp-3",
+        user: { userId: "checker-1", role: "FINANCE_CHECKER" },
+        params: { snapshotId: "run-1", payoutLineId: "line-1" },
+      } as any,
+      conflictRes,
+    );
+    expect(conflictRes.statusCode).toBe(409);
+    expect(conflictRes.body.error.code).toBe("PAYOUT_ALREADY_PAID_MANUAL");
+  });
+});
+
