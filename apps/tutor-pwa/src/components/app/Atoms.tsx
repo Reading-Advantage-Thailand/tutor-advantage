@@ -101,7 +101,7 @@ export function Chip({ tone = "neutral", icon: Icon, size = "md", dot, className
       title={title}
       className={cn(
         "inline-flex max-w-full shrink-0 items-center rounded-(--radius-chip) font-medium whitespace-nowrap",
-        size === "sm" ? "h-6 gap-1 px-2 text-xs leading-none" : "h-7 gap-1.5 px-2.5 text-[0.8125rem] leading-none",
+        size === "sm" ? "h-6 gap-1 px-2 text-xs leading-[1.6]" : "h-7 gap-1.5 px-2.5 text-[0.8125rem] leading-[1.6]",
         chipToneClass[tone],
         className,
       )}
@@ -168,8 +168,8 @@ export function LevelChip({ level, size = "md", srPrefix = t("tutorClass.detailV
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-(--radius-chip) leading-none font-semibold whitespace-nowrap",
-        size === "sm" ? "h-6 px-2 text-xs" : "h-7 px-2.5 text-[0.8125rem]",
+        "inline-flex shrink-0 items-center rounded-(--radius-chip) font-semibold whitespace-nowrap",
+        size === "sm" ? "h-6 px-2 text-xs leading-[1.6]" : "h-7 px-2.5 text-[0.8125rem] leading-[1.6]",
         tileToneClass[levelTone(level)],
         className,
       )}

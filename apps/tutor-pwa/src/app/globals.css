@@ -1,4 +1,4 @@
-﻿/* Tutor PWA styles — Reedy Universe 2.0 (tutor volume dial).
+/* Tutor PWA styles — Reedy Universe 2.0 (tutor volume dial).
    Tokens, @custom-variant dark, @theme inline bindings, and Thai rules come from
    @tutor-advantage/design-tokens (base.css + tutor.css). Zero frozen legacy
    ramps (--neutral-*, --accent-{amber,red,blue,purple,emerald}*).
@@ -199,7 +199,7 @@
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 1.1875rem;
-  line-height: 1.35;
+  line-height: 1.6;
 }
 @utility type-greet {
   font-family: var(--font-display);

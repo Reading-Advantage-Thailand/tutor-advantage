@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { buttonVariants as buttonVariantsFromButton } from "@/components/ui/button";
-import { LevelChip, UserAvatar } from "./Atoms";
+import { Chip, LevelChip, UserAvatar } from "./Atoms";
 import { NextClassCard, SessionList, SessionRow, StatStrip, WalletHero } from "./Compositions";
 import { DataTable, type DataTableColumn } from "./DataTable";
 import { EmptyState, Notice } from "./Feedback";
@@ -250,10 +250,16 @@ describe("Controls", () => {
 });
 
 describe("Atoms and buttons", () => {
-  it("LevelChip carries the band in its tile tone with a screen-reader prefix", () => {
+  it("LevelChip carries the band in its tile tone with a screen-reader prefix and Thai-safe line-height", () => {
     const html = renderToStaticMarkup(<LevelChip level="A1" />);
     expect(html).toContain("bg-tile-purple text-icon-purple");
+    expect(html).toContain("leading-[1.6]");
+    expect(html).not.toContain("leading-none");
     expect(html).toContain('<span class="sr-only">ระดับ </span>A1');
+
+    const chipHtml = renderToStaticMarkup(<Chip size="sm">เปิดรับสมัคร</Chip>);
+    expect(chipHtml).toContain("leading-[1.6]");
+    expect(chipHtml).not.toContain("leading-none");
   });
 
   it("UserAvatar has a stage size for the presenter", () => {

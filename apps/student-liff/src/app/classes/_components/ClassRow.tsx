@@ -49,7 +49,7 @@ function getRowChip(cls: ClassListItem): RowChip {
  */
 export function ClassRow({ cls, onPressStart }: { cls: ClassListItem; onPressStart?: (classId: string) => void }) {
   const storytime = isStorytimeBook(cls.bookCode);
-  const cefr = normalizeCefr(cls.cefr) ?? "A1";
+  const cefr = normalizeCefr(cls.cefr);
   const levelTone = levelToneClass[storytime ? "brand" : getLevelTone(cefr)];
   const chip = getRowChip(cls);
   const tutorText = `${t("classes.tutorPrefix")} ${cls.tutor}`;
@@ -71,7 +71,7 @@ export function ClassRow({ cls, onPressStart }: { cls: ClassListItem; onPressSta
           levelTone.text,
         )}
       >
-        {storytime ? cls.level : cefr}
+        {storytime ? cls.level : (cefr ?? cls.level)}
       </span>
       <span className="col-start-2 row-start-1 min-w-0">
         {/* A heading by role (the parent is a span inside the row link), so the list can be walked by heading. */}

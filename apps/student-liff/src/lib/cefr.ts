@@ -70,13 +70,12 @@ export const levelToneClass: Readonly<Record<CefrTone, { soft: string; solid: st
 };
 
 /**
- * "A1 · Lv.3" label for a class. Missing values fall back to "A1" and 1, as
- * the catalog always did.
+ * "A1 · Lv.3" label for a class, or "Lv.3" when the book has no CEFR level.
  */
 export function formatLevelLabel(cefr: unknown, level: unknown, levelPrefix = "Lv."): string {
-  const safeCefr = normalizeCefr(cefr) ?? "A1";
+  const safeCefr = normalizeCefr(cefr);
   const safeLevel = typeof level === "number" && level > 0 ? level : 1;
-  return `${safeCefr} · ${levelPrefix}${safeLevel}`;
+  return safeCefr ? `${safeCefr} · ${levelPrefix}${safeLevel}` : `${levelPrefix}${safeLevel}`;
 }
 
 /**

@@ -33,6 +33,7 @@ import {
   createClass,
   findClassBook,
   isDatedSchedule,
+  normalizeCefrLevel,
   parseMeetingUrl,
   rescheduleClass,
   setupClass,
@@ -394,3 +395,15 @@ describe("shared class validation keeps existing behaviour", () => {
     expect(prisma.book.findFirst).not.toHaveBeenCalled();
   });
 });
+
+describe("normalizeCefrLevel", () => {
+  it("normalizes valid CEFR strings and returns null when empty or missing instead of falling back to A1", () => {
+    expect(normalizeCefrLevel("CEFR A0")).toBe("A0");
+    expect(normalizeCefrLevel(" b1 ")).toBe("B1");
+    expect(normalizeCefrLevel("")).toBeNull();
+    expect(normalizeCefrLevel("   ")).toBeNull();
+    expect(normalizeCefrLevel(null)).toBeNull();
+    expect(normalizeCefrLevel(undefined)).toBeNull();
+  });
+});
+

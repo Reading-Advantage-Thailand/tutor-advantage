@@ -51,7 +51,7 @@ export function HeroOverlap({ children, className }: { children: ReactNode; clas
   return <div className={cn("relative z-[2] -mt-[30px] flex flex-col gap-5 px-4 pb-6", className)}>{children}</div>;
 }
 
-/** Hero tone of a class: the same "A1" fallback as formatLevelLabel, so the colour and the label agree. */
+/** Hero tone of a class: neutral when the book has no CEFR level. */
 export function classLevelTone(cefr: unknown): CefrTone {
-  return getLevelTone(normalizeCefr(cefr) ?? "A1");
+  return getLevelTone(normalizeCefr(cefr));
 }

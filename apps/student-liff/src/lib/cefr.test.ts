@@ -72,10 +72,10 @@ describe("levelToneClass", () => {
 });
 
 describe("formatLevelLabel", () => {
-  it("formats level and falls back to A1 / 1", () => {
+  it("formats level and omits CEFR when absent", () => {
     expect(formatLevelLabel("A0", 31)).toBe("A0 · Lv.31");
-    expect(formatLevelLabel("", 0)).toBe("A1 · Lv.1");
-    expect(formatLevelLabel(null, undefined, "ระดับ ")).toBe("A1 · ระดับ 1");
+    expect(formatLevelLabel("", 0)).toBe("Lv.1");
+    expect(formatLevelLabel(null, undefined, "ระดับ ")).toBe("ระดับ 1");
   });
 });
 

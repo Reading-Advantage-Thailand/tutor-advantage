@@ -451,8 +451,9 @@ function getSeriesColor(cefrStr?: string | null) {
   }
 }
 
-function normalizeCefrLevel(value: unknown, fallback = "A1") {
-  const normalized = String(value ?? fallback)
+export function normalizeCefrLevel(value: unknown, fallback: string | null = null): string | null {
+  if (value === null || value === undefined) return fallback;
+  const normalized = String(value)
     .trim()
     .replace(/^CEFR\s*/i, "")
     .replace(/[^a-zA-Z0-9]/g, "")
@@ -967,7 +968,7 @@ export async function getClassById(req: AuthenticatedRequest, res: Response) {
       bookCycles[bookCycles.length - 1] ||
       null;
     const series = cls.book?.series;
-    const cefr = isStorytimeBook(cls.book?.bookCode) ? "" : series?.cefrLevel || "A1";
+    const cefr = isStorytimeBook(cls.book?.bookCode) ? "" : series?.cefrLevel || "";
     const totalHours = cls.book?.classHours || 0;
     const bookArticleCount = cls.isDemo ? 1 : (cls.book?.articleCount || cls.book?.articles?.length || 0);
     const status = mapClassStatus(cls.status, activeOrPendingStudents, cls.capacity);
@@ -1059,7 +1060,9 @@ export async function getClassById(req: AuthenticatedRequest, res: Response) {
         "8 สัปดาห์ รวมสัปดาห์ทบทวน",
         "40 แผนการสอน แผนละ 30 นาที รวม 20 ชั่วโมง",
       ] : [
-        `${cls.book?.title || "Reading Advantage"} ระดับ ${cefr} Level ${cls.book?.levelNumber || 1}`,
+        cefr
+          ? `${cls.book?.title || "Reading Advantage"} ระดับ ${cefr} Level ${cls.book?.levelNumber || 1}`
+          : `${cls.book?.title || "Reading Advantage"} Level ${cls.book?.levelNumber || 1}`,
         bookArticleCount
           ? `ครอบคลุม ${bookArticleCount} บทความในชุด ${series?.name || "Reading Advantage"}`
           : `เนื้อหาจากชุด ${series?.name || "Reading Advantage"}`,
@@ -1161,7 +1164,7 @@ export async function getAvailableClasses(
     const mappedClasses = classes.map((c) => {
       const tutorName = tutorMap.get(c.tutorUserId) || "Unknown Tutor";
       const storytime = isStorytimeBook(c.book?.bookCode);
-      const seriesCefr = storytime ? "" : c.book?.series?.cefrLevel || "A1";
+      const seriesCefr = storytime ? "" : c.book?.series?.cefrLevel || "";
       const enrolled = c.enrolledCount || 0;
       return {
         id: c.classId,

@@ -63,8 +63,8 @@ export function SectionHeader({
         className,
       )}
     >
-      <Heading id={id} className="flex min-w-0 items-center gap-2 font-heading text-xl leading-[1.35] font-bold text-fg">
-        <span className={cn("leading-[1.4]", !wrap && "truncate")}>{title}</span>
+      <Heading id={id} className="flex min-w-0 items-center gap-2 font-heading text-xl leading-[1.6] font-bold text-fg">
+        <span className={cn("leading-[1.6]", !wrap && "truncate")}>{title}</span>
         {typeof count === "number" ? (
           <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-tile-neutral px-2 font-sans text-sm leading-none font-semibold text-icon-neutral tabular-nums">
             {count}

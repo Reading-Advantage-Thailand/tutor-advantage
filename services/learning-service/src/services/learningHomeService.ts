@@ -411,7 +411,7 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
     const cycles: ResolvedCycle[] = rawCycles.map((cycle) => {
       const bookCode = cycle.book?.bookCode ?? null;
       const isStorytime = isStorytimeBook(bookCode);
-      const cefr = isStorytime ? "" : cycle.book?.series?.cefrLevel || "A1";
+      const cefr = isStorytime ? "" : cycle.book?.series?.cefrLevel || "";
       const hasAccess = canAccessCycle(cycle);
 
       if (isStorytime) {
@@ -517,7 +517,7 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
         bookId: defaultCycle?.bookId ?? cls.bookId,
         bookName: defaultCycle?.book?.title ?? cls.book?.title ?? null,
         bookCode: activeBookCode,
-        seriesCefr: isStorytime ? "" : defaultCycle?.book?.series?.cefrLevel || cls.book?.series?.cefrLevel || "A1",
+        seriesCefr: isStorytime ? "" : defaultCycle?.book?.series?.cefrLevel || cls.book?.series?.cefrLevel || "",
         isStorytime,
         isLive: Boolean(liveSession),
         liveArticleId: liveSession?.articleId ?? null,
@@ -638,7 +638,7 @@ export async function getStudentLearningHomeData(studentUserId: string, options:
         nextSession: formatNextSession(cls.scheduleDescription, normalizeScheduleData(cls.scheduleData)),
         bookName: cycle.book?.title ?? null,
         bookCode: cycle.book?.bookCode ?? null,
-        seriesCefr: isStorytime ? "" : cycle.book?.series?.cefrLevel || "A1",
+        seriesCefr: isStorytime ? "" : cycle.book?.series?.cefrLevel || "",
         priceThb: Number(cycle.packagePriceMinor) / 100,
         paymentExpiresAt: pkg.enrollment?.paymentExpiresAt
           ? pkg.enrollment.paymentExpiresAt.toISOString()

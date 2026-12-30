@@ -57,7 +57,7 @@ export function AppBar() {
             <BrandMark size={32} />
           </Link>
         )}
-        <p className="min-w-0 flex-1 truncate pl-1 type-appbar text-fg">{barTitle}</p>
+        <p className="min-w-0 flex-1 truncate py-0.5 pl-1 type-appbar leading-[1.6] text-fg">{barTitle}</p>
         {appBarAction ? (
           <Link
             href={appBarAction.href}
