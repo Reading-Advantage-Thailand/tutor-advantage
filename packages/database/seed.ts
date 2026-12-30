@@ -12,6 +12,8 @@ const TUTOR_2 = "a1b2c3d4-1111-4000-8000-000000000002";
 const TUTOR_3 = "a1b2c3d4-1111-4000-8000-000000000003";
 const ADMIN_ID = "ad000000-1111-4000-8000-000000000001";
 const STUDENT_1 = "b0000000-1111-4000-8000-000000000001";
+const STUDENT_2 = "b0000000-1111-4000-8000-000000000002";
+const STUDENT_3 = "b0000000-1111-4000-8000-000000000003";
 
 const SERIES_ID = "c0000000-1111-4000-8000-000000000001";
 const BOOK_ID = "c0000000-1111-4000-8000-000000000002";
@@ -20,6 +22,8 @@ const CLASS_1 = "d0000000-1111-4000-8000-000000000001";
 const CLASS_2 = "d0000000-1111-4000-8000-000000000002";
 
 const ENROLLMENT_1 = "e0000000-1111-4000-8000-000000000001";
+const ENROLLMENT_2 = "e0000000-1111-4000-8000-000000000002";
+const ENROLLMENT_3 = "e0000000-1111-4000-8000-000000000003";
 
 const PAYMENT_1 = "f0000000-1111-4000-8000-000000000001";
 const PAYMENT_2 = "f0000000-1111-4000-8000-000000000002";
@@ -103,17 +107,50 @@ async function main() {
     }
   }
 
-  await prisma.user.upsert({
-    where: { userId: STUDENT_1 } as any,
-    update: { displayName: "นักเรียน ทดสอบ" },
-    create: {
+  const students = [
+    {
       userId: STUDENT_1,
-      role: "STUDENT",
       displayName: "นักเรียน ทดสอบ",
       email: "student1@example.com",
-      isActive: true,
-    } as any,
-  });
+    },
+    {
+      userId: STUDENT_2,
+      displayName: "นักเรียน ทดสอบ 2",
+      email: "student2@example.com",
+    },
+    {
+      userId: STUDENT_3,
+      displayName: "นักเรียน ทดสอบ 3",
+      email: "student3@example.com",
+    },
+  ];
+
+  for (const s of students) {
+    try {
+      await prisma.user.upsert({
+        where: { userId: s.userId } as any,
+        update: { displayName: s.displayName },
+        create: {
+          userId: s.userId,
+          role: "STUDENT",
+          displayName: s.displayName,
+          email: s.email,
+          isActive: true,
+        } as any,
+      });
+    } catch {
+      await prisma.user.upsert({
+        where: { userId: s.userId } as any,
+        update: { displayName: s.displayName },
+        create: {
+          userId: s.userId,
+          role: "STUDENT",
+          displayName: s.displayName,
+          isActive: true,
+        } as any,
+      });
+    }
+  }
 
   // Admin user (ใช้เป็น actorId ใน AuditEvents)
   await prisma.user.upsert({
@@ -226,40 +263,67 @@ async function main() {
   }
   console.log("✅ Classes created");
 
-  // ── 4. Enrollment ───────────────────────────────────────────────────────
-  await prisma.enrollment.upsert({
-    where: { enrollmentId: ENROLLMENT_1 } as any,
-    update: {},
-    create: {
-      enrollmentId: ENROLLMENT_1,
-      classId: CLASS_1,
-      studentUserId: STUDENT_1,
-      status: "ACTIVE",
-    } as any,
-  });
-  console.log("✅ Enrollment created");
+  // ── 4. Enrollments ──────────────────────────────────────────────────────
+  const enrollments = [
+    { enrollmentId: ENROLLMENT_1, classId: CLASS_1, studentUserId: STUDENT_1 },
+    { enrollmentId: ENROLLMENT_2, classId: CLASS_1, studentUserId: STUDENT_2 },
+    { enrollmentId: ENROLLMENT_3, classId: CLASS_1, studentUserId: STUDENT_3 },
+  ];
+
+  for (const e of enrollments) {
+    await prisma.enrollment.upsert({
+      where: { enrollmentId: e.enrollmentId } as any,
+      update: {},
+      create: {
+        ...e,
+        status: "ACTIVE",
+      } as any,
+    });
+  }
+  console.log("✅ Enrollments created (3)");
 
   // ── 5. PaymentIntents ───────────────────────────────────────────────────
   const payments = [
-    { id: PAYMENT_1, key: "mock-payment-1", offset: 0 },
-    { id: PAYMENT_2, key: "mock-payment-2", offset: 1 },
-    { id: PAYMENT_3, key: "mock-payment-3", offset: 2 },
+    {
+      id: PAYMENT_1,
+      enrollmentId: ENROLLMENT_1,
+      studentUserId: STUDENT_1,
+      key: "mock-payment-1",
+      offset: 0,
+    },
+    {
+      id: PAYMENT_2,
+      enrollmentId: ENROLLMENT_2,
+      studentUserId: STUDENT_2,
+      key: "mock-payment-2",
+      offset: 1,
+    },
+    {
+      id: PAYMENT_3,
+      enrollmentId: ENROLLMENT_3,
+      studentUserId: STUDENT_3,
+      key: "mock-payment-3",
+      offset: 2,
+    },
   ];
 
   for (const p of payments) {
+    const paymentAt = new Date(monthStart.getTime() + p.offset * 86400000);
     await prisma.paymentIntent.upsert({
       where: { idempotencyKey: p.key },
       update: {},
       create: {
         paymentIntentId: p.id,
-        enrollmentId: ENROLLMENT_1,
-        studentUserId: STUDENT_1,
+        enrollmentId: p.enrollmentId,
+        studentUserId: p.studentUserId,
+        earningTutorUserId: TUTOR_1,
         amountMinor: BigInt(250000), // 2500 THB
         currency: "THB",
         method: "PROMPTPAY",
         status: "SUCCESS",
         idempotencyKey: p.key,
-        createdAt: new Date(monthStart.getTime() + p.offset * 86400000),
+        paidAt: paymentAt,
+        createdAt: paymentAt,
       } as any,
     });
   }
@@ -586,7 +650,7 @@ async function main() {
   console.log("✅ Operations & Support Data created");
 
   console.log("\n🎉 Seed complete!");
-  console.log(`   Tutors: 3, Student: 1`);
+  console.log(`   Tutors: 3, Students: 3`);
   console.log(`   Settlement Runs: 3 (2 APPROVED + 1 DRAFT)`);
   console.log(`   Payout Lines: ${payoutLines.length}`);
   console.log(`   Adjustments: ${adjustments.length}`);
