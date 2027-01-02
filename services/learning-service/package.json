@@ -13,7 +13,7 @@
     "@ai-sdk/google": "^3.0.64",
     "@tutor-advantage/database": "*",
     "@tutor-advantage/shared-config": "*",
-    "ai": "^6.0.168",
+    "ai": "^7.1.16",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.22.3",
